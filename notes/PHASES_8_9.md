@@ -61,7 +61,7 @@
   offline, with a note saying so. Requests are skipped straight away when the browser knows it is
   offline.
 - Pending rows say "Not synced yet".
-- GitHub Pages deployment workflow and guide (see `docs/DEPLOYMENT.md`).
+- GitHub Pages deployment workflow and guide (see `notes/DEPLOYMENT.md`).
 
 ## Files
 - New: `src/sync/syncQueue.ts`, `src/store/syncEngine.ts`, `src/store/operations.ts`,
@@ -70,7 +70,7 @@
   `src/utils/themeColor.ts`, `src/components/ui/ColorWheel.tsx`, `src/components/AccentPicker.tsx`,
   `src/components/SyncPanel.tsx`, `src/components/ErrorBoundary.tsx`,
   `supabase/migrations/20261220090000_phase9_profile_accent.sql`,
-  `supabase/tests/phase8to9.check.mjs`, `.github/workflows/deploy.yml`, `docs/DEPLOYMENT.md`.
+  `supabase/tests/phase8to9.check.mjs`, `.github/workflows/deploy.yml`, `notes/DEPLOYMENT.md`.
 - Rewritten: `src/store/financeStore.ts` (queue-based). Changed: `App.tsx`, `StatusBanners.tsx`,
   `ProfilePage.tsx`, `TransactionsPage.tsx`, `useTransaction.ts`, `useCloudQuery.ts`,
   `profileService.ts`, `types/finance.ts`, `TransactionRow.tsx`, `index.html`, CSS.

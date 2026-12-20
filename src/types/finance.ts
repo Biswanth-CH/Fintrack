@@ -2,7 +2,7 @@ import type { CurrencyCode, MinorUnits } from './money';
 
 /**
  * FinTrack domain model (Phase 0 contracts). These mirror the database design in
- * docs/PHASE0_AUDIT.md §8; the tables arrive phase by phase. Ids are UUIDs generated on the
+ * notes/PHASE0_AUDIT.md §8; the tables arrive phase by phase. Ids are UUIDs generated on the
  * device, so a record created offline keeps the same id when it reaches Supabase.
  */
 

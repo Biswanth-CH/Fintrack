@@ -10,7 +10,7 @@ import { asRows, decimalText, str } from './rows';
  *
  * The only provider today reads the `exchange_rates` table in FinTrack's own Supabase project.
  * Filling that table from an external rates API is a separate, approved step (see
- * docs/PHASES_1_3.md): until then the table is empty and multi-currency totals say so.
+ * notes/PHASES_1_3.md): until then the table is empty and multi-currency totals say so.
  */
 export interface RateProvider {
   readonly name: string;

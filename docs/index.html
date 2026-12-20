@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d10" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="FinTrack" />
+    <meta name="description" content="FinTrack — accounts, budgets, cards and goals in one place, online or offline." />
+    <script>
+      // Apply the saved theme before first paint (no light/dark flash). Key: services/local/preferences.ts.
+      (function () {
+        var pref = 'system';
+        try { pref = localStorage.getItem('fintrack-theme') || 'system'; } catch (e) {}
+        var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.colorScheme = dark ? 'dark' : 'light';
+        // Custom accent colour (services/accent.ts keeps this stylesheet up to date).
+        try {
+          var css = localStorage.getItem('fintrack-accent-css');
+          if (css && /^[\w\s:;,#().'=\[\]{}-]*$/.test(css)) {
+            var style = document.createElement('style');
+            style.id = 'fintrack-accent';
+            style.textContent = css;
+            document.head.appendChild(style);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <title>FinTrack</title>
+    <script type="module" crossorigin src="./assets/index-BHfScz_R.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/react-C58kSzQO.js">
+    <link rel="modulepreload" crossorigin href="./assets/supabase-BrMsc3Or.js">
+    <link rel="modulepreload" crossorigin href="./assets/icons-B4OaogwK.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-CUwoSyn-.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

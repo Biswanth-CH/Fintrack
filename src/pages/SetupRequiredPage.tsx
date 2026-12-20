@@ -21,7 +21,7 @@ export function SetupRequiredPage({ problems }: { problems: string[] }) {
         </ul>
         <p className="card__text">
           Create <code>.env.local</code> from <code>.env.example</code> with FinTrack’s own project URL and publishable key (never GymTrack’s), then restart{' '}
-          <code>npm run dev</code>. See <strong>docs/SUPABASE_SETUP.md</strong>.
+          <code>npm run dev</code>. See <strong>notes/SUPABASE_SETUP.md</strong>.
         </p>
       </section>
     </div>
