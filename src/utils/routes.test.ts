@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { chainFor, initialChain, parseHash, planNavigation, routeToHash } from './routes';
+import { activeNavTab, nearestTabForOffset, NAV_TABS, pillOffsetAt, tabRoute } from './navTabs';
+import { routeDirection } from './routeMotion';
+
+describe('hash routes', () => {
+  it('round-trips every route', () => {
+    for (const hash of ['#/', '#/analytics', '#/analytics/income', '#/analytics/expense', '#/analytics/savings', '#/add', '#/transactions', '#/profile', '#/notifications']) {
+      expect(routeToHash(parseHash(hash))).toBe(hash);
+    }
+  });
+
+  it('round-trips the budget, goal, card and recurring routes (Phases 4–7)', () => {
+    const id = '11111111-2222-4333-8444-555555555555';
+    for (const hash of ['#/budgets', '#/goals', `#/goals/${id}`, '#/cards', '#/cards/new', `#/cards/${id}`, '#/recurring', '#/recurring/new/income', '#/recurring/new/expense', `#/recurring/${id}`, `#/recurring/${id}/edit`]) {
+      expect(routeToHash(parseHash(hash))).toBe(hash);
+    }
+    expect(chainFor(parseHash(`#/goals/${id}`))).toEqual(['#/', '#/goals', `#/goals/${id}`]);
+    expect(chainFor(parseHash('#/cards/new'))).toEqual(['#/', '#/cards', '#/cards/new']);
+    expect(chainFor(parseHash(`#/recurring/${id}/edit`))).toEqual(['#/', '#/recurring', `#/recurring/${id}`, `#/recurring/${id}/edit`]);
+    expect(routeDirection(parseHash('#/recurring'), parseHash(`#/recurring/${id}`))).toBe('forward');
+  });
+
+  it('falls back to Home / overview for unknown input', () => {
+    expect(parseHash('')).toEqual({ name: 'home' });
+    expect(parseHash('#/nope')).toEqual({ name: 'home' });
+    expect(parseHash('#/analytics/bogus')).toEqual({ name: 'analytics', view: 'overview' });
+  });
+});
+
+describe('navigation tabs', () => {
+  it('has five tabs with Add in the centre and Profile last', () => {
+    expect(NAV_TABS).toEqual(['home', 'analytics', 'add', 'transactions', 'profile']);
+    expect(NAV_TABS[2]).toBe('add');
+  });
+
+  it('the Profile tab and the avatar open the same route', () => {
+    expect(tabRoute('profile')).toEqual(parseHash('#/profile'));
+  });
+
+  it('Notifications keep the tab they were opened from lit', () => {
+    expect(activeNavTab({ name: 'notifications' }, 'transactions')).toBe('transactions');
+    expect(activeNavTab({ name: 'analytics', view: 'income' })).toBe('analytics');
+  });
+
+  it('pill drag maths (from GymTrack)', () => {
+    expect(pillOffsetAt(0, 0, 500)).toBe(0);
+    expect(pillOffsetAt(1000, 0, 500)).toBe(400);
+    expect(nearestTabForOffset(210, 500)).toBe(2);
+  });
+});
+
+describe('history chains (Back always goes up)', () => {
+  it('tabs sit on top of Home; Notifications stack on the current page', () => {
+    expect(chainFor({ name: 'home' })).toEqual(['#/']);
+    expect(chainFor({ name: 'transactions' })).toEqual(['#/', '#/transactions']);
+    expect(chainFor({ name: 'notifications' }, ['#/', '#/transactions'])).toEqual(['#/', '#/transactions', '#/notifications']);
+  });
+
+  it('plans pushes and backs without stale entries', () => {
+    expect(planNavigation(['#/'], ['#/', '#/add'])).toEqual({ back: 0, push: ['#/add'] });
+    // Tab → tab: back to Home, then push (Back from Transactions returns Home, not Add).
+    expect(planNavigation(['#/', '#/add'], ['#/', '#/transactions'])).toEqual({ back: 1, push: ['#/transactions'] });
+    expect(planNavigation(['#/', '#/add'], ['#/'])).toEqual({ back: 1, push: [] });
+    expect(planNavigation(['#/', '#/profile', '#/notifications'], ['#/', '#/analytics/income'])).toEqual({ back: 2, push: ['#/analytics/income'] });
+    expect(planNavigation(['#/', '#/add'], ['#/', '#/add'])).toEqual({ back: 0, push: [] });
+  });
+
+  it('directions: tab cross-fade, drill-in forward, return back', () => {
+    expect(routeDirection({ name: 'home' }, { name: 'add' })).toBe('tab');
+    expect(routeDirection({ name: 'home' }, { name: 'notifications' })).toBe('forward');
+    expect(routeDirection({ name: 'notifications' }, { name: 'home' })).toBe('back');
+  });
+});
+
+describe('Phase 1–3 pages', () => {
+  it('round-trips stacked routes', () => {
+    const id = '0b8f2f52-1d1c-4c8b-9a51-2f1f5a0d9e11';
+    for (const hash of ['#/accounts', '#/accounts/new', `#/accounts/${id}`, `#/transactions/${id}`, `#/transactions/${id}/edit`]) {
+      expect(routeToHash(parseHash(hash))).toBe(hash);
+    }
+    expect(parseHash('#/accounts/not-a-uuid')).toEqual({ name: 'accounts' });
+  });
+
+  it('stacked pages sit on the page that opened them, without duplicates', () => {
+    expect(chainFor({ name: 'accounts' }, ['#/', '#/profile'])).toEqual(['#/', '#/profile', '#/accounts']);
+    expect(chainFor({ name: 'accounts' }, ['#/', '#/profile', '#/accounts', '#/accounts/new'])).toEqual(['#/', '#/profile', '#/accounts']);
+  });
+
+  it('deep links rebuild the natural parents', () => {
+    const id = '0b8f2f52-1d1c-4c8b-9a51-2f1f5a0d9e11';
+    expect(initialChain({ name: 'account', id })).toEqual(['#/', '#/profile', '#/accounts', `#/accounts/${id}`]);
+    expect(initialChain({ name: 'transaction-edit', id })).toEqual(['#/', '#/transactions', `#/transactions/${id}`, `#/transactions/${id}/edit`]);
+  });
+
+  it('stacked pages keep the opening tab lit and slide forward', () => {
+    expect(activeNavTab({ name: 'accounts' }, 'profile')).toBe('profile');
+    expect(routeDirection({ name: 'accounts' }, { name: 'account-new' })).toBe('forward');
+  });
+});

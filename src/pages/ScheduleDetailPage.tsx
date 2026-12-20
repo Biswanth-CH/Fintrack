@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import { CalendarClock, Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { EmptyState } from '../components/EmptyState';
+import { formatDay } from '../components/finance/format';
+import { PageHeader } from '../components/finance/PageHeader';
+import { scheduleStatusText } from '../components/finance/ScheduleRow';
+import { SkeletonBlock } from '../components/ui/Skeleton';
+import { todayKey } from '../domain/ledger';
+import { FREQUENCY_LABEL, upcomingRuns } from '../domain/plans';
+import { useCloudQuery } from '../hooks/useCloudQuery';
+import { newId } from '../lib/ids';
+import { errorMessage } from '../services/cloud/cloudErrors';
+import { listRuns } from '../services/cloud/scheduleService';
+import { deleteSchedule, setScheduleStatus, useFinance } from '../store/financeStore';
+import { showToast } from '../store/toastStore';
+import { formatMoney } from '../utils/money';
+import type { PageProps } from './pageProps';
+
+export function ScheduleDetailPage({ id, navigate, goBack }: PageProps & { id: string }) {
+  const schedule = useFinance((s) => s.schedules.find((x) => x.id === id));
+  const status = useFinance((s) => s.status);
+  const account = useFinance((s) => s.accounts.find((a) => a.id === schedule?.accountId));
+  const category = useFinance((s) => s.categories.find((c) => c.id === schedule?.categoryId));
+  const goal = useFinance((s) => s.goals.find((g) => g.id === schedule?.goalId));
+  const runs = useCloudQuery(`runs:${id}`, () => listRuns(id));
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  if (!schedule) {
+    return (
+      <div className="page">
+        <PageHeader title="Schedule" onBack={goBack} />
+        {status === 'loading' ? <SkeletonBlock height={120} /> : <EmptyState icon={<CalendarClock size={28} aria-hidden="true" />} title="Schedule not found" message="It may have been deleted." />}
+      </div>
+    );
+  }
+  const today = todayKey();
+  const upcoming = upcomingRuns(schedule, 5);
+  const fail = (cause: unknown) => showToast(errorMessage(cause), 'error');
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      const next = schedule.status === 'paused' ? 'active' : 'paused';
+      await setScheduleStatus(schedule, next, newId());
+      showToast(next === 'paused' ? 'Paused. No runs until you resume.' : 'Resumed. Missed dates while paused are skipped.');
+    } catch (cause) {
+      fail(cause);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const rows: [string, string][] = [
+    ['Type', schedule.kind === 'income' ? 'Recurring income' : 'Autopay'],
+    ['Repeats', `${FREQUENCY_LABEL[schedule.frequency]} from ${formatDay(schedule.startOn, today)}${schedule.endOn ? ` until ${formatDay(schedule.endOn, today)}` : ''}`],
+    [schedule.kind === 'income' ? 'Paid into' : 'Paid from', account?.name ?? 'Removed account'],
+    ['Category', category?.name ?? '—'],
+    ['Status', scheduleStatusText(schedule)],
+    ['Time zone', schedule.timeZone],
+  ];
+  if (goal) rows.push(['Goal', goal.name]);
+  if (schedule.description) rows.push(['Description', schedule.description]);
+
+  return (
+    <div className="page">
+      <PageHeader title={schedule.name} onBack={goBack} />
+      <section className="card tx-detail">
+        <p className={`tx-detail__amount amount--${schedule.kind === 'income' ? 'income' : 'expense'}`}>
+          {schedule.kind === 'income' ? '+' : '−'}
+          {formatMoney(schedule.amountMinor, schedule.currency)}
+        </p>
+        <dl className="tx-detail__list">
+          {rows.map(([label, value]) => (
+            <div key={label} className="tx-detail__row">
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="action-row">
+          {schedule.status !== 'ended' && (
+            <button type="button" className="button button--ghost button--small" onClick={() => void toggle()} disabled={busy} data-testid="schedule-toggle">
+              {schedule.status === 'paused' ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />} {schedule.status === 'paused' ? 'Resume' : 'Pause'}
+            </button>
+          )}
+          <button type="button" className="button button--ghost button--small" onClick={() => navigate({ name: 'schedule-edit', id })} data-testid="schedule-edit">
+            <Pencil size={16} aria-hidden="true" /> Edit
+          </button>
+          <button type="button" className="button button--ghost button--small" onClick={() => setDeleteOpen(true)} data-testid="schedule-delete">
+            <Trash2 size={16} aria-hidden="true" /> Delete
+          </button>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2 className="card__title">Upcoming runs</h2>
+        {upcoming.length === 0 ? (
+          <p className="card__text">{schedule.status === 'paused' ? 'Paused. Resume to schedule more runs.' : 'No more runs.'}</p>
+        ) : (
+          <ul className="date-list" data-testid="upcoming-runs">
+            {upcoming.map((d) => (
+              <li key={d}>{formatDay(d, today)}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card">
+        <h2 className="card__title">Run history</h2>
+        {runs.loading && <SkeletonBlock height={56} />}
+        {runs.error && <p className="inline-alert">{runs.error}</p>}
+        {runs.data?.length === 0 && <p className="card__text">No runs yet.</p>}
+        {runs.data && runs.data.length > 0 && (
+          <ul className="list" aria-label="Run history">
+            {runs.data.map((run) => (
+              <li key={run.id} className="tx-row" data-testid="run-row">
+                <span className={`status-dot status-dot--${run.status}`} aria-hidden="true" />
+                <span className="tx-row__text">
+                  <span className="tx-row__title">{run.status === 'created' ? 'Recorded' : 'Failed'}</span>
+                  <span className="tx-row__meta">
+                    {formatDay(run.runOn, today)}
+                    {run.message && ` · ${run.message}`}
+                  </span>
+                </span>
+                {run.transactionId && (
+                  <button type="button" className="link-button" onClick={() => run.transactionId && navigate({ name: 'transaction', id: run.transactionId })}>
+                    View
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ConfirmDialog
+        isOpen={deleteOpen}
+        title={`Delete ${schedule.name}?`}
+        description="No more runs will happen. Transactions it already recorded stay in your history."
+        confirmLabel="Delete schedule"
+        destructive
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={() => {
+          setDeleteOpen(false);
+          deleteSchedule(id, newId()).then(() => {
+            showToast('Schedule deleted');
+            goBack();
+          }, fail);
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Route } from '../types/routes';
+import { activeNavTab, type NavTabId } from '../utils/navTabs';
+import { chainFor, initialChain, isTabRoot, parseHash, planNavigation, routeToHash } from '../utils/routes';
+
+interface HistoryState {
+  fintrack: 1;
+  chain: string[];
+}
+
+function readChain(state: unknown): string[] | null {
+  const value = state as Partial<HistoryState> | null;
+  return value?.fintrack === 1 && Array.isArray(value.chain) && value.chain.every((item) => typeof item === 'string') ? value.chain : null;
+}
+
+const entry = (chain: string[]): HistoryState => ({ fintrack: 1, chain });
+
+/** Tab lit for a deep-linked stacked page (accounts live under Profile, transaction pages under Transactions). */
+function initialTab(route: Route): NavTabId {
+  if (route.name === 'accounts' || route.name === 'account' || route.name === 'account-new') return 'profile';
+  if (route.name === 'transaction' || route.name === 'transaction-edit') return 'transactions';
+  return activeNavTab(route);
+}
+
+/**
+ * Hash router with a history stack that mirrors the page hierarchy (adapted from GymTrack):
+ * Home is always the bottom entry, a tab sits one level above it, Notifications stack on top of
+ * the page that opened them. Switching tabs steps back to the shared page and pushes from there,
+ * so the phone's Back button always goes "up" and never through stale tab hops.
+ */
+export function useHashRoute() {
+  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
+  const chainRef = useRef<string[]>(['#/']);
+  /** Where an in-progress "step back, then push" navigation must end up. */
+  const pendingTarget = useRef<string[] | null>(null);
+  const lastTab = useRef<NavTabId>(initialTab(parseHash(window.location.hash)));
+
+  const show = useCallback((next: Route) => {
+    if (isTabRoot(next)) lastTab.current = activeNavTab(next);
+    setRoute(next);
+  }, []);
+
+  useEffect(() => {
+    // Seed history once: a deep link (e.g. #/transactions) gets Home beneath it.
+    const initial = parseHash(window.location.hash);
+    const hash = routeToHash(initial);
+    const existing = readChain(window.history.state);
+    if (existing && existing[existing.length - 1] === hash) {
+      chainRef.current = existing;
+    } else {
+      const chain = initialChain(initial);
+      const base = `${window.location.pathname}${window.location.search}`;
+      // Rebuild every level beneath a deep link so Back walks up the hierarchy.
+      window.history.replaceState(entry(['#/']), '', `${base}#/`);
+      for (let level = 1; level < chain.length; level += 1) {
+        window.history.pushState(entry(chain.slice(0, level + 1)), '', `${base}${chain[level] ?? '#/'}`);
+      }
+      chainRef.current = chain;
+    }
+
+    const onPopState = (event: PopStateEvent) => {
+      const current = parseHash(window.location.hash);
+      let chain = readChain(event.state);
+      if (!chain) {
+        // A hand-edited hash: adopt it with a sensible chain.
+        chain = chainFor(current, chainRef.current);
+        window.history.replaceState(entry(chain), '', window.location.href);
+      }
+      const target = pendingTarget.current;
+      pendingTarget.current = null;
+      if (target) {
+        const landed = chain;
+        const isPrefix = landed.length <= target.length && landed.every((hash, index) => target[index] === hash);
+        if (isPrefix) {
+          // Normal case: we stepped back to the shared page; push the rest of the target.
+          for (const hash of target.slice(landed.length)) {
+            chain = [...chain, hash];
+            window.history.pushState(entry(chain), '', hash);
+          }
+        } else {
+          // History beneath did not match (e.g. after a hand-typed URL): land on the target anyway.
+          chain = target;
+          window.history.replaceState(entry(target), '', target[target.length - 1] ?? '#/');
+        }
+        chainRef.current = chain;
+        show(parseHash(target[target.length - 1] ?? '#/'));
+        return;
+      }
+      chainRef.current = chain;
+      show(current);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [show]);
+
+  const navigate = useCallback(
+    (next: Route, options: { replace?: boolean } = {}) => {
+      // replace: the new page takes the current page's place (e.g. Add account → the new account).
+      const base = options.replace && chainRef.current.length > 1 ? chainRef.current.slice(0, -1) : chainRef.current;
+      const target = chainFor(next, base);
+      const plan = planNavigation(chainRef.current, target);
+      if (plan.back === 0 && plan.push.length === 0) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (plan.back > 0) {
+        pendingTarget.current = target;
+        window.history.go(-plan.back);
+        return;
+      }
+      let chain = chainRef.current;
+      for (const hash of plan.push) {
+        chain = [...chain, hash];
+        window.history.pushState(entry(chain), '', hash);
+      }
+      chainRef.current = chain;
+      show(next);
+    },
+    [show],
+  );
+
+  const goBack = useCallback(() => {
+    if (chainRef.current.length > 1) window.history.back();
+  }, []);
+
+  return { route, navigate, goBack, activeTab: activeNavTab(route, lastTab.current) };
+}

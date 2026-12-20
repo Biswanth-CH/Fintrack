@@ -1,0 +1,59 @@
+import { ArrowLeftRight, Scale } from 'lucide-react';
+import { todayKey } from '../../domain/ledger';
+import type { TransactionListItem } from '../../types/finance';
+import { formatMoney } from '../../utils/money';
+import { CategoryIcon } from './icons';
+import { formatDay } from './format';
+
+const KIND_LABEL: Partial<Record<TransactionListItem['kind'], string>> = {
+  transfer: 'Transfer',
+  card_payment: 'Card payment',
+  adjustment: 'Balance adjustment',
+  opening_balance: 'Opening balance',
+};
+
+/** How the row's amount reads: + income, − expense, neutral for transfers. */
+export function rowAmount(item: TransactionListItem): { text: string; tone: 'income' | 'expense' | 'neutral' } {
+  if (!item.primary) return { text: '—', tone: 'neutral' };
+  const { amountMinor, currency } = item.primary;
+  if (item.kind === 'transfer' || item.kind === 'card_payment') return { text: formatMoney(Math.abs(amountMinor), currency), tone: 'neutral' };
+  const sign = amountMinor < 0 ? '−' : '+';
+  return { text: `${sign}${formatMoney(Math.abs(amountMinor), currency)}`, tone: amountMinor < 0 ? 'expense' : 'income' };
+}
+
+export function rowTitle(item: TransactionListItem): string {
+  return item.description || KIND_LABEL[item.kind] || 'Transaction';
+}
+
+export function rowSubtitle(item: TransactionListItem): string {
+  if (item.kind === 'transfer' || item.kind === 'card_payment') return `${item.primary?.accountName ?? '?'} → ${item.counter?.accountName ?? '?'}`;
+  return [item.categoryName ?? KIND_LABEL[item.kind], item.primary?.accountName].filter(Boolean).join(' · ');
+}
+
+export function TransactionRow({ item, onOpen, showDate = true }: { item: TransactionListItem; onOpen?: () => void; showDate?: boolean }) {
+  const amount = rowAmount(item);
+  const isMove = item.kind === 'transfer' || item.kind === 'card_payment';
+  const content = (
+    <>
+      <span className={`tx-row__icon tx-row__icon--${amount.tone}`}>
+        {isMove ? <ArrowLeftRight size={18} aria-hidden="true" /> : item.kind === 'adjustment' || item.kind === 'opening_balance' ? <Scale size={18} aria-hidden="true" /> : <CategoryIcon name={item.categoryIcon} />}
+      </span>
+      <span className="tx-row__text">
+        <span className="tx-row__title">{rowTitle(item)}</span>
+        <span className="tx-row__meta">
+          {rowSubtitle(item)}
+          {showDate && ` · ${formatDay(item.occurredOn, todayKey())}`}
+          {item.pending && ' · Not synced yet'}
+        </span>
+      </span>
+      <span className={`tx-row__amount amount--${amount.tone}`}>{amount.text}</span>
+    </>
+  );
+  return onOpen ? (
+    <button type="button" className="tx-row" onClick={onOpen} data-testid="transaction-row">
+      {content}
+    </button>
+  ) : (
+    <div className="tx-row">{content}</div>
+  );
+}

@@ -1,0 +1,560 @@
+import { useSyncExternalStore } from 'react';
+import { monthRange, todayKey, type AccountWithBalance } from '../domain/ledger';
+import * as accountsApi from '../services/cloud/accountService';
+import * as categoriesApi from '../services/cloud/categoryService';
+import { CloudError, toCloudError } from '../services/cloud/cloudErrors';
+import { cachedRates, loadRates, type RateSnapshot } from '../services/cloud/exchangeRateService';
+import * as notificationsApi from '../services/cloud/notificationService';
+import * as cardsApi from '../services/cloud/cardService';
+import * as plansApi from '../services/cloud/planService';
+import * as profileApi from '../services/cloud/profileService';
+import * as schedulesApi from '../services/cloud/scheduleService';
+import { currentVersion } from '../services/cloud/syncService';
+import * as transactionsApi from '../services/cloud/transactionService';
+import { cacheTransactions, forgetTransactions, forgetUserData, kvGet, kvSet } from '../services/local/localDb';
+import { setAccentColor } from '../services/accent';
+import { themeStore } from '../services/theme';
+import type { QueuedOperation, RunResult } from '../sync/syncQueue';
+import type { AppNotification, Category, CategoryBudget, CreditCardDetails, PeriodTotal, RecurringSchedule, SavingsGoal, SummaryRow, TransactionListItem, UserProfile } from '../types/finance';
+import { OPERATIONS, type DataSlice, type OpPayload, type OpType, type OperationDefinition } from './operations';
+import * as sync from './syncEngine';
+import { showToast } from './toastStore';
+
+export type { OpType } from './operations';
+export { OPERATION_LABEL } from './operations';
+
+/**
+ * The signed-in person's financial data: the server's numbers plus this device's unsynced changes.
+ *
+ * Offline-first (Phase 8):
+ *  - The last data loaded from the server (the "baseline") is kept in IndexedDB, so the app opens
+ *    with it instantly and works without a connection.
+ *  - Every change is an operation in the persistent sync queue (syncEngine) and shows at once.
+ *    What you see = baseline + every pending operation, replayed in order (operations.ts).
+ *  - Online, a change is sent straight away; if the server refuses it, it is undone and the screen
+ *    shows why. Without a connection it waits, and is sent in order when the connection returns.
+ *  - Balance-changing work always runs in the server's transactional functions, with the
+ *    operation id as idempotency key and the item's version for optimistic concurrency.
+ */
+export interface FinanceState extends DataSlice {
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  error: string | null;
+  userId: string | null;
+  email: string;
+  avatarUrl: string | null;
+  rates: RateSnapshot;
+  /** History rows created or edited on this device and not synced yet. */
+  pendingRows: TransactionListItem[];
+  /** History rows deleted on this device and not synced yet. */
+  pendingDeletedIds: string[];
+  /** When the data on screen was last loaded from the server (null = never on this device). */
+  loadedAt: string | null;
+  /** True while showing data saved on this device because the server can't be reached. */
+  fromCache: boolean;
+  /** Increases after every ledger change, so history screens know to re-query. */
+  revision: number;
+}
+
+export const EMPTY_DATA: DataSlice = {
+  profile: null,
+  accounts: [],
+  categories: [],
+  notifications: [],
+  recent: [],
+  monthTotals: [],
+  monthSummary: [],
+  budgets: [],
+  goals: [],
+  cardDetails: [],
+  schedules: [],
+};
+
+const INITIAL: FinanceState = {
+  ...EMPTY_DATA,
+  status: 'idle',
+  error: null,
+  userId: null,
+  email: '',
+  avatarUrl: null,
+  rates: { quotes: [], fetchedAt: null, fromCache: true },
+  pendingRows: [],
+  pendingDeletedIds: [],
+  loadedAt: null,
+  fromCache: false,
+  revision: 0,
+};
+
+let state: FinanceState = INITIAL;
+let baseline: DataSlice = EMPTY_DATA;
+const listeners = new Set<() => void>();
+let session = 0;
+
+function set(patch: Partial<FinanceState>) {
+  state = { ...state, ...patch };
+  for (const listener of listeners) listener();
+}
+
+/** Selectors must return stored values or primitives (not new arrays/objects), as with any useSyncExternalStore. */
+export function useFinance<T>(selector: (value: FinanceState) => T): T {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => selector(state),
+  );
+}
+
+export function getFinanceState(): FinanceState {
+  return state;
+}
+
+const RECENT_LIMIT = 8;
+
+/* ---------- Loading, the device snapshot and replay ---------- */
+
+interface Snapshot {
+  version: 1;
+  savedAt: string;
+  data: DataSlice;
+}
+
+const snapshotKey = (userId: string) => `snapshot:${userId}`;
+
+async function loadServerData(userId: string, email: string): Promise<DataSlice> {
+  const month = monthRange(todayKey());
+  const [profile, accounts, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, categories, notifications] = await Promise.all([
+    profileApi.fetchProfile(userId, email),
+    accountsApi.listAccounts(),
+    transactionsApi.recentTransactions(RECENT_LIMIT),
+    transactionsApi.periodTotals(month.from, month.to),
+    plansApi.ledgerSummary(month.from, month.to, 'month'),
+    plansApi.listBudgets(),
+    plansApi.listGoals(),
+    cardsApi.listCardDetails(),
+    schedulesApi.listSchedules(),
+    categoriesApi.listCategories(),
+    notificationsApi.listNotifications(),
+  ]);
+  return { profile, accounts, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, categories, notifications };
+}
+
+/** The data a list of pending operations produces on top of a baseline (pure; unit-tested). */
+export function replayOperations(base: DataSlice, ops: readonly Pick<QueuedOperation, 'opType' | 'payload'>[], userId: string): DataSlice & { pendingRows: TransactionListItem[]; pendingDeletedIds: string[] } {
+  let data: DataSlice & { pendingRows: TransactionListItem[]; pendingDeletedIds: string[] } = { ...base, pendingRows: [], pendingDeletedIds: [] };
+  for (const op of ops) {
+    const definition = OPERATIONS[op.opType as OpType] as OperationDefinition<unknown> | undefined;
+    if (definition) data = { ...data, ...definition.apply(data, op.payload, userId) };
+  }
+  return data;
+}
+
+/** Shows baseline + every pending operation, in order (failed ones are left out). */
+function replay(): void {
+  set(replayOperations(baseline, sync.pendingOperations(), state.userId ?? ''));
+  applyProfileTheme(state.profile);
+}
+
+function applyProfileTheme(profile: UserProfile | null): void {
+  if (!profile) return;
+  // The profile is the source of truth for the theme across devices.
+  if (themeStore.getPreference() !== profile.themePreference) themeStore.setPreference(profile.themePreference);
+  setAccentColor(profile.accentColor);
+}
+
+async function setBaseline(userId: string, data: DataSlice): Promise<void> {
+  baseline = data;
+  const loadedAt = new Date().toISOString();
+  replay();
+  set({ loadedAt, fromCache: false });
+  await kvSet(snapshotKey(userId), { version: 1, savedAt: loadedAt, data } satisfies Snapshot);
+  void cacheTransactions(userId, data.recent);
+}
+
+/**
+ * Runs missed recurring dates on the server before loading (fallback for when the hourly server
+ * job is not enabled). Failure never blocks the app; the next start or reconnect tries again.
+ */
+async function catchUp(): Promise<void> {
+  try {
+    await schedulesApi.catchUpSchedules();
+  } catch {
+    // Offline or not yet migrated: balances still load; schedules run next time.
+  }
+}
+
+async function resolveAvatar(profile: UserProfile | null): Promise<string | null> {
+  if (!profile?.avatarPath) return null;
+  try {
+    return await profileApi.avatarUrl(profile.avatarPath);
+  } catch {
+    return null;
+  }
+}
+
+/** Loads everything for a newly signed-in person: the device copy first, then the server. */
+export async function startFinance(userId: string, email: string): Promise<void> {
+  const mine = ++session;
+  baseline = EMPTY_DATA;
+  set({ ...INITIAL, status: 'loading', userId, email, rates: cachedRates() });
+  await sync.loadQueue(userId);
+  const snapshot = await kvGet<Snapshot>(snapshotKey(userId));
+  if (mine !== session) return;
+  if (snapshot?.version === 1 && snapshot.data.profile?.id === userId) {
+    baseline = snapshot.data;
+    replay();
+    set({ status: 'ready', loadedAt: snapshot.savedAt, fromCache: true });
+  }
+  try {
+    // Send what this device saved offline first, so the server's numbers include it.
+    await sync.syncNow();
+    await catchUp();
+    const data = await loadServerData(userId, email);
+    if (mine !== session) return;
+    await setBaseline(userId, data);
+    set({ status: 'ready', error: null });
+    const [avatarUrl, rates] = await Promise.all([resolveAvatar(data.profile), loadRates()]);
+    if (mine === session) set({ avatarUrl, rates });
+  } catch (error) {
+    if (mine !== session) return;
+    const cloud = toCloudError(error, 'Could not load your data.');
+    if (state.status === 'ready') set({ fromCache: true });
+    else
+      set({
+        status: 'error',
+        error: cloud.kind === 'network' ? 'You’re offline and this device has no saved copy of your data yet. Connect once to load it.' : cloud.message,
+      });
+  }
+}
+
+export function stopFinance(): void {
+  session += 1;
+  baseline = EMPTY_DATA;
+  sync.unloadQueue();
+  set(INITIAL);
+}
+
+let lastRefresh = 0;
+
+/** Reloads the server's numbers (on focus / reconnect / after a change) and re-applies pending changes. */
+export async function refreshFinance({ force = false } = {}): Promise<void> {
+  const mine = session;
+  const { userId, email } = state;
+  if (!userId) return;
+  if (state.status === 'error') {
+    await startFinance(userId, email);
+    return;
+  }
+  if (!force && Date.now() - lastRefresh < 15_000) return;
+  lastRefresh = Date.now();
+  try {
+    if (force) await catchUp();
+    const data = await loadServerData(userId, email);
+    if (mine === session) await setBaseline(userId, data);
+  } catch {
+    // Keep showing the last good data; the connectivity banner explains the offline state.
+    if (mine === session) set({ fromCache: true });
+  }
+}
+
+/* ---------- Sending queued operations ---------- */
+
+/** How the engine sends one queued operation (with a one-time rebase for chained offline edits). */
+async function runOperation(op: QueuedOperation): Promise<RunResult> {
+  const definition = OPERATIONS[op.opType as OpType] as OperationDefinition<unknown> | undefined;
+  if (!definition) return { ok: false, kind: 'validation', message: 'This change can’t be sent by this version of FinTrack.' };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, kind: 'network', message: 'You’re offline.' };
+  const { userId, email } = state;
+  const context = { userId: userId ?? op.userId, email };
+  const send = (version: number | null) => definition.run(op.payload, op.idempotencyKey, version, context);
+  try {
+    await send(null);
+    return { ok: true };
+  } catch (error) {
+    const cloud = toCloudError(error);
+    // A create with a client-made id that "already exists" was sent before: it worked.
+    if (cloud.code === '23505' && definition.createsById) return { ok: true };
+    if (cloud.kind === 'conflict' && op.rebase && definition.versionOf) {
+      // The version this edit expected was taken by this device's own earlier queued edit:
+      // read the latest version once and send again (the server still checks it).
+      try {
+        const target = definition.versionOf(op.payload);
+        const latest = await currentVersion(target.table, target.column, target.value);
+        if (latest !== null) {
+          await send(latest);
+          return { ok: true };
+        }
+      } catch (retryError) {
+        const again = toCloudError(retryError);
+        return { ok: false, kind: again.kind, message: again.message };
+      }
+    }
+    return { ok: false, kind: cloud.kind, message: cloud.message };
+  }
+}
+
+/** Operations a screen is waiting on right now (that screen shows their outcome). */
+const awaited = new Set<string>();
+let refreshTimer: number | null = null;
+
+function scheduleRefresh(): void {
+  if (typeof window === 'undefined') return;
+  if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+  refreshTimer = window.setTimeout(() => {
+    refreshTimer = null;
+    set({ revision: state.revision + 1 });
+    void refreshFinance({ force: true });
+  }, 300);
+}
+
+sync.configureSync({
+  run: runOperation,
+  onSynced: (ops) => {
+    const deleted = ops.filter((op) => op.opType === 'transaction.delete').map((op) => op.entityId);
+    if (state.userId && deleted.length > 0) void forgetTransactions(state.userId, deleted);
+    if (ops.some((op) => !awaited.has(op.operationId))) scheduleRefresh();
+  },
+  onFailed: (ops) => {
+    replay();
+    const unattended = ops.filter((op) => !awaited.has(op.operationId));
+    if (unattended.length > 0) {
+      set({ revision: state.revision + 1 });
+      showToast(`${unattended.length === 1 ? 'A change' : `${unattended.length} changes`} couldn’t be synced. Open Profile → Sync to review.`, 'error');
+    }
+  },
+});
+
+function requireUser(): { userId: string; email: string; profile: UserProfile } {
+  if (!state.userId || !state.profile) throw new CloudError('Your profile is still loading.', 'unknown');
+  return { userId: state.userId, email: state.email, profile: state.profile };
+}
+
+/**
+ * Makes a change: shows it at once, saves it in the queue (IndexedDB), and sends it if online.
+ *  - Accepted: the server's numbers are reloaded.
+ *  - Refused by the server while the person is on the screen: undone, and the error is thrown.
+ *  - No connection: it stays queued (and on screen) and is sent later. Returns 'queued'.
+ */
+async function mutate<K extends OpType>(type: K, payload: OpPayload<K>, operationId: string): Promise<'synced' | 'queued'> {
+  const { userId } = requireUser();
+  const definition = OPERATIONS[type] as OperationDefinition<OpPayload<K>>;
+  if (!sync.hasOperation(operationId)) {
+    // (A repeated tap / retry of the same change is already queued: just wait for it.)
+    await sync.enqueue({ operationId, userId, entityType: definition.entityType, entityId: definition.entityId(payload, userId), opType: type, payload });
+    set(definition.apply(state, payload, userId));
+    if (definition.ledger) set({ revision: state.revision + 1 });
+  }
+  awaited.add(operationId);
+  try {
+    await sync.syncNow();
+  } finally {
+    awaited.delete(operationId);
+  }
+  const queued = sync.operationStatus(operationId);
+  if (!queued) {
+    if (definition.ledger) {
+      set({ revision: state.revision + 1 });
+      await refreshFinance({ force: true });
+    } else if (type === 'profile.update' || type === 'category.create') {
+      void refreshFinance({ force: true });
+    }
+    return 'synced';
+  }
+  if (queued.status === 'failed') {
+    await sync.removeOperation(operationId);
+    replay();
+    throw new CloudError(queued.lastError ?? 'The server refused this change.', queued.failureKind === 'conflict' || queued.failureKind === 'permission' ? queued.failureKind : 'validation');
+  }
+  if (definition.quiet !== true) {
+    showToast(queued.failureKind === 'auth' ? 'Saved on this device. Sign in again to sync it.' : 'Saved on this device. It will sync when you’re back online.', 'info');
+  }
+  return 'queued';
+}
+
+/** Discards a failed change for good (its effect is already off the screen). */
+export async function discardOperation(operationId: string): Promise<void> {
+  await sync.removeOperation(operationId);
+  replay();
+}
+
+/** Puts a failed change back in line and tries again now. */
+export async function retryOperation(operationId: string): Promise<void> {
+  await sync.retryFailed(operationId);
+  replay();
+}
+
+export function syncNow(): Promise<void> {
+  return sync.syncNow();
+}
+
+/* ---------- Profile ---------- */
+
+export async function saveProfile(patch: profileApi.ProfilePatch): Promise<void> {
+  requireUser();
+  if (patch.themePreference) themeStore.setPreference(patch.themePreference);
+  if (patch.accentColor !== undefined) setAccentColor(patch.accentColor);
+  await mutate('profile.update', { patch }, crypto.randomUUID());
+}
+
+/** Pictures need a connection (they are files in Storage, not rows). */
+export async function setAvatar(image: Blob): Promise<void> {
+  const { userId, email, profile } = requireUser();
+  const updated = await profileApi.uploadAvatar(userId, email, image, profile.avatarPath);
+  baseline = { ...baseline, profile: updated };
+  replay();
+  set({ avatarUrl: await resolveAvatar(updated) });
+}
+
+export async function clearAvatar(): Promise<void> {
+  const { userId, email, profile } = requireUser();
+  const updated = await profileApi.removeAvatar(userId, email, profile.avatarPath);
+  baseline = { ...baseline, profile: updated };
+  replay();
+  set({ avatarUrl: null });
+}
+
+/* ---------- Accounts ---------- */
+
+export async function createAccount(input: accountsApi.NewAccount, operationId: string): Promise<void> {
+  await mutate('account.create', { input }, operationId);
+}
+
+export async function updateAccount(input: { id: string; name: string; currency: string; expectedVersion: number }, operationId: string): Promise<void> {
+  await mutate('account.update', { input }, operationId);
+}
+
+export async function adjustBalance(accountId: string, newBalanceMinor: number, note: string, operationId: string): Promise<void> {
+  await mutate('account.adjust', { accountId, newBalanceMinor, note }, operationId);
+}
+
+/** Removes an account: deleted when unused, archived (history kept) otherwise. */
+export async function removeAccount(accountId: string, operationId: string): Promise<'deleted' | 'archived'> {
+  const account = state.accounts.find((a) => a.id === accountId);
+  await mutate('account.remove', { accountId }, operationId);
+  return account && account.entryCount === 0 ? 'deleted' : 'archived';
+}
+
+/** Add Account wizard: account + budgets + goals in one server call. */
+export async function createAccountWithPlan(input: accountsApi.NewAccount, budgets: readonly accountsApi.PlanBudget[], goals: readonly accountsApi.PlanGoal[], operationId: string): Promise<void> {
+  await mutate('account.createWithPlan', { input, budgets: [...budgets], goals: [...goals] }, operationId);
+}
+
+/* ---------- Transactions ---------- */
+
+/** Adds or edits an income / expense. `previous` is the row being edited (null for new). */
+export async function saveEntry(id: string, entry: OpPayload<'transaction.saveEntry'>['entry'], previous: TransactionListItem | null, operationId: string): Promise<void> {
+  await mutate('transaction.saveEntry', { id, entry, previous }, operationId);
+}
+
+export async function saveTransfer(id: string, transfer: OpPayload<'transaction.saveTransfer'>['transfer'], previous: TransactionListItem | null, operationId: string): Promise<void> {
+  await mutate('transaction.saveTransfer', { id, transfer, previous }, operationId);
+}
+
+export async function deleteTransaction(item: TransactionListItem, operationId: string): Promise<void> {
+  await mutate('transaction.delete', { item }, operationId);
+}
+
+/* ---------- Categories ---------- */
+
+export async function createCategory(input: Omit<categoriesApi.NewCategory, 'id'>): Promise<Category> {
+  const id = crypto.randomUUID();
+  await mutate('category.create', { input: { ...input, id } }, crypto.randomUUID());
+  const created = state.categories.find((c) => c.id === id);
+  if (!created) throw new CloudError('Could not add the category.', 'unknown');
+  return created;
+}
+
+export async function archiveCategory(id: string): Promise<void> {
+  await mutate('category.archive', { id }, crypto.randomUUID());
+}
+
+/* ---------- Notifications ---------- */
+
+export async function markNotificationsRead(ids: readonly string[]): Promise<void> {
+  const unread = ids.filter((id) => state.notifications.some((n) => n.id === id && n.readAt === null));
+  if (unread.length === 0) return;
+  await mutate('notification.read', { ids: unread, at: new Date().toISOString() }, crypto.randomUUID());
+}
+
+export async function deleteNotification(id: string): Promise<void> {
+  await mutate('notification.delete', { id }, crypto.randomUUID());
+}
+
+export function unreadCount(value: FinanceState): number {
+  return value.notifications.filter((n) => n.readAt === null).length;
+}
+
+/* ---------- Budgets (Phase 4) ---------- */
+
+export async function setBudget(input: plansApi.BudgetInput, operationId: string): Promise<void> {
+  const existing = state.budgets.find((b) => b.categoryId === input.categoryId);
+  await mutate('budget.set', { input, expectedVersion: existing?.version ?? null }, operationId);
+}
+
+export async function deleteBudget(categoryId: string, operationId: string): Promise<void> {
+  await mutate('budget.delete', { categoryId }, operationId);
+}
+
+/* ---------- Goals (Phase 4) ---------- */
+
+export async function saveGoal(input: plansApi.GoalInput, operationId: string): Promise<void> {
+  const existing = state.goals.find((g) => g.id === input.id);
+  await mutate('goal.save', { input, expectedVersion: existing?.version ?? null }, operationId);
+}
+
+export async function deleteGoal(id: string, operationId: string): Promise<void> {
+  await mutate('goal.delete', { id }, operationId);
+}
+
+export async function addContribution(input: plansApi.ContributionInput): Promise<void> {
+  await mutate('goal.contribute', { input }, input.id);
+}
+
+export async function deleteContribution(goalId: string, contributionId: string, amountMinor: number): Promise<void> {
+  await mutate('goal.uncontribute', { goalId, contributionId, amountMinor }, crypto.randomUUID());
+}
+
+/* ---------- Credit cards (Phase 5) ---------- */
+
+export async function createCard(input: cardsApi.NewCard, operationId: string): Promise<void> {
+  await mutate('card.create', { input }, operationId);
+}
+
+export async function updateCard(input: cardsApi.CardUpdate, operationId: string): Promise<void> {
+  await mutate('card.update', { input }, operationId);
+}
+
+/** Records (or edits, with `previous`) a card payment: source −, card +; never an expense. */
+export async function payCard(id: string, payment: cardsApi.CardPayment, previous: TransactionListItem | null, operationId: string): Promise<void> {
+  await mutate('card.pay', { id, payment, previous }, operationId);
+}
+
+/* ---------- Recurring (Phase 7) ---------- */
+
+export async function saveSchedule(input: schedulesApi.ScheduleInput, operationId: string): Promise<void> {
+  const existing = state.schedules.find((s) => s.id === input.id);
+  await mutate('schedule.save', { input, expectedVersion: existing?.version ?? null }, operationId);
+}
+
+export async function setScheduleStatus(schedule: RecurringSchedule, status: 'active' | 'paused', operationId: string): Promise<void> {
+  await mutate('schedule.status', { id: schedule.id, status, expectedVersion: schedule.version }, operationId);
+}
+
+export async function deleteSchedule(id: string, operationId: string): Promise<void> {
+  await mutate('schedule.delete', { id }, operationId);
+}
+
+// Keep the type imports used by consumers of FinanceState stable.
+export type { AccountWithBalance, AppNotification, CategoryBudget, CreditCardDetails, PeriodTotal, SavingsGoal, SummaryRow };
+
+/**
+ * On log out: removes this person's offline copy from the device, unless changes are still waiting
+ * to sync (then everything stays, so nothing is lost; it syncs at the next sign-in here).
+ */
+export async function forgetThisDevice(): Promise<void> {
+  const { userId } = state;
+  if (!userId) return;
+  const status = sync.getSyncStatus();
+  if (status.pending > 0 || status.failed.length > 0) return;
+  await forgetUserData(userId);
+}
