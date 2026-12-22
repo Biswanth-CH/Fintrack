@@ -1,0 +1,119 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { CardView } from '../../hooks/useCards';
+import { newId } from '../../lib/ids';
+import { errorMessage } from '../../services/cloud/cloudErrors';
+import { updateCard } from '../../store/financeStore';
+import { showToast } from '../../store/toastStore';
+import { parseAmount, toDecimalString } from '../../utils/money';
+import { Modal } from '../Modal';
+
+/** Reads a day-of-month field: empty means "not set". */
+export function parseDay(text: string): { ok: true; day: number | null } | { ok: false; error: string } {
+  if (!text.trim()) return { ok: true, day: null };
+  const day = Number(text);
+  return Number.isInteger(day) && day >= 1 && day <= 31 ? { ok: true, day } : { ok: false, error: 'Enter a day from 1 to 31.' };
+}
+
+/** Edit a credit card: name, limit, statement and due day, notes. */
+export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpen: boolean; onClose: () => void }) {
+  const { account } = card;
+  const c = account.currency;
+  const [draft, setDraft] = useState({ name: '', limit: '', statement: '', due: '', notes: '' });
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fid = useId();
+  const fieldId = (n: string) => `${fid}-${n}`;
+  const latest = useRef(card);
+  latest.current = card;
+  useEffect(() => {
+    if (!isOpen) return;
+    const { account: current, details, summary } = latest.current;
+    setDraft({
+      name: current.name,
+      limit: toDecimalString(summary.limitMinor, current.currency),
+      statement: details?.statementDay ? String(details.statementDay) : '',
+      due: details?.dueDay ? String(details.dueDay) : '',
+      notes: details?.notes ?? '',
+    });
+    setFormError(null);
+  }, [isOpen]);
+
+  const save = async () => {
+    const limit = parseAmount(draft.limit, c);
+    const statement = parseDay(draft.statement);
+    const due = parseDay(draft.due);
+    if (!draft.name.trim()) return setFormError('Enter a card name.');
+    if (!limit.ok) return setFormError(limit.error);
+    if (!statement.ok) return setFormError(statement.error);
+    if (!due.ok) return setFormError(due.error);
+    setBusy(true);
+    try {
+      await updateCard({ id: account.id, name: draft.name, creditLimitMinor: limit.amountMinor, statementDay: statement.day, dueDay: due.day, notes: draft.notes, expectedVersion: account.version }, newId());
+      onClose();
+      showToast('Card updated');
+    } catch (cause) {
+      setFormError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="Edit card" placement="top">
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+        noValidate
+      >
+        <div className="field">
+          <label htmlFor={fieldId('name')} className="field__label">
+            Card name
+          </label>
+          <input id={fieldId('name')} className="field__input" maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} data-autofocus />
+        </div>
+        <div className="field">
+          <label htmlFor={fieldId('limit')} className="field__label">
+            Credit limit ({c})
+          </label>
+          <input id={fieldId('limit')} className="field__input" inputMode="decimal" value={draft.limit} onChange={(e) => setDraft({ ...draft, limit: e.target.value })} data-testid="edit-card-limit" />
+        </div>
+        <div className="field-pair">
+          <div className="field">
+            <label htmlFor={fieldId('statement')} className="field__label">
+              Statement day
+            </label>
+            <input id={fieldId('statement')} className="field__input" inputMode="numeric" value={draft.statement} onChange={(e) => setDraft({ ...draft, statement: e.target.value })} />
+          </div>
+          <div className="field">
+            <label htmlFor={fieldId('due')} className="field__label">
+              Due day
+            </label>
+            <input id={fieldId('due')} className="field__input" inputMode="numeric" value={draft.due} onChange={(e) => setDraft({ ...draft, due: e.target.value })} />
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor={fieldId('notes')} className="field__label">
+            Notes
+          </label>
+          <textarea id={fieldId('notes')} className="field__input field__textarea" rows={2} maxLength={500} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+        </div>
+        {formError && (
+          <p className="inline-alert" role="alert">
+            {formError}
+          </p>
+        )}
+        <div className="modal__actions">
+          <button type="button" className="button button--ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button button--primary" disabled={busy} data-testid="save-card">
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

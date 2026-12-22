@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BellOff, CheckCheck, Trash2 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { formatRelative } from '../components/finance/format';
+import { SwipeRow } from '../components/motion/SwipeRow';
 import { PageHeader } from '../components/finance/PageHeader';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { deleteNotification, markNotificationsRead, refreshFinance, unreadCount, useFinance } from '../store/financeStore';
@@ -68,12 +69,13 @@ export function NotificationsPage({ navigate, goBack }: PageProps) {
           <EmptyState icon={<BellOff size={28} aria-hidden="true" />} title="You’re all caught up" message="Account changes, budget alerts, autopay results and goal milestones will appear here." />
         </section>
       ) : (
-        <ul className="card list" aria-label={`${notifications.length} notifications, ${unread} unread`}>
+        <ul className="card list--swipe cascade" aria-label={`${notifications.length} notifications, ${unread} unread`}>
           {notifications.map((notification) => {
             const target = targetOf(notification, accounts, ids);
             const isUnread = notification.readAt === null;
             return (
               <li key={notification.id} className={`notification${isUnread ? ' notification--unread' : ''}`} data-testid="notification">
+                <SwipeRow actions={[{ label: 'Delete', icon: Trash2, tone: 'danger', onPress: () => void deleteNotification(notification.id).catch(fail) }]}>
                 <button
                   type="button"
                   className="notification__body"
@@ -89,9 +91,7 @@ export function NotificationsPage({ navigate, goBack }: PageProps) {
                     {formatRelative(notification.createdAt)}
                   </time>
                 </button>
-                <button type="button" className="icon-button" aria-label={`Delete “${notification.title}”`} onClick={() => deleteNotification(notification.id).catch(fail)}>
-                  <Trash2 size={18} aria-hidden="true" />
-                </button>
+                </SwipeRow>
               </li>
             );
           })}

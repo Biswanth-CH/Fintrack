@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { targetOf } from '../../pages/NotificationsPage';
-import { parseDay } from '../../pages/AddCardPage';
+import { parseDay } from './EditCardModal';
 import type { AppNotification } from '../../types/finance';
 import { compactMoney } from '../charts/BarChart';
 import { describeRule, parseBudgetDraft } from './BudgetModal';

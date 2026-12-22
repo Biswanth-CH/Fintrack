@@ -1,0 +1,307 @@
+/* App shell: the scroller, fixed form footers, gestures and their motion. */
+
+/* ---------- Scroller: the page moves, the document and the tab bar never do ---------- */
+.app-scroll {
+  position: fixed;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-top: calc(env(safe-area-inset-top) + 16px);
+  scroll-padding-bottom: calc(var(--nav-space) + 16px);
+}
+
+/* A short (still loading) page keeps the full height, so its background and bottom space match. */
+.app-scroll > .app {
+  min-height: 100%;
+}
+
+.app-scroll:has(.form-footer-spacer) {
+  scroll-padding-bottom: calc(var(--nav-space) + var(--footer-height) + 16px);
+}
+
+.modal-backdrop,
+.modal {
+  overscroll-behavior: contain;
+}
+
+/* ---------- Fixed form footer ---------- */
+.form-footer {
+  position: fixed;
+  z-index: 38; /* under the tab bar, which floats on the footer's lower part */
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 12px var(--space-4) calc(var(--nav-space) + 8px);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-raised-solid);
+  animation: footer-in 240ms var(--ease) backwards;
+}
+
+.form-footer__inner {
+  display: flex;
+  max-width: calc(var(--content-max) - 2 * var(--space-4));
+  margin: 0 auto;
+  gap: var(--space-2);
+}
+
+.form-footer__inner > .button {
+  min-width: 0;
+  flex: 1 1 0;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+
+.form-footer__inner > .button--primary,
+.form-footer__inner > .button--income,
+.form-footer__inner > .button--danger {
+  flex-grow: 1.6;
+}
+
+.form-footer-spacer {
+  height: calc(var(--footer-height) - 8px);
+  flex: none;
+}
+
+/* Typing: the footer sits on the keyboard and the tab bar stays behind it. */
+html[data-keyboard='open'] .form-footer {
+  bottom: var(--keyboard-inset, 0);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+html[data-keyboard='open'] .app-scroll {
+  scroll-padding-bottom: calc(var(--keyboard-inset, 0px) + var(--footer-height));
+}
+
+html[data-keyboard='open'] .app--with-nav {
+  padding-bottom: calc(var(--keyboard-inset, 0px) + var(--footer-height));
+}
+
+@keyframes footer-in {
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+}
+
+/* ---------- Swipe rows ---------- */
+.swipe-row {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.swipe-row:last-child {
+  border-bottom: 0;
+}
+
+.swipe-row__surface {
+  position: relative;
+  z-index: 1;
+  background: var(--row-surface, var(--color-surface-solid));
+  touch-action: pan-y;
+  transition: transform 300ms var(--spring-soft);
+}
+
+.swipe-row__surface > * {
+  border-bottom: 0;
+}
+
+.swipe-row__actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+}
+
+/* Nothing shows through a closed row, not even on a see-through card. */
+.swipe-row:not(.is-open) .swipe-row__actions {
+  z-index: 0;
+}
+
+.swipe-row__action {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  background: var(--color-border-strong);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.swipe-row__action--brand {
+  background: var(--color-brand);
+  color: var(--color-brand-ink);
+}
+
+.swipe-row__action--danger {
+  background: var(--color-danger);
+  color: #fff;
+}
+
+.swipe-row__action:focus-visible {
+  outline-offset: -4px;
+  outline-color: currentColor;
+}
+
+/* Rows inside a card: solid, edge to edge, so the swipe has a clean surface. */
+.card.list--swipe {
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-surface-solid);
+}
+
+.list--swipe .swipe-row__surface > * {
+  padding-right: var(--space-4);
+  padding-left: var(--space-4);
+}
+
+/* ---------- Card morph ---------- */
+.morph-panel {
+  position: fixed;
+  z-index: 35;
+  overflow: hidden;
+  contain: strict;
+  background: var(--color-surface-solid);
+  box-shadow: inset 0 0 0 1px var(--color-border), var(--shadow-card);
+  pointer-events: none;
+}
+
+.morph-panel > * {
+  margin: 0;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+/* ---------- Rearranging cards ---------- */
+.sortable {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sortable__item.is-shifting {
+  transition: transform 220ms var(--ease-move);
+}
+
+.sortable__item.is-dragging {
+  position: relative;
+  z-index: 5;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
+  will-change: transform;
+}
+
+.is-editing .sortable__item {
+  overflow: hidden;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-solid);
+}
+
+.is-editing .sortable__content {
+  max-height: 120px;
+  overflow: hidden;
+  opacity: 0.6;
+  -webkit-mask-image: linear-gradient(#000 60%, transparent);
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+
+.is-editing .sortable__content > .card {
+  border: 0;
+  box-shadow: none;
+}
+
+.sortable__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sortable__title {
+  min-width: 0;
+  flex: 1;
+  font-weight: 650;
+}
+
+.sortable__handle {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.sortable__item.is-dragging .sortable__handle {
+  color: var(--color-brand);
+  cursor: grabbing;
+}
+
+.hidden-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ---------- Skeleton handoff ---------- */
+.handoff {
+  display: grid;
+}
+
+.handoff > * {
+  min-width: 0;
+  grid-area: 1 / 1;
+}
+
+.handoff__skeleton {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.handoff__skeleton.is-leaving {
+  max-height: 0;
+  opacity: 0;
+  animation: handoff-out 220ms ease-out;
+}
+
+.handoff__content.is-arriving {
+  animation: lg-fade-in 220ms ease-out;
+}
+
+@keyframes handoff-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* ---------- Celebration ---------- */
+.confetti {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti i {
+  position: absolute;
+  top: 58%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}

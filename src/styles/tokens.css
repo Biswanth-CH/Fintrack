@@ -23,9 +23,14 @@
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --spring: cubic-bezier(0.32, 1.25, 0.5, 1);
   --spring-soft: cubic-bezier(0.22, 1, 0.36, 1);
-  --lg-page-ms: 460ms;
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+  --lg-page-ms: 300ms;
 
-  --nav-height: 64px;
+  /* Bottom bar: fixed height, gap to the screen edge, and the total room it takes. */
+  --nav-height: 60px;
+  --nav-gap: 12px;
+  --nav-space: calc(var(--nav-height) + var(--nav-gap) + env(safe-area-inset-bottom));
+  --footer-height: 72px;
   --content-max: 640px;
 }
 
@@ -74,6 +79,11 @@ html[data-color-scheme='dark'] {
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-other: #7c8794;
+  --chart-lime: #a3e635;
+  --chart-lime-ink: #1a2e05;
   --chart-grid: rgba(255, 255, 255, 0.08);
 }
 
@@ -121,5 +131,10 @@ html[data-color-scheme='light'] {
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-other: #7c8794;
+  --chart-lime: #84cc16;
+  --chart-lime-ink: #1a2e05;
   --chart-grid: rgba(15, 23, 42, 0.08);
 }

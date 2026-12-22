@@ -22,6 +22,8 @@ export function AddTransactionPage({ navigate }: PageProps) {
       <section className="card">
         <TransactionForm
           item={null}
+          onCancel={() => navigate({ name: 'home' })}
+          onEditCategories={() => navigate({ name: 'categories' })}
           onSaved={(message) => {
             showToast(message);
             navigate({ name: 'home' });

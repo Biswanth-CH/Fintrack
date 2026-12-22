@@ -40,10 +40,29 @@
   flex: 1 1 0;
 }
 
-.button--small {
-  min-height: 40px;
-  padding: 0 var(--space-3);
-  font-size: 0.9rem;
+/* Secondary actions (Manage, Edit, Add…) are plain text; the tap area stays 44px tall. */
+.button.button--small {
+  min-height: 44px;
+  gap: 6px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-brand);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.card--hero .button--small,
+.card__header > .button--small,
+.card__header > .link-button {
+  margin: -10px calc(-1 * var(--space-1)) -10px 0;
+}
+
+.page-nav__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .button--block {
@@ -1582,8 +1601,9 @@ button.choice-row:hover {
   box-shadow: 0 0 0 3px var(--color-surface-solid), 0 0 0 5px var(--color-text);
 }
 
+/* Painted from the border's edge: the default starts inside the border and repeats under it, which drew a square in the circle. */
 .accent-swatch--custom {
-  background: conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  background: border-box conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
 }
 
 .accent-swatch:disabled {

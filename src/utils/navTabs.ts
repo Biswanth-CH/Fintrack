@@ -1,12 +1,12 @@
 import type { Route } from '../types/routes';
-import { isTabRoot } from './routes';
+import { DEFAULT_ANALYTICS_VIEW, isTabRoot } from './routes';
 
 /** Bottom navigation, left to right. Add is the centre tab. */
 export const NAV_TABS = ['home', 'analytics', 'add', 'transactions', 'profile'] as const;
 export type NavTabId = (typeof NAV_TABS)[number];
 
 export function tabRoute(tab: NavTabId): Route {
-  return tab === 'analytics' ? { name: 'analytics', view: 'overview' } : { name: tab };
+  return tab === 'analytics' ? { name: 'analytics', view: DEFAULT_ANALYTICS_VIEW } : { name: tab };
 }
 
 /** Which tab is lit for a route (stacked pages keep the tab they were opened from). */

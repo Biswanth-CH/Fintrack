@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { ChevronDown, Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, Pencil, Settings2 } from 'lucide-react';
 import { monthRange, todayKey } from '../../domain/ledger';
 import { formatPercent, type BudgetLine } from '../../domain/plans';
 import { useCloudQuery } from '../../hooks/useCloudQuery';
 import { listTransactions } from '../../services/cloud/transactionService';
 import { DEFAULT_FILTERS } from '../../domain/transactionQuery';
 import { formatMoney } from '../../utils/money';
+import { Facts } from './Facts';
 import { CategoryIcon } from './icons';
+import { SkeletonRows } from '../ui/Skeleton';
 import { ProgressBar } from './ProgressBar';
 import { TransactionRow } from './TransactionRow';
 import { describeRule } from './BudgetModal';
@@ -17,12 +19,12 @@ interface BudgetCardProps {
   line: BudgetLine;
   monthIncomeMinor: number;
   onEdit: () => void;
-  onDeleteCategory?: () => void;
+  onEditCategory: () => void;
   onOpenTransaction: (id: string) => void;
 }
 
 /** One category's month: allocated, spent, remaining and progress; expands to its transactions. */
-export function BudgetCard({ line, monthIncomeMinor, onEdit, onDeleteCategory, onOpenTransaction }: BudgetCardProps) {
+export function BudgetCard({ line, monthIncomeMinor, onEdit, onEditCategory, onOpenTransaction }: BudgetCardProps) {
   const [open, setOpen] = useState(false);
   const month = monthRange(todayKey());
   const { data, error, loading } = useCloudQuery(open ? `${line.category.id}|${month.from}` : null, () =>
@@ -37,9 +39,8 @@ export function BudgetCard({ line, monthIncomeMinor, onEdit, onDeleteCategory, o
         </span>
         <span className="budget-card__text">
           <span className="budget-card__name">{category.name}</span>
-          <span className="budget-card__meta">
-            {line.limitMinor === null ? `${formatMoney(line.spentMinor, currency)} spent · no budget` : `${formatMoney(line.spentMinor, currency)} of ${formatMoney(line.limitMinor, currency)}`}
-          </span>
+          <span className="budget-card__spent">{formatMoney(line.spentMinor, currency)}</span>
+          <span className="budget-card__meta">{line.limitMinor === null ? 'spent, no limit' : `of ${formatMoney(line.limitMinor, currency)}`}</span>
         </span>
         <span className="budget-card__percent">{line.limitMinor === null ? '' : formatPercent(line.usedBasisPoints)}</span>
         <ChevronDown size={18} aria-hidden="true" className={`budget-card__chevron${open ? ' is-open' : ''}`} />
@@ -47,48 +48,25 @@ export function BudgetCard({ line, monthIncomeMinor, onEdit, onDeleteCategory, o
       {line.limitMinor !== null && <ProgressBar basisPoints={line.usedBasisPoints} tone={line.status} label={`${category.name}: ${formatPercent(line.usedBasisPoints)} used`} />}
       {open && (
         <div className="budget-card__body">
-          <dl className="tx-detail__list">
-            <div className="tx-detail__row">
-              <dt>Allocated</dt>
-              <dd>{line.budget ? describeRule(line.budget.rule, currency, monthIncomeMinor) : 'No budget'}</dd>
-            </div>
-            <div className="tx-detail__row">
-              <dt>Spent this month</dt>
-              <dd>{formatMoney(line.spentMinor, currency)}</dd>
-            </div>
-            {line.remainingMinor !== null && (
-              <div className="tx-detail__row">
-                <dt>{line.remainingMinor < 0 ? 'Over by' : 'Remaining'}</dt>
-                <dd className={line.remainingMinor < 0 ? 'amount--expense' : ''}>{formatMoney(Math.abs(line.remainingMinor), currency)}</dd>
-              </div>
-            )}
-            {line.limitMinor !== null && (
-              <div className="tx-detail__row">
-                <dt>Maximum spending limit</dt>
-                <dd>{formatMoney(line.limitMinor, currency)}</dd>
-              </div>
-            )}
-            <div className="tx-detail__row">
-              <dt>Status</dt>
-              <dd>
-                {STATUS_LABEL[line.status]}
-                {line.limitMinor !== null && ` · ${formatPercent(line.usedBasisPoints)} used`}
-              </dd>
-            </div>
-          </dl>
+          <Facts
+            items={[
+              { label: 'Monthly limit', value: line.budget ? describeRule(line.budget.rule, currency, monthIncomeMinor) : 'No budget' },
+              { label: 'Spent this month', value: formatMoney(line.spentMinor, currency) },
+              line.remainingMinor !== null && { label: line.remainingMinor < 0 ? 'Over by' : 'Remaining', value: formatMoney(Math.abs(line.remainingMinor), currency), tone: line.remainingMinor < 0 ? 'expense' : undefined },
+              { label: 'Status', value: STATUS_LABEL[line.status] },
+            ]}
+          />
           {line.missingCurrencies.length > 0 && <p className="field__hint">{line.missingCurrencies.join(', ')} amounts not included (no exchange rate).</p>}
           <div className="action-row">
             <button type="button" className="button button--ghost button--small" onClick={onEdit} data-testid="edit-budget">
               <Pencil size={16} aria-hidden="true" /> {line.budget ? 'Edit budget' : 'Set budget'}
             </button>
-            {onDeleteCategory && (
-              <button type="button" className="button button--ghost button--small" onClick={onDeleteCategory} data-testid="delete-category">
-                <Trash2 size={16} aria-hidden="true" /> Delete category
-              </button>
-            )}
+            <button type="button" className="button button--ghost button--small" onClick={onEditCategory} data-testid="edit-category">
+              <Settings2 size={16} aria-hidden="true" /> Edit category
+            </button>
           </div>
           <h3 className="budget-card__subtitle">This month</h3>
-          {loading && <p className="card__text">Loading…</p>}
+          {loading && <SkeletonRows rows={2} />}
           {error && <p className="inline-alert">{error}</p>}
           {data && data.items.length === 0 && <p className="card__text">No spending in this category yet.</p>}
           {data && data.items.length > 0 && (

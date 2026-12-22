@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeftRight, ChartNoAxesColumn, House, Plus, UserRound } from 'lucide-react';
+import { scrollAppToTop } from '../hooks/useScrollShell';
 import { haptic } from '../utils/haptics';
 import { NAV_TABS, nearestTabForOffset, pillOffsetAt, type NavTabId } from '../utils/navTabs';
 
@@ -57,23 +58,6 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   useEffect(() => setPendingIndex(null), [activeIndex]);
 
-  // Droplet stretch when the pill travels after a tap (a drag already moved it with the finger).
-  const [moving, setMoving] = useState<'left' | 'right' | null>(null);
-  const lastIndex = useRef(activeIndex);
-  const fromDrag = useRef(false);
-  useEffect(() => {
-    if (lastIndex.current === activeIndex) return undefined;
-    const direction = activeIndex > lastIndex.current ? 'right' : 'left';
-    lastIndex.current = activeIndex;
-    if (fromDrag.current) {
-      fromDrag.current = false;
-      return undefined;
-    }
-    setMoving(direction);
-    const timer = window.setTimeout(() => setMoving(null), 460);
-    return () => window.clearTimeout(timer);
-  }, [activeIndex]);
-
   useEffect(
     () => () => {
       window.cancelAnimationFrame(frame.current);
@@ -83,10 +67,14 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
   );
 
   const shownIndex = hoverIndex ?? pendingIndex ?? activeIndex;
+  // Which edge of the pill leads. Set in the same render as the move, so the front edge sets off
+  // first and the back edge follows (see .is-moving--* in shell.css).
+  const [travel, setTravel] = useState<{ index: number; direction: 'left' | 'right' | null }>({ index: shownIndex, direction: null });
+  if (travel.index !== shownIndex) setTravel({ index: shownIndex, direction: shownIndex > travel.index ? 'right' : 'left' });
 
   const select = (tab: NavTabId) => {
     if (tab !== active) haptic('tap');
-    else window.scrollTo({ top: 0, behavior: 'smooth' }); // tapping the open tab returns to the top
+    else scrollAppToTop(); // tapping the open tab returns to the top
     onSelect(tab);
   };
 
@@ -103,9 +91,13 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
     const state = drag.current;
     const pill = pillRef.current;
     if (!state || !pill) return;
-    const stretch = Math.min(0.28, Math.abs(state.velocity) * 0.18);
-    pill.style.transform = `translate3d(${state.offset}px, 0, 0)`;
-    pill.style.scale = `${1.06 + stretch} ${1.1 - stretch * 0.45}`;
+    const bounds = track();
+    if (!bounds) return;
+    // Stretches with speed, but never past the ends of the bar.
+    const slot = bounds.width / count;
+    const stretch = Math.min(slot * 0.2, Math.abs(state.velocity) * slot * 0.14);
+    pill.style.left = `${TRACK_INSET + Math.max(0, state.offset - stretch / 2)}px`;
+    pill.style.right = `${TRACK_INSET + Math.max(0, bounds.width - state.offset - slot - stretch / 2)}px`;
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -170,8 +162,8 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
     const pill = pillRef.current;
     // Hand the pill back to CSS: it springs from where the finger left it to its tab.
     if (pill) {
-      pill.style.transform = '';
-      pill.style.scale = '';
+      pill.style.left = '';
+      pill.style.right = '';
     }
     if (state?.dragging) {
       window.clearTimeout(settleTimer.current);
@@ -191,7 +183,6 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
     const target = bounds ? nearestTabForOffset(state.offset, bounds.width, count) : activeIndex;
     const targetTab = tabs[target];
     if (target !== activeIndex && targetTab) {
-      fromDrag.current = true;
       setPendingIndex(target);
       select(targetTab);
     }
@@ -200,7 +191,7 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
   return (
     <nav className="bottom-nav" aria-label="Primary" data-testid="bottom-nav">
       <div
-        className={`bottom-nav__inner${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}${moving ? ` is-moving is-moving--${moving}` : ''}`}
+        className={`bottom-nav__inner${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}${travel.direction ? ` is-moving--${travel.direction}` : ''}`}
         ref={barRef}
         style={{ ['--active-index' as string]: shownIndex, ['--tab-count' as string]: count }}
         onPointerDown={onPointerDown}
@@ -230,7 +221,7 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
               data-testid={`nav-${tab}`}
             >
               <span className="bottom-nav__icon">
-                <Icon size={tab === 'add' ? 24 : 22} strokeWidth={tab === 'add' ? 2.6 : 2} aria-hidden="true" />
+                <Icon size={tab === 'add' ? 20 : 22} strokeWidth={tab === 'add' ? 2.6 : 2} aria-hidden="true" />
               </span>
               <span className="bottom-nav__label">{LABEL[tab]}</span>
             </button>
@@ -238,5 +229,14 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
         })}
       </div>
     </nav>
+  );
+}
+
+/** The bar's exact shape before sign-in is confirmed, so nothing moves when the real one takes over. */
+export function BottomNavPlaceholder() {
+  return (
+    <div className="bottom-nav" aria-hidden="true">
+      <div className="bottom-nav__inner" />
+    </div>
   );
 }

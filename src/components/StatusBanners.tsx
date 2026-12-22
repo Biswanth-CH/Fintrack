@@ -11,9 +11,25 @@ export function changesText(count: number): string {
 }
 
 /**
- * Connectivity and sync banner (Phase 8): Offline, Syncing, Pending changes, Sync failed, and a
- * Sync now button. Adapted from GymTrack's SyncBanner + OnlineAgainNotice.
+ * Connectivity banner: only what needs the person. Offline, a change the server refused, a session
+ * that ended, or changes that have been stuck for a while. Normal syncing happens in silence.
  */
+const STUCK_AFTER_MS = 20_000;
+
+/** True once changes can't get through: the session ended, or they have waited far longer than a save takes. */
+export function useSyncStuck(): boolean {
+  const { pending, needsSignIn } = useSyncStatus();
+  const waiting = pending > 0;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!waiting) return undefined;
+    const timer = window.setTimeout(() => setLate(true), STUCK_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting]);
+  return waiting && (needsSignIn || late);
+}
+
 export function ConnectivityBanner({ onReview }: { onReview: () => void }) {
   const online = useOnlineStatus();
   const sync = useSyncStatus();
@@ -32,6 +48,7 @@ export function ConnectivityBanner({ onReview }: { onReview: () => void }) {
     return () => window.clearTimeout(timer);
   }, [online]);
 
+  const stuck = useSyncStuck();
   const failed = sync.failed.length;
   if (!online) {
     return (
@@ -54,15 +71,7 @@ export function ConnectivityBanner({ onReview }: { onReview: () => void }) {
       </div>
     );
   }
-  if (sync.syncing && sync.pending > 0) {
-    return (
-      <div className="status-banner" role="status" data-testid="syncing-banner">
-        <Loader2 size={14} className="spin" aria-hidden="true" />
-        <span>Syncing {changesText(sync.pending)}…</span>
-      </div>
-    );
-  }
-  if (sync.pending > 0) {
+  if (stuck) {
     return (
       <div className="status-banner status-banner--offline" role="status" data-testid="pending-banner">
         <CloudUpload size={14} aria-hidden="true" />

@@ -30,6 +30,7 @@ export function rowSubtitle(item: TransactionListItem): string {
   return [item.categoryName ?? KIND_LABEL[item.kind], item.primary?.accountName].filter(Boolean).join(' · ');
 }
 
+/** Title, then category and account, then the date: each on its own line, with the amount beside them. */
 export function TransactionRow({ item, onOpen, showDate = true }: { item: TransactionListItem; onOpen?: () => void; showDate?: boolean }) {
   const amount = rowAmount(item);
   const isMove = item.kind === 'transfer' || item.kind === 'card_payment';
@@ -40,11 +41,12 @@ export function TransactionRow({ item, onOpen, showDate = true }: { item: Transa
       </span>
       <span className="tx-row__text">
         <span className="tx-row__title">{rowTitle(item)}</span>
-        <span className="tx-row__meta">
-          {rowSubtitle(item)}
-          {showDate && ` · ${formatDay(item.occurredOn, todayKey())}`}
-          {item.pending && ' · Not synced yet'}
-        </span>
+        <span className="tx-row__meta">{rowSubtitle(item)}</span>
+        {(showDate || item.pending) && (
+          <span className="tx-row__meta tx-row__meta--quiet">
+            {[showDate && formatDay(item.occurredOn, todayKey()), item.pending && 'Not synced yet'].filter(Boolean).join(' · ')}
+          </span>
+        )}
       </span>
       <span className={`tx-row__amount amount--${amount.tone}`}>{amount.text}</span>
     </>

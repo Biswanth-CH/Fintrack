@@ -24,7 +24,8 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
   const [amount, setAmount] = useState('');
   const [fromAmount, setFromAmount] = useState('');
   const [date, setDate] = useState(todayKey());
-  const [notes, setNotes] = useState('');
+  // Not asked for any more; notes saved earlier are kept.
+  const notes = previous?.notes ?? '';
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +38,6 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
     setAmount(previous?.counter ? toDecimalString(previous.counter.amountMinor, c) : owed > 0 ? toDecimalString(owed, c) : '');
     setFromAmount(previous?.primary ? toDecimalString(Math.abs(previous.primary.amountMinor), previous.primary.currency) : '');
     setDate(previous?.occurredOn ?? todayKey());
-    setNotes(previous?.notes ?? '');
     setConfirming(false);
     setError(null);
   }, [isOpen]);
@@ -124,12 +124,6 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
             Date
           </label>
           <input id={id('date')} type="date" className="field__input" value={date} onChange={(e) => setDate(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor={id('notes')} className="field__label">
-            Notes (optional)
-          </label>
-          <input id={id('notes')} className="field__input" maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         {confirming && source && parsed.ok && (
           <p className="inline-note" role="status" data-testid="pay-confirm-text">

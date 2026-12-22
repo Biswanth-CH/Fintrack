@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, CloudOff, Loader2, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CloudOff, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { discardOperation, retryOperation, syncNow, useFinance } from '../store/financeStore';
 import { describeOperation } from '../store/operations';
 import { useSyncStatus } from '../store/syncEngine';
 import { ConfirmDialog } from './ConfirmDialog';
-import { changesText } from './StatusBanners';
+import { changesText, useSyncStuck } from './StatusBanners';
 
 function timeText(iso: string | null): string {
   if (!iso) return 'not yet';
@@ -21,18 +21,17 @@ function timeText(iso: string | null): string {
 export function SyncPanel() {
   const online = useOnlineStatus();
   const sync = useSyncStatus();
+  const stuck = useSyncStuck();
   const loadedAt = useFinance((s) => s.loadedAt);
   const [discarding, setDiscarding] = useState<string | null>(null);
 
   const state = !online
     ? { icon: <CloudOff size={18} aria-hidden="true" />, text: 'Offline', tone: 'warning' }
-    : sync.syncing
-      ? { icon: <Loader2 size={18} className="spin" aria-hidden="true" />, text: 'Syncing…', tone: 'muted' }
-      : sync.failed.length > 0
-        ? { icon: <AlertTriangle size={18} aria-hidden="true" />, text: 'Sync failed', tone: 'danger' }
-        : sync.pending > 0
-          ? { icon: <RefreshCw size={18} aria-hidden="true" />, text: 'Pending changes', tone: 'warning' }
-          : { icon: <CheckCircle2 size={18} aria-hidden="true" />, text: 'Online · all changes synced', tone: 'success' };
+    : sync.failed.length > 0
+      ? { icon: <AlertTriangle size={18} aria-hidden="true" />, text: 'Sync failed', tone: 'danger' }
+      : stuck
+        ? { icon: <RefreshCw size={18} aria-hidden="true" />, text: 'Pending changes', tone: 'warning' }
+        : { icon: <CheckCircle2 size={18} aria-hidden="true" />, text: sync.pending > 0 ? 'Online · saving in the background' : 'Online · all changes synced', tone: 'success' };
 
   return (
     <section className="card sync-panel" aria-labelledby="sync-heading" data-testid="sync-panel">
@@ -55,7 +54,7 @@ export function SyncPanel() {
       </dl>
       {sync.needsSignIn && <p className="inline-alert">Your session ended. Sign in again to send the waiting changes; they stay saved here.</p>}
       {sync.lastError && sync.pending > 0 && !sync.syncing && <p className="inline-note">Last attempt: {sync.lastError}</p>}
-      <button type="button" className="button button--ghost button--block" onClick={() => void syncNow()} disabled={!online || sync.syncing} data-testid="sync-now-profile">
+      <button type="button" className="button button--ghost button--block" onClick={() => void syncNow()} disabled={!online} data-testid="sync-now-profile">
         <RefreshCw size={16} aria-hidden="true" /> Sync now
       </button>
 

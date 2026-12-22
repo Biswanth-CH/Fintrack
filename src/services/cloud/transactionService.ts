@@ -2,7 +2,7 @@ import { planListQuery, type TransactionFilters } from '../../domain/transaction
 import type { ValidEntry, ValidTransfer } from '../../domain/ledger';
 import { getSupabase } from '../../lib/supabaseClient';
 import type { DateKey, PaymentMethod, PeriodTotal, TransactionKind, TransactionListItem } from '../../types/finance';
-import { ensureOk } from './cloudErrors';
+import { ensureOk, isMissingRelationError } from './cloudErrors';
 import { asRow, asRows, decimalText, int, minor, minorOrNull, str, strOrNull, type Row } from './rows';
 
 const LIST_COLUMNS =
@@ -97,15 +97,40 @@ export async function listTransactions(filters: TransactionFilters, page: number
   return { items: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
 }
 
-/** Most recent operations, optionally for one account (either side of a transfer). */
-export async function recentTransactions(limit: number, accountId?: string): Promise<TransactionListItem[]> {
-  let query = getSupabase().from('transaction_list').select(LIST_COLUMNS);
-  if (accountId) query = query.or(`primary_account_id.eq.${accountId},counter_account_id.eq.${accountId}`);
+/** Most recent operations. */
+export async function recentTransactions(limit: number): Promise<TransactionListItem[]> {
+  const query = getSupabase().from('transaction_list').select(LIST_COLUMNS);
   const data = ensureOk(
     await query.order('occurred_on', { ascending: false }).order('created_at', { ascending: false }).limit(limit),
     'Could not load recent transactions.',
   );
   return asRows(data).map(toItem);
+}
+
+/** Latest operations of each given account (either side of a transfer), newest first, in one request. */
+export async function recentForAccounts(accountIds: readonly string[], limit: number): Promise<TransactionListItem[]> {
+  if (accountIds.length === 0) return [];
+  const result = await getSupabase().rpc('recent_account_transactions', { p_account_ids: [...accountIds], p_limit: limit }).select(LIST_COLUMNS);
+  if (!result.error || !isMissingRelationError(result.error)) return asRows(ensureOk(result, 'Could not load recent transactions.')).map(toItem);
+  // Until the Phase 11 migration has run: one request per account, as before.
+  const lists = await Promise.all(
+    accountIds.map(async (id) =>
+      asRows(
+        ensureOk(
+          await getSupabase()
+            .from('transaction_list')
+            .select(LIST_COLUMNS)
+            .or(`primary_account_id.eq.${id},counter_account_id.eq.${id}`)
+            .order('occurred_on', { ascending: false })
+            .order('created_at', { ascending: false })
+            .limit(limit),
+          'Could not load recent transactions.',
+        ),
+      ).map(toItem),
+    ),
+  );
+  const unique = [...new Map(lists.flat().map((item) => [item.id, item])).values()];
+  return unique.sort((a, b) => b.occurredOn.localeCompare(a.occurredOn) || b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function getTransaction(id: string): Promise<TransactionListItem | null> {

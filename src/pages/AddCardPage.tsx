@@ -1,5 +1,7 @@
 import { useId, useRef, useState } from 'react';
+import { FormFooter } from '../components/FormFooter';
 import { CurrencySelect } from '../components/finance/CurrencySelect';
+import { parseDay } from '../components/finance/EditCardModal';
 import { PageHeader } from '../components/finance/PageHeader';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
@@ -7,12 +9,6 @@ import { createCard, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
 import { parseAmount } from '../utils/money';
 import type { PageProps } from './pageProps';
-
-export function parseDay(text: string): { ok: true; day: number | null } | { ok: false; error: string } {
-  if (!text.trim()) return { ok: true, day: null };
-  const day = Number(text);
-  return Number.isInteger(day) && day >= 1 && day <= 31 ? { ok: true, day } : { ok: false, error: 'Enter a day from 1 to 31.' };
-}
 
 /** Add credit card: name, currency, limit, current outstanding, statement and due days, notes. */
 export function AddCardPage({ navigate, goBack }: PageProps) {
@@ -67,6 +63,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
     <div className="page">
       <PageHeader title="Add credit card" onBack={goBack} />
       <form
+        id={id('form')}
         className="card form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -131,10 +128,15 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
             {errors.form}
           </p>
         )}
-        <button type="submit" className="button button--primary button--block" disabled={saving} data-testid="card-save">
-          {saving ? 'Adding…' : 'Add credit card'}
-        </button>
       </form>
+      <FormFooter>
+        <button type="button" className="button button--ghost" onClick={goBack}>
+          Cancel
+        </button>
+        <button type="submit" form={id('form')} className="button button--primary" disabled={saving} data-testid="card-save">
+          {saving ? 'Adding…' : 'Save card'}
+        </button>
+      </FormFooter>
     </div>
   );
 }

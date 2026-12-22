@@ -6,6 +6,7 @@ import { isValidDateKey, todayKey } from '../domain/ledger';
 import { useBudgets } from '../hooks/useBudgets';
 import type { PlanBudget, PlanGoal } from '../services/cloud/accountService';
 import { AccountIcon } from '../components/finance/icons';
+import { FormFooter } from '../components/FormFooter';
 import { PageHeader } from '../components/finance/PageHeader';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
@@ -64,6 +65,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
   const budgetIds = useRef(new Map<string, string>());
   const nameId = useId();
   const openingId = useId();
+  const formId = useId();
   const budgetLinesActive = lines.filter((line) => line.category.archivedAt === null);
   const monthIncome = incomeIn(baseCurrency);
 
@@ -186,14 +188,20 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
               </button>
             ))}
           </section>
-          <button type="button" className="button button--primary button--block" onClick={() => setStep(2)} data-testid="account-next">
-            Continue with {currency}
-          </button>
+          <FormFooter>
+            <button type="button" className="button button--ghost" onClick={goBack}>
+              Cancel
+            </button>
+            <button type="button" className="button button--primary" onClick={() => setStep(2)} data-testid="account-next">
+              Continue with {currency}
+            </button>
+          </FormFooter>
         </>
       )}
 
       {step === 2 && (
         <form
+          id={formId}
           className="card form"
           onSubmit={(event) => {
             event.preventDefault();
@@ -227,9 +235,14 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
             <span className="field__hint">What the account holds today. It is recorded as an opening-balance entry, not income.</span>
             {errors.opening && <span className="field__error">{errors.opening}</span>}
           </div>
-          <button type="submit" className="button button--primary button--block" data-testid="account-continue">
-            Continue
-          </button>
+          <FormFooter>
+            <button type="button" className="button button--ghost" onClick={goBack}>
+              Cancel
+            </button>
+            <button type="submit" form={formId} className="button button--primary" data-testid="account-continue">
+              Continue
+            </button>
+          </FormFooter>
         </form>
       )}
 
@@ -273,7 +286,10 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
               })}
             </div>
           </section>
-          <div className="action-row">
+          <FormFooter>
+            <button type="button" className="button button--ghost" onClick={goBack}>
+              Cancel
+            </button>
             <button
               type="button"
               className="button button--ghost"
@@ -289,7 +305,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
             <button type="button" className="button button--primary" onClick={next} data-testid="budgets-continue">
               Continue
             </button>
-          </div>
+          </FormFooter>
         </>
       )}
 
@@ -330,9 +346,14 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
               {errors.form}
             </p>
           )}
-          <button type="button" className="button button--primary button--block" onClick={() => void submit()} disabled={saving} data-testid="account-save">
-            {saving ? 'Adding…' : 'Add account'}
-          </button>
+          <FormFooter>
+            <button type="button" className="button button--ghost" onClick={goBack}>
+              Cancel
+            </button>
+            <button type="button" className="button button--primary" onClick={() => void submit()} disabled={saving} data-testid="account-save">
+              {saving ? 'Saving…' : 'Save account'}
+            </button>
+          </FormFooter>
         </>
       )}
     </div>

@@ -87,7 +87,7 @@ async function handleRest(req, url, body, uid) {
     const args = body ? JSON.parse(body) : {};
     const meta = (await db.query(`select p.proretset, t.typtype from pg_proc p join pg_type t on t.oid = p.prorettype join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = $1`, [fn])).rows[0];
     if (!meta) return [404, { code: 'PGRST202', message: `Could not find the function public.${fn}` }];
-    const named = Object.entries(args).map(([k, v]) => (values.push(v === null ? null : typeof v === 'object' ? JSON.stringify(v) : String(v)), `${q(k)} => $${values.length}`)).join(', ');
+    const named = Object.entries(args).map(([k, v]) => (values.push(v === null ? null : Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string') ? `{${v.map((x) => JSON.stringify(x)).join(',')}}` : typeof v === 'object' ? JSON.stringify(v) : String(v)), `${q(k)} => $${values.length}`)).join(', ');
     const call = `public.${q(fn)}(${named})`;
     const sql = meta.proretset ? `select coalesce(json_agg(r), '[]') as body from ${call} r` : meta.typtype === 'c' ? `select to_json(r) as body from ${call} r` : `select to_json(${call}) as body`;
     const rows = await asUser(uid, (tx) => tx.query(sql, values));

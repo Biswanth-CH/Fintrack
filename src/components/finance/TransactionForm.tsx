@@ -1,5 +1,5 @@
-import { useId, useMemo, useRef, useState } from 'react';
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, SlidersHorizontal } from 'lucide-react';
 import {
   defaultAccountFor,
   eligibleAccounts,
@@ -13,12 +13,19 @@ import {
   type FieldErrors,
   type TransferDraft,
 } from '../../domain/ledger';
+import { useCards } from '../../hooks/useCards';
+import { useHistorySample } from '../../hooks/useHistorySample';
+import { useOrderedCategories } from '../../hooks/useOrderedCategories';
 import { newId } from '../../lib/ids';
 import { errorMessage } from '../../services/cloud/cloudErrors';
 import { saveEntry, saveTransfer, useFinance } from '../../store/financeStore';
+import { useUiPreferences } from '../../store/uiPreferencesStore';
 import type { PaymentMethod, TransactionListItem } from '../../types/finance';
 import { formatMoney, parseAmount, toDecimalString } from '../../utils/money';
+import { FormFooter } from '../FormFooter';
+import { AccountPicker, CardCarousel } from './AccountPicker';
 import { CategoryModal } from './CategoryModal';
+import { DescriptionInput } from './DescriptionInput';
 import { CategoryIcon } from './icons';
 
 type Mode = 'expense' | 'income' | 'transfer';
@@ -34,26 +41,55 @@ function initialMode(item: TransactionListItem | null): Mode {
   return item.kind === 'income' ? 'income' : item.kind === 'expense' ? 'expense' : 'transfer';
 }
 
+/** Categories shown before "Show all". */
+const CATEGORY_PREVIEW = 7;
+
+/** A new entry left half-way to edit categories, so coming back finds it as it was. */
+interface Draft {
+  mode: Mode;
+  amountText: string;
+  description: string;
+  occurredOn: string;
+  paymentMethod: PaymentMethod | null;
+  accountId: string | null;
+  categoryId: string | null;
+}
+let parkedDraft: (Draft & { userId: string | null }) | null = null;
+
+/** The next new transaction starts as this kind (Home's "Add" on Income and Spent). */
+export function startNewAs(userId: string | null, mode: 'income' | 'expense'): void {
+  parkedDraft = { userId, mode, amountText: '', description: '', occurredOn: todayKey(), paymentMethod: null, accountId: null, categoryId: null };
+}
+
 type AllErrors = FieldErrors<keyof EntryDraft | keyof TransferDraft> & { form?: string };
 
 /**
  * Add / edit form for income, expenses and transfers. The same ids are reused when an identical
  * save is retried (double tap, timeout), so the server applies it exactly once.
  */
-export function TransactionForm({ item, onSaved }: { item: TransactionListItem | null; onSaved: (message: string) => void }) {
+export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: { item: TransactionListItem | null; onSaved: (message: string) => void; onCancel: () => void; onEditCategories?: () => void }) {
   const accounts = useFinance((s) => s.accounts);
   const categories = useFinance((s) => s.categories);
+  const userId = useFinance((s) => s.userId);
   const editing = item !== null;
-  const [mode, setMode] = useState<Mode>(initialMode(item));
-  const [amountText, setAmountText] = useState(item?.primary ? toDecimalString(Math.abs(item.primary.amountMinor), item.primary.currency) : '');
+  const [draft] = useState(() => {
+    const parked = !item && parkedDraft?.userId === userId ? parkedDraft : null;
+    return parked;
+  });
+  useEffect(() => {
+    parkedDraft = null;
+  }, []);
+  const [mode, setMode] = useState<Mode>(draft?.mode ?? initialMode(item));
+  const [amountText, setAmountText] = useState(item?.primary ? toDecimalString(Math.abs(item.primary.amountMinor), item.primary.currency) : (draft?.amountText ?? ''));
   const [receivedText, setReceivedText] = useState(item?.counter ? toDecimalString(item.counter.amountMinor, item.counter.currency) : '');
-  const [description, setDescription] = useState(item?.description ?? '');
-  const [occurredOn, setOccurredOn] = useState(item?.occurredOn ?? todayKey());
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(item ? item.paymentMethod : 'cash');
-  const [accountId, setAccountId] = useState<string | null>(item?.primary?.accountId ?? defaultAccountFor('cash', accounts, null)?.id ?? null);
+  const [description, setDescription] = useState(item ? (item.description === item.categoryName ? '' : item.description) : (draft?.description ?? ''));
+  const [occurredOn, setOccurredOn] = useState(item?.occurredOn ?? draft?.occurredOn ?? todayKey());
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(item ? item.paymentMethod : (draft?.paymentMethod ?? 'cash'));
+  const [accountId, setAccountId] = useState<string | null>(item?.primary?.accountId ?? draft?.accountId ?? defaultAccountFor('cash', accounts, null)?.id ?? null);
   const [toAccountId, setToAccountId] = useState<string | null>(item?.counter?.accountId ?? null);
-  const [categoryId, setCategoryId] = useState<string | null>(item?.categoryId ?? null);
-  const [notes, setNotes] = useState(item?.notes ?? '');
+  const [categoryId, setCategoryId] = useState<string | null>(item?.categoryId ?? draft?.categoryId ?? null);
+  // No longer asked for (the description says it). Notes saved earlier are kept as they are.
+  const notes = item?.notes ?? '';
   const [errors, setErrors] = useState<AllErrors>({});
   const [saving, setSaving] = useState(false);
   const [categoryModal, setCategoryModal] = useState(false);
@@ -67,10 +103,17 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
   const account = accounts.find((a) => a.id === accountId);
   const toAccount = accounts.find((a) => a.id === toAccountId);
   const crossCurrency = mode === 'transfer' && account && toAccount && account.currency !== toAccount.currency;
-  const kindCategories = useMemo(
-    () => (mode === 'transfer' ? [] : categories.filter((c) => c.kind === mode && (c.archivedAt === null || c.id === item?.categoryId))),
-    [categories, mode, item?.categoryId],
-  );
+  const history = useHistorySample();
+  const cards = useCards();
+  const hiddenCategories = useUiPreferences((p) => p.hiddenCategoryIds);
+  const [allCategories, setAllCategories] = useState(false);
+  const ordered = useOrderedCategories(mode === 'income' ? 'income' : 'expense');
+  // Hidden ones stay out unless this transaction already uses one (then it leads the list).
+  const own = categories.find((c) => c.id === categoryId && c.kind === mode && (c.archivedAt !== null || hiddenCategories.includes(c.id)));
+  const kindCategories = [...(own ? [own] : []), ...ordered.filter((c) => !hiddenCategories.includes(c.id) && c.id !== own?.id)];
+  const preview = kindCategories.slice(0, CATEGORY_PREVIEW);
+  const picked = kindCategories.find((c) => c.id === categoryId);
+  const shownCategories = allCategories || kindCategories.length <= CATEGORY_PREVIEW + 1 ? kindCategories : picked && !preview.includes(picked) ? [...preview.slice(0, -1), picked] : preview;
 
   const choosePayment = (method: PaymentMethod) => {
     setPaymentMethod(method);
@@ -78,10 +121,16 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
     setErrors((e) => ({ ...e, paymentMethod: undefined, accountId: undefined }));
   };
 
+  const chooseAccount = (next: string) => {
+    setAccountId(next);
+    setErrors((e) => ({ ...e, accountId: undefined }));
+  };
+
   const chooseMode = (next: Mode) => {
     if (next === mode) return;
     setMode(next);
     setCategoryId(null);
+    setAllCategories(false);
     setErrors({});
     if (next === 'transfer') {
       const from = transferAccounts.find((a) => a.id === accountId) ?? transferAccounts[0];
@@ -133,18 +182,19 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
 
   const id = (name: string) => `${fieldId}-${name}`;
   const amountCurrency = account?.currency ?? 'INR';
-  const preview = parseAmount(amountText, amountCurrency);
+  const amount = parseAmount(amountText, amountCurrency);
   const cardDetails = useFinance((st) => st.cardDetails.find((d) => d.accountId === account?.id));
   const cardWarning = (() => {
-    if (mode !== 'expense' || account?.kind !== 'credit_card' || !cardDetails || !preview.ok) return null;
+    if (mode !== 'expense' || account?.kind !== 'credit_card' || !cardDetails || !amount.ok) return null;
     const previousOnCard = item?.primary?.accountId === account.id ? Math.abs(item.primary.amountMinor) : 0;
     const available = cardDetails.creditLimitMinor + account.balanceMinor + previousOnCard;
-    return preview.amountMinor > available ? `This takes ${account.name} over its limit (${formatMoney(Math.max(0, available), account.currency)} available). It will still be recorded.` : null;
+    return amount.amountMinor > available ? `This takes ${account.name} over its limit (${formatMoney(Math.max(0, available), account.currency)} available). It will still be recorded.` : null;
   })();
   const received = crossCurrency && toAccount ? parseAmount(receivedText, toAccount.currency) : null;
 
   return (
     <form
+      id={id('form')}
       className="form tx-form"
       onSubmit={(event) => {
         event.preventDefault();
@@ -186,7 +236,7 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
           aria-invalid={Boolean(errors.amountText)}
           data-testid="tx-amount"
         />
-        {errors.amountText ? <span className="field__error">{errors.amountText}</span> : preview.ok && <span className="field__hint">{formatMoney(preview.amountMinor, amountCurrency)}</span>}
+        {errors.amountText ? <span className="field__error">{errors.amountText}</span> : amount.ok && <span className="field__hint">{formatMoney(amount.amountMinor, amountCurrency)}</span>}
       </div>
 
       {mode !== 'transfer' && (
@@ -217,10 +267,34 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
         </div>
       )}
 
-      <div className={mode === 'transfer' ? 'field-pair' : ''}>
+      {mode !== 'transfer' && (
+        <div className="field" key={paymentMethod ?? 'none'}>
+          <span className="field__label" id={id('account-label')}>
+            {paymentMethod === 'credit_card' ? 'Credit card' : paymentMethod === 'upi' ? 'UPI account' : paymentMethod === 'bank' ? 'Bank account' : 'Account'}
+          </span>
+          {accountOptions.length === 0 ? (
+            <p className="inline-note" data-testid="no-account">
+              {paymentMethod === 'credit_card' ? 'No credit cards yet. Add one from Home, Credit cards.' : 'No account for this yet. Add one from Home, Total balance.'}
+            </p>
+          ) : paymentMethod === 'credit_card' ? (
+            <CardCarousel cards={cards.filter((card) => accountOptions.some((option) => option.id === card.account.id))} selectedId={accountId} onSelect={chooseAccount} labelledBy={id('account-label')} />
+          ) : (
+            <AccountPicker accounts={accountOptions} selectedId={accountId} onSelect={chooseAccount} labelledBy={id('account-label')} />
+          )}
+          {errors.accountId && <span className="field__error">{errors.accountId}</span>}
+          {cardWarning && (
+            <span className="field__hint field__hint--warning" role="status" data-testid="card-limit-warning">
+              {cardWarning}
+            </span>
+          )}
+        </div>
+      )}
+
+      {mode === 'transfer' && (
+      <div className="form">
         <div className="field">
           <label htmlFor={id('account')} className="field__label">
-            {mode === 'transfer' ? 'From' : 'Account'}
+            From
           </label>
           <select
             id={id('account')}
@@ -229,27 +303,20 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
             onChange={(e) => {
               const next = e.target.value || null;
               setAccountId(next);
-              if (mode === 'transfer' && next !== null && next === toAccountId) setToAccountId(transferAccounts.find((a) => a.id !== next && a.archivedAt === null)?.id ?? null);
+              if (next !== null && next === toAccountId) setToAccountId(transferAccounts.find((a) => a.id !== next && a.archivedAt === null)?.id ?? null);
             }}
-            disabled={mode !== 'transfer' && paymentMethod === 'cash' && accountOptions.length <= 1}
-            aria-invalid={Boolean(errors.accountId || errors.fromAccountId)}
-            data-testid="tx-account"
+            aria-invalid={Boolean(errors.fromAccountId)}
+            data-testid="tx-from-account"
           >
-            {accountId === null && <option value="">{accountOptions.length === 0 ? 'No eligible account. Add one first' : 'Choose an account'}</option>}
+            {accountId === null && <option value="">Choose an account</option>}
             {accountOptions.map((option) => (
               <option key={option.id} value={option.id}>
-                {option.name} · {option.kind === 'credit_card' ? `${formatMoney(-option.balanceMinor, option.currency)} owed` : formatMoney(option.balanceMinor, option.currency)}
+                {option.name} · {formatMoney(option.balanceMinor, option.currency)}
               </option>
             ))}
           </select>
-          {(errors.accountId || errors.fromAccountId) && <span className="field__error">{errors.accountId ?? errors.fromAccountId}</span>}
-          {cardWarning && (
-            <span className="field__hint field__hint--warning" role="status" data-testid="card-limit-warning">
-              {cardWarning}
-            </span>
-          )}
+          {errors.fromAccountId && <span className="field__error">{errors.fromAccountId}</span>}
         </div>
-        {mode === 'transfer' && (
           <div className="field">
             <label htmlFor={id('to')} className="field__label">
               To
@@ -266,8 +333,8 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
             </select>
             {errors.toAccountId && <span className="field__error">{errors.toAccountId}</span>}
           </div>
-        )}
       </div>
+      )}
 
       {crossCurrency && toAccount && account && (
         <div className="field">
@@ -279,8 +346,8 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
             <span className="field__error">{errors.receivedText}</span>
           ) : (
             <span className="field__hint">
-              {preview.ok && received?.ok
-                ? `Rate recorded: 1 ${account.currency} = ${impliedRate(preview.amountMinor, account.currency, received.amountMinor, toAccount.currency).replace(/\.?0+$/, '')} ${toAccount.currency}`
+              {amount.ok && received?.ok
+                ? `Rate recorded: 1 ${account.currency} = ${impliedRate(amount.amountMinor, account.currency, received.amountMinor, toAccount.currency).replace(/\.?0+$/, '')} ${toAccount.currency}`
                 : 'Enter what actually arrived; FinTrack records the rate from both amounts.'}
             </span>
           )}
@@ -289,11 +356,26 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
 
       {mode !== 'transfer' && (
         <div className="field">
-          <span className="field__label" id={id('category-label')}>
-            Category
-          </span>
+          <div className="field__head">
+            <span className="field__label" id={id('category-label')}>
+              Category
+            </span>
+            {onEditCategories && (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  parkedDraft = { userId, mode, amountText, description, occurredOn, paymentMethod, accountId, categoryId };
+                  onEditCategories();
+                }}
+                data-testid="edit-categories"
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" /> Edit
+              </button>
+            )}
+          </div>
           <div className="category-grid" role="radiogroup" aria-labelledby={id('category-label')}>
-            {kindCategories.map((category) => (
+            {shownCategories.map((category) => (
               <button
                 key={category.id}
                 type="button"
@@ -316,15 +398,20 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
               <span>New</span>
             </button>
           </div>
+          {shownCategories.length < kindCategories.length && (
+            <button type="button" className="link-button" onClick={() => setAllCategories(true)} data-testid="all-categories">
+              Show all {kindCategories.length} categories
+            </button>
+          )}
           {errors.categoryId && <span className="field__error">{errors.categoryId}</span>}
         </div>
       )}
 
       <div className="field">
         <label htmlFor={id('description')} className="field__label">
-          Description{mode === 'transfer' ? ' (optional)' : ''}
+          Description (optional)
         </label>
-        <input id={id('description')} className="field__input" maxLength={140} placeholder={mode === 'income' ? 'e.g. December salary' : mode === 'expense' ? 'e.g. Groceries' : 'e.g. Move to savings'} value={description} onChange={(e) => setDescription(e.target.value)} aria-invalid={Boolean(errors.description)} data-testid="tx-description" />
+        <DescriptionInput id={id('description')} value={description} onChange={setDescription} history={history} invalid={Boolean(errors.description)} placeholder={mode === 'income' ? 'e.g. December salary' : mode === 'expense' ? 'e.g. Groceries' : 'e.g. Move to savings'} />
         {errors.description && <span className="field__error">{errors.description}</span>}
       </div>
 
@@ -336,28 +423,26 @@ export function TransactionForm({ item, onSaved }: { item: TransactionListItem |
         {errors.occurredOn && <span className="field__error">{errors.occurredOn}</span>}
       </div>
 
-      <div className="field">
-        <label htmlFor={id('notes')} className="field__label">
-          Notes (optional)
-        </label>
-        <textarea id={id('notes')} className="field__input field__textarea" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </div>
-
       {errors.form && (
         <p className="inline-alert" role="alert" data-testid="tx-error">
           {errors.form}
         </p>
       )}
-      <button type="submit" className={`button button--primary button--block button--${mode}`} disabled={saving} aria-busy={saving} data-testid="tx-save">
-        {saving ? 'Saving…' : editing ? 'Save changes' : `Save ${mode}`}
-      </button>
+      <FormFooter>
+        <button type="button" className="button button--ghost" onClick={onCancel} data-testid="tx-cancel">
+          Cancel
+        </button>
+        <button type="submit" form={id('form')} className={`button button--primary button--${mode}`} disabled={saving} aria-busy={saving} data-testid="tx-save">
+          {saving ? 'Saving…' : editing ? 'Save changes' : `Save ${mode}`}
+        </button>
+      </FormFooter>
 
       <CategoryModal
         isOpen={categoryModal}
         kind={mode === 'income' ? 'income' : 'expense'}
         existing={categories}
         onClose={() => setCategoryModal(false)}
-        onCreated={(created) => {
+        onSaved={(created) => {
           setCategoryId(created.id);
           setCategoryModal(false);
         }}

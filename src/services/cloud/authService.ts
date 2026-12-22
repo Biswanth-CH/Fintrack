@@ -2,8 +2,9 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { getSupabase } from '../../lib/supabaseClient';
 import { getAppUrl } from '../../lib/supabaseConfig';
 import { CloudError, toCloudError } from './cloudErrors';
+import { googleErrorMessage, takePendingGoogleAction, type GoogleAction } from './googleAuth';
 
-/** Email / password authentication via Supabase Auth. */
+/** Email / password authentication via Supabase Auth, and reading what an auth redirect brought back. */
 
 export const MIN_PASSWORD_LENGTH = 8;
 
@@ -120,19 +121,24 @@ function friendlyRedirectError(code: string | null, description: string | null):
 }
 
 /** Pure parser (unit-tested). Reads both the query string and a non-route hash. */
-export function readAuthRedirect(href: string): AuthRedirectInfo {
+export function readAuthRedirect(href: string, google: GoogleAction | null = null): AuthRedirectInfo {
   const url = new URL(href);
   const hash = authHashParams(url.hash);
   const read = (name: string) => url.searchParams.get(name) ?? hash.get(name);
   const type = read('type');
   const tokenHash = read('token_hash');
+  const code = read('error_code') ?? read('error');
+  const description = read('error_description');
   return {
     hasAuthCode: url.searchParams.has('code'),
     recoveryTokenHash: tokenHash && type === 'recovery' ? tokenHash : null,
     isRecoveryLink: type === 'recovery',
-    errorMessage: friendlyRedirectError(read('error_code') ?? read('error'), read('error_description')),
+    errorMessage: google && (code || description) ? googleErrorMessage(read('error') === 'access_denied' ? 'access_denied' : code, description, google) : friendlyRedirectError(code, description),
   };
 }
+
+/** What this tab went to Google for (null for email links and normal starts). */
+export const INITIAL_GOOGLE_ACTION: GoogleAction | null = typeof window === 'undefined' ? null : takePendingGoogleAction();
 
 /**
  * Captured once when the app loads — before Supabase removes `?code=` — so the auth
@@ -141,7 +147,7 @@ export function readAuthRedirect(href: string): AuthRedirectInfo {
 export const INITIAL_AUTH_REDIRECT: AuthRedirectInfo =
   typeof window === 'undefined'
     ? { hasAuthCode: false, recoveryTokenHash: null, isRecoveryLink: false, errorMessage: null }
-    : readAuthRedirect(window.location.href);
+    : readAuthRedirect(window.location.href, INITIAL_GOOGLE_ACTION);
 
 const RECOVERY_PENDING_KEY = 'fintrack-password-recovery-pending';
 

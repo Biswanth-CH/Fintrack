@@ -3,7 +3,7 @@ import type { AnalyticsView, Route, TabRoute } from '../types/routes';
 /**
  * Hash routes (no server rewrites needed; auth codes use `?code=` so they never collide):
  *   #/                         Home
- *   #/analytics[/<view>]       Analytics (overview | income | expense | savings)
+ *   #/analytics[/<view>]       Analytics (expense | overview | income | budgets | payments | savings)
  *   #/add                      Add transaction
  *   #/transactions             Transactions
  *   #/transactions/<id>        Transaction detail          (stacked)
@@ -14,6 +14,7 @@ import type { AnalyticsView, Route, TabRoute } from '../types/routes';
  *   #/accounts/<id>            Account detail              (stacked)
  *   #/notifications            Notifications               (stacked)
  *   #/budgets                  Budgets                     (stacked)
+ *   #/categories               Edit categories             (stacked)
  *   #/goals[/<id>]             Savings goals / one goal    (stacked)
  *   #/cards[/new|/<id>]        Credit cards / add / one    (stacked)
  *   #/recurring                Recurring income + autopay  (stacked)
@@ -21,7 +22,8 @@ import type { AnalyticsView, Route, TabRoute } from '../types/routes';
  *   #/recurring/<id>[/edit]    Schedule / edit schedule
  */
 
-const ANALYTICS_VIEWS: readonly AnalyticsView[] = ['overview', 'income', 'expense', 'savings'];
+export const ANALYTICS_VIEWS: readonly AnalyticsView[] = ['expense', 'overview', 'income', 'budgets', 'payments', 'savings'];
+export const DEFAULT_ANALYTICS_VIEW: AnalyticsView = 'expense';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function parseHash(hash: string): Route {
@@ -30,7 +32,7 @@ export function parseHash(hash: string): Route {
   switch (first) {
     case 'analytics': {
       const view = second as AnalyticsView | undefined;
-      return { name: 'analytics', view: view && ANALYTICS_VIEWS.includes(view) ? view : 'overview' };
+      return { name: 'analytics', view: view && ANALYTICS_VIEWS.includes(view) ? view : DEFAULT_ANALYTICS_VIEW };
     }
     case 'add':
       return { name: 'add' };
@@ -47,6 +49,8 @@ export function parseHash(hash: string): Route {
       return { name: 'notifications' };
     case 'budgets':
       return { name: 'budgets' };
+    case 'categories':
+      return { name: 'categories' };
     case 'goals':
       return second && UUID.test(second) ? { name: 'goal', id: second.toLowerCase() } : { name: 'goals' };
     case 'cards':
@@ -66,7 +70,7 @@ export function routeToHash(route: Route): string {
     case 'home':
       return '#/';
     case 'analytics':
-      return route.view === 'overview' ? '#/analytics' : `#/analytics/${route.view}`;
+      return route.view === DEFAULT_ANALYTICS_VIEW ? '#/analytics' : `#/analytics/${route.view}`;
     case 'account-new':
       return '#/accounts/new';
     case 'account':

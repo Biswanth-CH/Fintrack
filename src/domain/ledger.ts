@@ -128,9 +128,9 @@ export function validateEntry(
     errors.amountText = 'Enter an amount.';
   }
 
-  const description = draft.description.trim();
-  if (!description) errors.description = 'Enter a description.';
-  else if (description.length > 140) errors.description = 'Keep the description under 140 characters.';
+  // Optional: without one, the transaction goes by its category's name.
+  const description = draft.description.trim() || (categories.find((item) => item.id === draft.categoryId)?.name ?? '');
+  if (description.length > 140) errors.description = 'Keep the description under 140 characters.';
   if (draft.notes.length > 1000) errors.notes = 'Keep notes under 1,000 characters.';
   if (!isValidDateKey(draft.occurredOn)) errors.occurredOn = 'Choose a valid date.';
 

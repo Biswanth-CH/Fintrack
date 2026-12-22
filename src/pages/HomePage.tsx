@@ -1,45 +1,37 @@
-import { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Plus, ReceiptText, RefreshCw } from 'lucide-react';
-import { ConfirmDialog } from '../components/ConfirmDialog';
-import { BudgetCard } from '../components/finance/BudgetCard';
-import { BudgetModal } from '../components/finance/BudgetModal';
-import { BudgetOverviewCard } from '../components/finance/BudgetOverviewCard';
-import { CardTile } from '../components/finance/CardTile';
-import { GoalCard } from '../components/finance/GoalCard';
-import { ScheduleRow } from '../components/finance/ScheduleRow';
-import type { BudgetLine } from '../domain/plans';
-import { useBudgets } from '../hooks/useBudgets';
-import { useCards } from '../hooks/useCards';
-import { errorMessage } from '../services/cloud/cloudErrors';
-import { showToast } from '../store/toastStore';
-import type { Category } from '../types/finance';
+import { useMemo, useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, EyeOff, HandCoins, LayoutGrid, Plus, RefreshCw, Shapes } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
-import { AccountRow } from '../components/finance/AccountRow';
 import { BalanceSummary } from '../components/finance/BalanceSummary';
-import { TransactionRow } from '../components/finance/TransactionRow';
+import { CardBillNote } from '../components/finance/CardBillNote';
+import { CardPaymentModal } from '../components/finance/CardPaymentModal';
+import { CustomCards, type CustomCard } from '../components/finance/CustomCards';
+import { Facts } from '../components/finance/Facts';
+import { formatDay } from '../components/finance/format';
+import { GoalModal } from '../components/finance/GoalModal';
+import { ProgressBar } from '../components/finance/ProgressBar';
+import { Ring } from '../components/finance/Ring';
+import { startNewAs } from '../components/finance/TransactionForm';
+import { SwipeRow, type SwipeAction } from '../components/motion/SwipeRow';
 import { SkeletonScreen } from '../components/ui/Skeleton';
-import { totalInBase } from '../domain/ledger';
-import { archiveCategory, refreshFinance, useFinance } from '../store/financeStore';
+import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
+import { todayKey, totalInBase } from '../domain/ledger';
+import { toggleId } from '../domain/uiPreferences';
+import { formatPercent, goalsOverview, recurringOverview, shareBasisPoints, sumInCurrency } from '../domain/plans';
+import { useBudgets } from '../hooks/useBudgets';
+import { useCardBills } from '../hooks/useCardBills';
+import { useCardMorph } from '../hooks/useCardMorph';
+import { useCards } from '../hooks/useCards';
+import { useMonthCardSpend } from '../hooks/useMonthCardSpend';
+import { refreshFinance, useFinance } from '../store/financeStore';
+import { showToast } from '../store/toastStore';
+import { updateUiPreferences } from '../store/uiPreferencesStore';
+import type { Route } from '../types/routes';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
 
-/** Home: balance, this month's income and spending, budgets, cards, goals, recurring, accounts and recent activity. */
-export function HomePage({ navigate }: PageProps) {
+export function HomePage(props: PageProps) {
   const status = useFinance((s) => s.status);
   const error = useFinance((s) => s.error);
-  const profile = useFinance((s) => s.profile);
-  const accounts = useFinance((s) => s.accounts);
-  const recent = useFinance((s) => s.recent);
-  const monthTotals = useFinance((s) => s.monthTotals);
-  const rates = useFinance((s) => s.rates);
-  const goals = useFinance((s) => s.goals);
-  const schedules = useFinance((s) => s.schedules);
-  const budgets = useBudgets();
-  const cards = useCards();
-  const [editing, setEditing] = useState<BudgetLine | null>(null);
-  const [deleting, setDeleting] = useState<Category | null>(null);
-
-  if (status === 'loading' || status === 'idle') return <SkeletonScreen variant="dashboard" label="Loading your finances…" />;
   if (status === 'error') {
     return (
       <div className="page">
@@ -58,207 +50,288 @@ export function HomePage({ navigate }: PageProps) {
       </div>
     );
   }
-
-  const base = profile?.baseCurrency ?? 'INR';
-  const income = totalInBase(monthTotals.filter((t) => t.kind === 'income').map((t) => ({ amountMinor: t.totalMinor, currency: t.currency })), base, rates.quotes);
-  const expense = totalInBase(monthTotals.filter((t) => t.kind === 'expense').map((t) => ({ amountMinor: t.totalMinor, currency: t.currency })), base, rates.quotes);
-  const active = accounts.filter((a) => a.archivedAt === null && a.kind !== 'credit_card');
-  const nameOf = (id: string) => accounts.find((a) => a.id === id)?.name ?? 'Removed account';
-  // Budgeted categories first, then the ones with spending this month; the rest live on Budgets.
-  const homeLines = budgets.lines.filter((l) => l.budget || l.spentMinor > 0).slice(0, 6);
-  const incomeSchedules = schedules.filter((x) => x.kind === 'income' && x.status !== 'ended');
-  const autopay = schedules.filter((x) => x.kind === 'expense' && x.status !== 'ended');
-  const confirmDelete = async () => {
-    const category = deleting;
-    setDeleting(null);
-    if (!category) return;
-    try {
-      await archiveCategory(category.id);
-      showToast(`${category.name} deleted. Past transactions keep it.`);
-    } catch (cause) {
-      showToast(errorMessage(cause), 'error');
-    }
-  };
-  const scheduleSection = (title: string, kind: 'income' | 'expense', list: typeof schedules, testId: string) => (
-    <section className="card" aria-label={title} data-testid={testId}>
-      <div className="card__header">
-        <h2 className="card__title">{title}</h2>
-        <button type="button" className="link-button" onClick={() => navigate({ name: 'recurring' })}>
-          Manage
-        </button>
-      </div>
-      {list.length === 0 ? (
-        <p className="card__text">{kind === 'income' ? 'No recurring income yet.' : 'No autopay yet.'}</p>
-      ) : (
-        <div className="list">
-          {list.slice(0, 4).map((x) => (
-            <ScheduleRow key={x.id} schedule={x} accountName={nameOf(x.accountId)} onOpen={() => navigate({ name: 'schedule', id: x.id })} />
-          ))}
-        </div>
-      )}
-      <button type="button" className="link-button" onClick={() => navigate({ name: 'schedule-new', kind })}>
-        <Plus size={16} aria-hidden="true" /> {kind === 'income' ? 'Add recurring income' : 'Add autopay'}
-      </button>
-    </section>
+  const loading = status !== 'ready';
+  return (
+    <SkeletonHandoff loading={loading} skeleton={<SkeletonScreen variant="dashboard" label="Loading your finances…" />}>
+      {!loading && <HomeContent {...props} />}
+    </SkeletonHandoff>
   );
-  const monthName = new Date().toLocaleDateString(undefined, { month: 'long' });
+}
 
+/** A Home card's title is its button, and the button covers the whole card: tap anywhere, or Tab and Enter. */
+function CardLink({ title, onOpen, testId }: { title: string; onOpen: () => void; testId: string }) {
+  return (
+    <button type="button" className="card-link" onClick={onOpen} data-testid={testId}>
+      {title}
+    </button>
+  );
+}
+
+const Chevron = () => <ChevronRight size={18} aria-hidden="true" className="account-row__chevron" />;
+
+function SummaryHeader(props: { title: string; onOpen: () => void; testId: string }) {
+  return (
+    <div className="card__header">
+      <h2 className="card__title">
+        <CardLink {...props} />
+      </h2>
+      <Chevron />
+    </div>
+  );
+}
+
+function hideAction(id: string, title: string): SwipeAction {
+  return {
+    label: 'Hide',
+    name: `Hide ${title} from Home`,
+    icon: EyeOff,
+    onPress: () => {
+      updateUiPreferences((p) => ({ home: { ...p.home, hidden: toggleId(p.home.hidden, id, true) } }));
+      showToast(`${title} hidden. Edit Home brings it back.`, 'info');
+    },
+  };
+}
+
+const addAction = (name: string, onPress: () => void): SwipeAction => ({ label: 'Add', name, icon: Plus, tone: 'brand', onPress });
+
+function CardsSummary({ onOpen, onAdd }: { onOpen: () => void; onAdd: () => void }) {
+  const cards = useCards();
+  const { base, total } = useMonthCardSpend(cards);
+  const rates = useFinance((s) => s.rates);
+  const bills = useCardBills(cards);
+  const owed = sumInCurrency(cards.map((c) => ({ totalMinor: Math.max(0, c.summary.outstandingMinor), currency: c.account.currency })), base, rates.quotes);
+  const missing = [...new Set([...owed.missingCurrencies, ...total.missingCurrencies])];
+  const [paying, setPaying] = useState(false);
+  // Pay is for the card whose bill is due first.
+  const payable = bills.next ? cards.find((c) => bills.perCard.get(c.account.id) === bills.next) : undefined;
+  const [payId, setPayId] = useState<string | null>(null);
+  const payCard = cards.find((c) => c.account.id === payId);
+  // No card's bill can be worked out: lead with what is known instead.
+  const noBill = !bills.loading && bills.perCard.size === 0 && bills.unknown.length > 0;
+  const ref = useCardMorph<HTMLElement>('section:cards');
+  return (
+    <>
+      <SwipeRow
+        className="swipe-row--card"
+        testId="home-cards-swipe"
+        actions={[
+          ...(payable ? [{ label: 'Pay', name: `Record a payment for ${payable.account.name}`, icon: HandCoins, tone: 'brand' as const, onPress: () => (setPayId(payable.account.id), setPaying(true)) }] : []),
+          { ...addAction('Add a credit card', onAdd), tone: payable ? 'neutral' : 'brand' },
+          hideAction('cards', 'Credit cards'),
+        ]}
+      >
+        <section ref={ref} className="card summary" data-testid="home-cards">
+          <SummaryHeader title="Credit cards" onOpen={onOpen} testId="open-cards" />
+          {cards.length === 0 ? (
+            <p className="card__text">No credit cards yet.</p>
+          ) : (
+            <>
+              <span className="metric__label">{noBill ? 'Outstanding' : 'To pay this month'}</span>
+              <span className="summary__value" data-testid="cards-to-pay">
+                {noBill ? formatMoney(owed.totalMinor, base) : bills.loading ? '…' : formatMoney(bills.total.totalMinor, base)}
+              </span>
+              <CardBillNote bills={bills} />
+              <Facts
+                items={[
+                  !noBill && { label: 'Outstanding', value: formatMoney(owed.totalMinor, base) },
+                  { label: 'Spent this month', value: formatMoney(total.totalMinor, base) },
+                ]}
+              />
+              {missing.length > 0 && <span className="metric__note">{missing.join(', ')} not converted (no rate)</span>}
+            </>
+          )}
+        </section>
+      </SwipeRow>
+      {payCard && <CardPaymentModal isOpen={paying} card={payCard} onClose={() => setPaying(false)} />}
+    </>
+  );
+}
+
+function GoalsSummary({ onOpen }: { onOpen: () => void }) {
+  const goals = useFinance((s) => s.goals);
+  const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
+  const rates = useFinance((s) => s.rates);
+  const overview = useMemo(() => goalsOverview(goals, base, rates.quotes), [goals, base, rates]);
+  const [adding, setAdding] = useState(false);
+  const ref = useCardMorph<HTMLElement>('section:goals');
+  return (
+    <>
+      <SwipeRow className="swipe-row--card" testId="home-goals-swipe" stacked actions={[addAction('Add a savings goal', () => setAdding(true)), hideAction('goals', 'Savings goals')]}>
+        <section ref={ref} className="card summary" data-testid="home-goals">
+          <SummaryHeader title="Savings goals" onOpen={onOpen} testId="open-goals" />
+          {goals.length === 0 ? (
+            <p className="card__text">No goals yet.</p>
+          ) : (
+            <div className="summary__split">
+              <Ring basisPoints={overview.percentBasisPoints} label={`${formatPercent(overview.percentBasisPoints)} of all goals saved`} />
+              <div className="summary__text">
+                <span className="metric__label">Saved so far</span>
+                <span className="summary__value">{formatMoney(overview.savedMinor, base)}</span>
+                <span className="summary__meta">of {formatMoney(overview.targetMinor, base)}</span>
+                <span className="summary__meta">
+                  {goals.length} goal{goals.length === 1 ? '' : 's'}
+                  {overview.achieved > 0 && `, ${overview.achieved} reached`}
+                </span>
+                {overview.missingCurrencies.length > 0 && <span className="metric__note">{overview.missingCurrencies.join(', ')} not converted (no rate)</span>}
+              </div>
+            </div>
+          )}
+        </section>
+      </SwipeRow>
+      <GoalModal isOpen={adding} goal={null} onClose={() => setAdding(false)} />
+    </>
+  );
+}
+
+function RecurringSummary({ onOpen, onAdd }: { onOpen: () => void; onAdd: () => void }) {
+  const schedules = useFinance((s) => s.schedules);
+  const today = todayKey();
+  const { next, incomeCount, paymentCount } = useMemo(() => recurringOverview(schedules), [schedules]);
+  const ref = useCardMorph<HTMLElement>('section:recurring');
+  return (
+    <SwipeRow className="swipe-row--card" testId="home-recurring-swipe" stacked actions={[addAction('Add an automatic payment', onAdd), hideAction('recurring', 'Recurring')]}>
+      <section ref={ref} className="card summary" data-testid="home-recurring">
+        <SummaryHeader title="Recurring" onOpen={onOpen} testId="open-recurring" />
+        {incomeCount + paymentCount === 0 ? (
+          <p className="card__text">No recurring income or automatic payments.</p>
+        ) : (
+          <>
+            {next?.nextRunOn && (
+              <>
+                <span className="metric__label">Next: {formatDay(next.nextRunOn, today)}</span>
+                <span className={`summary__value amount--${next.kind === 'income' ? 'income' : 'expense'}`}>
+                  {next.kind === 'income' ? '+' : '−'}
+                  {formatMoney(next.amountMinor, next.currency)}
+                </span>
+                <span className="summary__meta">{next.name}</span>
+              </>
+            )}
+            <span className="summary__meta">{incomeCount} recurring income</span>
+            <span className="summary__meta">
+              {paymentCount} automatic payment{paymentCount === 1 ? '' : 's'}
+            </span>
+          </>
+        )}
+      </section>
+    </SwipeRow>
+  );
+}
+
+function BudgetSummary({ onOpen, onCategories }: { onOpen: () => void; onCategories: () => void }) {
+  const { lines, overview, base } = useBudgets();
+  const budgeted = lines.filter((line) => line.budget !== null);
+  const over = budgeted.filter((line) => line.status === 'over').length;
+  const near = budgeted.filter((line) => line.status === 'near').length;
+  const used = shareBasisPoints(overview.spentMinor, overview.allocatedMinor);
+  const left = overview.remainingMinor;
+  const ref = useCardMorph<HTMLElement>('section:budgets');
+  return (
+    <SwipeRow className="swipe-row--card" testId="home-budget-swipe" actions={[
+        { label: 'Categories', name: 'Edit categories', icon: Shapes, tone: 'brand', onPress: onCategories },
+        hideAction('budget', 'Budgets'),
+      ]}>
+      <section ref={ref} className="card summary" data-testid="home-budget">
+        <SummaryHeader title="Budgets" onOpen={onOpen} testId="open-budgets" />
+        {budgeted.length === 0 ? (
+          <p className="card__text">No budgets yet. Set a monthly limit for a category.</p>
+        ) : (
+          <>
+            <span className="metric__label">{left < 0 ? 'Over budget by' : 'Left this month'}</span>
+            <span className={`summary__value${left < 0 ? ' amount--expense' : ''}`}>{formatMoney(Math.abs(left), base)}</span>
+            <ProgressBar basisPoints={used} tone={left < 0 ? 'over' : used >= 8000 ? 'near' : 'ok'} label={`${formatPercent(used)} of all budgets used`} />
+            <span className="summary__meta">
+              {formatMoney(overview.spentMinor, base)} of {formatMoney(overview.allocatedMinor, base)} used
+            </span>
+            {over > 0 ? (
+              <span className="summary__meta amount--expense">
+                {over} {over === 1 ? 'category is' : 'categories are'} over the limit
+              </span>
+            ) : (
+              near > 0 && <span className="summary__meta">{near === 1 ? '1 category is' : `${near} categories are`} close to the limit</span>
+            )}
+          </>
+        )}
+      </section>
+    </SwipeRow>
+  );
+}
+
+function MonthSummary({ onOpen, onAdd }: { onOpen: (view: 'income' | 'expense') => void; onAdd: (kind: 'income' | 'expense') => void }) {
+  const monthTotals = useFinance((s) => s.monthTotals);
+  const rates = useFinance((s) => s.rates);
+  const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
+  const monthName = new Date().toLocaleDateString(undefined, { month: 'long' });
+  const sum = (kind: 'income' | 'expense') => totalInBase(monthTotals.filter((t) => t.kind === kind).map((t) => ({ amountMinor: t.totalMinor, currency: t.currency })), base, rates.quotes);
+  return (
+    <div className="metric-grid">
+      {(['income', 'expense'] as const).map((kind) => {
+        const total = sum(kind);
+        const Icon = kind === 'income' ? ArrowDownLeft : ArrowUpRight;
+        return (
+          <SwipeRow key={kind} className="swipe-row--card" stacked testId={`month-${kind}-swipe`} actions={[addAction(kind === 'income' ? 'Add income' : 'Add an expense', () => onAdd(kind)), hideAction('month', 'Income and spending')]}>
+            <button type="button" className={`card metric metric--${kind}`} onClick={() => onOpen(kind)} data-testid={`month-${kind}`}>
+              <span className="metric__label">
+                <Icon size={16} aria-hidden="true" /> {kind === 'income' ? 'Income' : 'Spent'}
+              </span>
+              <span className={`metric__value amount--${kind}`}>{total.hasValue ? formatMoney(total.totalMinor, base) : '—'}</span>
+              <span className="metric__sub">{monthName}</span>
+              {total.missingCurrencies.length > 0 && (
+                <span className="metric__note">
+                  {total.hasValue ? '+ ' : ''}
+                  {total.missingCurrencies.join(', ')} not converted (no rate)
+                </span>
+              )}
+            </button>
+          </SwipeRow>
+        );
+      })}
+    </div>
+  );
+}
+
+function BalanceCard({ onOpen, onAdd }: { onOpen: () => void; onAdd: () => void }) {
+  const accounts = useFinance((s) => s.accounts);
+  const rates = useFinance((s) => s.rates);
+  const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
+  const ref = useCardMorph<HTMLElement>('section:accounts');
+  return (
+    <SwipeRow className="swipe-row--card" testId="home-balance-swipe" actions={[addAction('Add an account', onAdd), hideAction('balance', 'Total balance')]}>
+      <section ref={ref} className="card card--hero">
+        <BalanceSummary accounts={accounts} baseCurrency={base} rates={rates} label={<CardLink title="Total balance" onOpen={onOpen} testId="open-accounts" />} action={<Chevron />} />
+      </section>
+    </SwipeRow>
+  );
+}
+
+/** Home: a few short summaries. Tap one for its screen, swipe it for quick actions; in the person's own order. */
+function HomeContent({ navigate }: PageProps) {
+  const firstName = useFinance((s) => s.profile?.fullName.split(' ')[0] ?? '');
+  const [editing, setEditing] = useState(false);
+  const open = (route: Route) => () => navigate(route);
+  const userId = useFinance((s) => s.userId);
+  const addAs = (kind: 'income' | 'expense') => {
+    startNewAs(userId, kind);
+    navigate({ name: 'add' });
+  };
+  const cards: CustomCard[] = [
+    { id: 'balance', title: 'Total balance', content: <BalanceCard onOpen={open({ name: 'accounts' })} onAdd={open({ name: 'account-new' })} /> },
+    { id: 'month', title: 'Income and spending', content: <MonthSummary onOpen={(view) => navigate({ name: 'analytics', view })} onAdd={addAs} /> },
+    { id: 'budget', title: 'Budgets', content: <BudgetSummary onOpen={open({ name: 'budgets' })} onCategories={open({ name: 'categories' })} /> },
+    { id: 'cards', title: 'Credit cards', content: <CardsSummary onOpen={open({ name: 'cards' })} onAdd={open({ name: 'card-new' })} /> },
+    { id: 'goals', title: 'Savings goals', half: true, content: <GoalsSummary onOpen={open({ name: 'goals' })} /> },
+    { id: 'recurring', title: 'Recurring', half: true, content: <RecurringSummary onOpen={open({ name: 'recurring' })} onAdd={open({ name: 'schedule-new', kind: 'expense' })} /> },
+  ];
   return (
     <div className="page">
-      {profile?.fullName && <p className="greeting">Hi, {profile.fullName.split(' ')[0]}</p>}
-      <section className="card card--hero">
-        <BalanceSummary accounts={accounts} baseCurrency={base} rates={rates} />
-      </section>
-
-      <div className="metric-grid">
-        <button type="button" className="card metric metric--income" onClick={() => navigate({ name: 'analytics', view: 'income' })} data-testid="month-income">
-          <span className="metric__label">
-            <ArrowDownLeft size={16} aria-hidden="true" /> Income · {monthName}
-          </span>
-          <span className="metric__value amount--income">{income.hasValue ? formatMoney(income.totalMinor, base) : '—'}</span>
-          {income.missingCurrencies.length > 0 && <span className="metric__note">{income.hasValue ? '+ ' : ''}{income.missingCurrencies.join(', ')} not converted (no rate)</span>}
-        </button>
-        <button type="button" className="card metric metric--expense" onClick={() => navigate({ name: 'analytics', view: 'expense' })} data-testid="month-expense">
-          <span className="metric__label">
-            <ArrowUpRight size={16} aria-hidden="true" /> Spent · {monthName}
-          </span>
-          <span className="metric__value amount--expense">{expense.hasValue ? formatMoney(expense.totalMinor, base) : '—'}</span>
-          {expense.missingCurrencies.length > 0 && <span className="metric__note">{expense.hasValue ? '+ ' : ''}{expense.missingCurrencies.join(', ')} not converted (no rate)</span>}
-        </button>
+      <div className="home-head">
+        <p className="greeting">{firstName ? `Hi, ${firstName}` : 'Welcome'}</p>
+        {!editing && (
+          <button type="button" className="link-button" onClick={() => setEditing(true)} data-testid="edit-home">
+            <LayoutGrid size={16} aria-hidden="true" /> Edit Home
+          </button>
+        )}
       </div>
-
-      <section className="card" aria-labelledby="home-budget" data-testid="home-budget">
-        <div className="card__header">
-          <h2 id="home-budget" className="card__title">
-            Budget · {monthName}
-          </h2>
-          <button type="button" className="link-button" onClick={() => navigate({ name: 'budgets' })} data-testid="home-budgets">
-            All categories
-          </button>
-        </div>
-        <BudgetOverviewCard overview={budgets.overview} />
-        {homeLines.length === 0 ? (
-          <p className="card__text">No budgets yet. Open All categories to set a monthly limit.</p>
-        ) : (
-          <div className="list">
-            {homeLines.map((line) => (
-              <BudgetCard
-                key={line.category.id}
-                line={line}
-                monthIncomeMinor={budgets.incomeIn(line.currency)}
-                onEdit={() => setEditing(line)}
-                onDeleteCategory={line.category.isDefault ? undefined : () => setDeleting(line.category)}
-                onOpenTransaction={(id) => navigate({ name: 'transaction', id })}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="card" aria-labelledby="home-cards" data-testid="home-cards">
-        <div className="card__header">
-          <h2 id="home-cards" className="card__title">
-            Credit cards
-          </h2>
-          <button type="button" className="link-button" onClick={() => navigate({ name: 'cards' })}>
-            View all
-          </button>
-        </div>
-        {cards.length === 0 ? <p className="card__text">No credit cards added.</p> : (
-          <div className="goal-grid">
-            {cards.map((card) => (
-              <CardTile key={card.account.id} card={card} onOpen={() => navigate({ name: 'card', id: card.account.id })} />
-            ))}
-          </div>
-        )}
-        <button type="button" className="link-button" onClick={() => navigate({ name: 'card-new' })}>
-          <Plus size={16} aria-hidden="true" /> Add credit card
-        </button>
-      </section>
-
-      <section className="card" aria-labelledby="home-goals" data-testid="home-goals">
-        <div className="card__header">
-          <h2 id="home-goals" className="card__title">
-            Savings goals
-          </h2>
-          <button type="button" className="link-button" onClick={() => navigate({ name: 'goals' })}>
-            View all
-          </button>
-        </div>
-        {goals.length === 0 ? <p className="card__text">No goals yet.</p> : (
-          <div className="goal-grid">
-            {goals.slice(0, 4).map((goal) => (
-              <GoalCard key={goal.id} goal={goal} onOpen={() => navigate({ name: 'goal', id: goal.id })} />
-            ))}
-          </div>
-        )}
-        <button type="button" className="link-button" onClick={() => navigate({ name: 'goals' })}>
-          <Plus size={16} aria-hidden="true" /> Add goal
-        </button>
-      </section>
-
-      {scheduleSection('Recurring income', 'income', incomeSchedules, 'home-recurring-income')}
-      {scheduleSection('Autopay', 'expense', autopay, 'home-autopay')}
-
-      <section className="card" aria-labelledby="home-accounts">
-        <div className="card__header">
-          <h2 id="home-accounts" className="card__title">
-            Accounts
-          </h2>
-          <button type="button" className="link-button" onClick={() => navigate({ name: 'accounts' })} data-testid="home-manage-accounts">
-            Manage
-          </button>
-        </div>
-        <div className="list">
-          {active.map((account) => (
-            <AccountRow key={account.id} account={account} onOpen={() => navigate({ name: 'account', id: account.id })} />
-          ))}
-        </div>
-        <button type="button" className="link-button" onClick={() => navigate({ name: 'account-new' })}>
-          <Plus size={16} aria-hidden="true" /> Add account
-        </button>
-      </section>
-
-      <section className="card" aria-labelledby="home-recent">
-        <div className="card__header">
-          <h2 id="home-recent" className="card__title">
-            Recent transactions
-          </h2>
-          {recent.length > 0 && (
-            <button type="button" className="link-button" onClick={() => navigate({ name: 'transactions' })} data-testid="view-all">
-              View all
-            </button>
-          )}
-        </div>
-        {recent.length === 0 ? (
-          <EmptyState
-            icon={<ReceiptText size={28} aria-hidden="true" />}
-            title="No transactions yet"
-            message="Add your first expense or income to see it here."
-            action={
-              <button type="button" className="button button--primary" onClick={() => navigate({ name: 'add' })}>
-                <Plus size={18} aria-hidden="true" /> Add transaction
-              </button>
-            }
-          />
-        ) : (
-          <div className="list">
-            {recent.map((item) => (
-              <TransactionRow key={item.id} item={item} onOpen={() => navigate({ name: 'transaction', id: item.id })} />
-            ))}
-          </div>
-        )}
-      </section>
-      {editing && <BudgetModal isOpen category={editing.category} budget={editing.budget} currency={base} monthIncomeMinor={budgets.incomeIn(editing.budget?.currency ?? base)} onClose={() => setEditing(null)} />}
-      <ConfirmDialog
-        isOpen={deleting !== null}
-        title={`Delete ${deleting?.name ?? 'category'}?`}
-        description="It disappears from forms and budgets. Past transactions keep the category name."
-        confirmLabel="Delete category"
-        destructive
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => void confirmDelete()}
-      />
+      <CustomCards screen="home" cards={cards} editing={editing} onDone={() => setEditing(false)} />
     </div>
   );
 }

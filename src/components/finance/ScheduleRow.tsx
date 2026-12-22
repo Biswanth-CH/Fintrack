@@ -1,6 +1,7 @@
 import { ChevronRight, Repeat } from 'lucide-react';
 import { todayKey } from '../../domain/ledger';
 import { FREQUENCY_LABEL } from '../../domain/plans';
+import { useCardMorph } from '../../hooks/useCardMorph';
 import type { RecurringSchedule } from '../../types/finance';
 import { formatMoney } from '../../utils/money';
 import { formatDay } from './format';
@@ -11,22 +12,23 @@ export function scheduleStatusText(s: RecurringSchedule): string {
   return `Next ${formatDay(s.nextRunOn, todayKey())}`;
 }
 
+/** A schedule, top to bottom: name, amount and how often, when next, which account. */
 export function ScheduleRow({ schedule, accountName, onOpen }: { schedule: RecurringSchedule; accountName: string; onOpen: () => void }) {
   const tone = schedule.kind === 'income' ? 'income' : 'expense';
+  const ref = useCardMorph<HTMLButtonElement>(`schedule:${schedule.id}`);
   return (
-    <button type="button" className={`account-row${schedule.status !== 'active' ? ' is-muted' : ''}`} onClick={onOpen} data-testid="schedule-row">
+    <button type="button" ref={ref} className={`account-row${schedule.status !== 'active' ? ' is-muted' : ''}`} onClick={onOpen} data-testid="schedule-row">
       <span className={`tx-row__icon tx-row__icon--${tone}`}>
         <Repeat size={18} aria-hidden="true" />
       </span>
       <span className="account-row__text">
         <span className="account-row__name">{schedule.name}</span>
-        <span className="account-row__meta">
-          {FREQUENCY_LABEL[schedule.frequency]} · {accountName} · {scheduleStatusText(schedule)}
+        <span className={`account-row__balance amount--${tone}`}>
+          {schedule.kind === 'income' ? '+' : '−'}
+          {formatMoney(schedule.amountMinor, schedule.currency)} <span className="account-row__unit">{FREQUENCY_LABEL[schedule.frequency].toLowerCase()}</span>
         </span>
-      </span>
-      <span className={`account-row__balance amount--${tone}`}>
-        {schedule.kind === 'income' ? '+' : '−'}
-        {formatMoney(schedule.amountMinor, schedule.currency)}
+        <span className="account-row__meta">{scheduleStatusText(schedule)}</span>
+        <span className="account-row__meta">{accountName}</span>
       </span>
       <ChevronRight size={18} aria-hidden="true" className="account-row__chevron" />
     </button>

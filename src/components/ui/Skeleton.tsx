@@ -40,3 +40,22 @@ export function SkeletonScreen({ variant = 'page', label = 'Loading…' }: { var
     </div>
   );
 }
+
+/** Placeholder rows the same height as real transaction / account rows (inside a card). */
+export function SkeletonRows({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="list" role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, row) => (
+        <div key={row} className="tx-row">
+          <SkeletonBlock height={40} width={40} radius={14} />
+          <div className="skeleton-row__text">
+            <SkeletonBlock height={16} width="60%" />
+            <SkeletonBlock height={12} width="40%" />
+            <SkeletonBlock height={12} width="25%" />
+          </div>
+          <SkeletonBlock height={16} width={72} />
+        </div>
+      ))}
+    </div>
+  );
+}

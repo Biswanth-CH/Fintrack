@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Category, CategoryBudget, SummaryRow } from '../types/finance';
-import { breakdown, changeBasisPoints, periodRange, previousRange, summarize, timeSeries } from './analytics';
+import type { Category, CategoryBudget, RecurringSchedule, SavingsGoal, SummaryRow } from '../types/finance';
+import { breakdown, changeBasisPoints, periodRange, previousRange, rowsOfDay, spendingByAccountKind, summarize, timeSeries, topSlices } from './analytics';
 import type { AccountWithBalance, RateQuote } from './ledger';
 import {
   budgetLimit,
@@ -10,11 +10,13 @@ import {
   cardSummary,
   firstIndexOnOrAfter,
   goalProgress,
+  goalsOverview,
   nextDueDate,
   occurrence,
+  recurringOverview,
   upcomingRuns,
-  validateCardPayment,
-} from './plans';
+  validateCardPayment, billDueThisMonth, leftOnBill } from './plans';
+import type { CreditCardDetails } from '../types/finance';
 
 const meta = { userId: 'u', version: 1, createdAt: '', updatedAt: '' };
 const category = (id: string, name: string, kind: 'income' | 'expense' = 'expense'): Category => ({ ...meta, id, kind, name, description: '', icon: 'utensils', isDefault: true, archivedAt: null });
@@ -171,5 +173,58 @@ describe('analytics', () => {
     expect(changeBasisPoints(150, 100)).toBe(5000);
     expect(changeBasisPoints(50, 100)).toBe(-5000);
     expect(changeBasisPoints(50, 0)).toBeNull();
+  });
+});
+
+describe('summaries on Home and in Analytics', () => {
+  const goal = (id: string, savedMinor: number, targetMinor: number): SavingsGoal => ({ ...meta, id, name: id, currency: 'INR', targetMinor, dueOn: null, accountId: null, notes: '', achievedAt: null, savedMinor });
+  const schedule = (id: string, kind: 'income' | 'expense', nextRunOn: string | null, status: RecurringSchedule['status'] = 'active') => ({ id, kind, nextRunOn, status }) as RecurringSchedule;
+
+  it('adds goals up without letting an overfull goal hide an unfinished one', () => {
+    const overview = goalsOverview([goal('a', 15000, 10000), goal('b', 0, 10000)], 'INR', []);
+    expect(overview).toMatchObject({ savedMinor: 15000, targetMinor: 20000, percentBasisPoints: 5000, achieved: 1 });
+    expect(goalsOverview([], 'INR', []).percentBasisPoints).toBe(0);
+  });
+
+  it('finds the next active schedule and counts each direction', () => {
+    const overview = recurringOverview([schedule('rent', 'expense', '2026-12-28'), schedule('pay', 'income', '2027-01-01'), schedule('old', 'expense', '2026-12-01', 'paused')]);
+    expect(overview.next?.id).toBe('rent');
+    expect(overview).toMatchObject({ incomeCount: 1, paymentCount: 1 });
+  });
+
+  it('folds small slices into Other and keeps the total', () => {
+    const items = [50, 30, 10, 6, 4].map((totalMinor, i) => ({ key: `k${i}`, label: `L${i}`, icon: null, totalMinor, shareBasisPoints: totalMinor * 100 }));
+    const slices = topSlices(items, 3);
+    expect(slices.map((s) => s.totalMinor)).toEqual([50, 30, 10, 10]);
+    expect(slices[3]).toMatchObject({ key: 'other', shareBasisPoints: 1000 });
+    expect(topSlices(items, 4)).toHaveLength(5);
+  });
+
+  it('reads one day and groups spending by the kind of account', () => {
+    const rows = [row('expense', 100), row('expense', 300, { accountId: 'amex', accountKind: 'credit_card' }), row('expense', 50, { bucket: '2026-12-06' }), row('income', 900)];
+    expect(rowsOfDay(rows, '2026-12-06').map((r) => r.totalMinor)).toEqual([50]);
+    expect(spendingByAccountKind(rows, 'INR', []).map((s) => [s.label, s.totalMinor])).toEqual([['Credit card', 300], ['Bank', 150]]);
+  });
+});
+
+describe('card bill due this month', () => {
+  const card = (statementDay: number | null, dueDay: number | null) => ({ accountId: 'c', creditLimitMinor: 0, statementDay, dueDay, notes: '' }) as unknown as CreditCardDetails;
+
+  it('takes the last statement before the due date', () => {
+    expect(billDueThisMonth(card(5, 22), '2026-12-10')).toEqual({ statementOn: '2026-12-05', dueOn: '2026-12-22' });
+    expect(billDueThisMonth(card(20, 8), '2026-12-10')).toEqual({ statementOn: '2026-11-20', dueOn: '2026-12-08' });
+    expect(billDueThisMonth(card(20, 8), '2027-01-02')).toEqual({ statementOn: '2026-12-20', dueOn: '2027-01-08' });
+    expect(billDueThisMonth(card(31, 31), '2027-02-10')).toEqual({ statementOn: '2027-01-31', dueOn: '2027-02-28' });
+  });
+
+  it('is unknown without both days', () => {
+    expect(billDueThisMonth(card(null, 8), '2026-12-10')).toBeNull();
+    expect(billDueThisMonth(card(5, null), '2026-12-10')).toBeNull();
+    expect(billDueThisMonth(undefined, '2026-12-10')).toBeNull();
+  });
+
+  it('leaves purchases after the statement for the next bill', () => {
+    expect(leftOnBill(100_00, 30_00)).toBe(70_00);
+    expect(leftOnBill(20_00, 30_00)).toBe(0);
   });
 });

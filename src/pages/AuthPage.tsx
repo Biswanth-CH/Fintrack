@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, LogIn, MailCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { Brand } from '../components/Brand';
+import { GoogleSignIn } from '../components/GoogleButton';
 import {
   MIN_PASSWORD_LENGTH,
   RECOVERY_LINK_INVALID_MESSAGE,
@@ -213,6 +214,7 @@ export function AuthPage() {
             {mode === 'sign-in' ? 'Sign in' : mode === 'sign-up' ? 'Create account' : 'Send reset link'}
           </button>
         </form>
+        {mode !== 'forgot' && <GoogleSignIn onError={setError} />}
 
         <div className="auth-card__links">
           {mode === 'forgot' ? (

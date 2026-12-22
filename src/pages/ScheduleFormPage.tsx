@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
+import { FormFooter } from '../components/FormFooter';
 import { PageHeader } from '../components/finance/PageHeader';
 import { isValidDateKey, todayKey } from '../domain/ledger';
 import { deviceTimeZone, FREQUENCY_LABEL, upcomingRuns } from '../domain/plans';
@@ -103,11 +104,12 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
     }
   };
 
-  const title = existing ? 'Edit schedule' : kind === 'income' ? 'New recurring income' : 'New autopay';
+  const title = existing ? 'Edit schedule' : kind === 'income' ? 'New recurring income' : 'New automatic payment';
   return (
     <div className="page">
       <PageHeader title={title} onBack={goBack} />
       <form
+        id={f('form')}
         className="card form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -216,10 +218,15 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
             {errors.form}
           </p>
         )}
-        <button type="submit" className="button button--primary button--block" disabled={saving} data-testid="schedule-save">
+      </form>
+      <FormFooter>
+        <button type="button" className="button button--ghost" onClick={goBack}>
+          Cancel
+        </button>
+        <button type="submit" form={f('form')} className="button button--primary" disabled={saving} data-testid="schedule-save">
           {saving ? 'Saving…' : existing ? 'Save changes' : 'Create schedule'}
         </button>
-      </form>
+      </FormFooter>
     </div>
   );
 }

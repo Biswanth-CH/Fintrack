@@ -1,10 +1,11 @@
 import { Trophy } from 'lucide-react';
 import { todayKey } from '../../domain/ledger';
 import { formatPercent, goalProgress } from '../../domain/plans';
+import { useCardMorph } from '../../hooks/useCardMorph';
 import type { SavingsGoal } from '../../types/finance';
 import { formatMoney } from '../../utils/money';
 import { formatDay } from './format';
-import { ProgressBar } from './ProgressBar';
+import { Ring } from './Ring';
 
 export function dueText(daysLeft: number | null, dueOn: string | null): string {
   if (daysLeft === null || !dueOn) return 'No due date';
@@ -13,23 +14,22 @@ export function dueText(daysLeft: number | null, dueOn: string | null): string {
   return `Due ${formatDay(dueOn, todayKey())} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
 }
 
-/** Goal summary: name, target, saved, remaining, due date and progress. */
+/** Goal summary: a progress ring, then name, saved, target and due date on their own lines. */
 export function GoalCard({ goal, onOpen }: { goal: SavingsGoal; onOpen: () => void }) {
   const progress = goalProgress(goal, todayKey());
+  const ref = useCardMorph<HTMLButtonElement>(`goal:${goal.id}`);
   return (
-    <button type="button" className="goal-card" onClick={onOpen} data-testid="goal-card">
-      <span className="goal-card__top">
+    <button type="button" ref={ref} className="goal-card" onClick={onOpen} data-testid="goal-card">
+      <Ring basisPoints={progress.percentBasisPoints} label={`${goal.name}: ${formatPercent(progress.percentBasisPoints)} saved`} />
+      <span className="goal-card__text">
         <span className="goal-card__name">
-          {progress.achieved && <Trophy size={16} aria-label="Achieved" />} {goal.name}
+          {goal.name} {progress.achieved && <Trophy size={16} aria-label="Achieved" />}
         </span>
-        <span className="goal-card__percent">{formatPercent(progress.percentBasisPoints)}</span>
+        <span className="goal-card__value">{formatMoney(goal.savedMinor, goal.currency)}</span>
+        <span className="goal-card__meta">of {formatMoney(goal.targetMinor, goal.currency)}</span>
+        <span className="goal-card__meta">{progress.achieved ? 'Goal reached' : `${formatMoney(progress.remainingMinor, goal.currency)} to go`}</span>
+        <span className="goal-card__meta">{dueText(progress.daysLeft, goal.dueOn)}</span>
       </span>
-      <ProgressBar basisPoints={progress.percentBasisPoints} tone="goal" label={`${goal.name}: ${formatPercent(progress.percentBasisPoints)} saved`} />
-      <span className="goal-card__meta">
-        {formatMoney(goal.savedMinor, goal.currency)} of {formatMoney(goal.targetMinor, goal.currency)}
-        {progress.achieved ? ' · Achieved' : ` · ${formatMoney(progress.remainingMinor, goal.currency)} to go`}
-      </span>
-      <span className="goal-card__meta">{dueText(progress.daysLeft, goal.dueOn)}</span>
     </button>
   );
 }

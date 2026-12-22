@@ -189,6 +189,28 @@ export function nextDueDate(dueDay: number, today: DateKey): DateKey {
   return thisMonth >= today ? thisMonth : clampedMonthDay(today, 1, dueDay);
 }
 
+export interface CardBill {
+  /** Last day of the billing cycle: purchases after it belong to the next bill. */
+  statementOn: DateKey;
+  dueOn: DateKey;
+}
+
+/** The bill whose payment falls due in `today`'s month; null unless both days are known. */
+export function billDueThisMonth(details: CreditCardDetails | undefined, today: DateKey): CardBill | null {
+  if (!details?.statementDay || !details.dueDay) return null;
+  const dueOn = clampedMonthDay(today, 0, details.dueDay);
+  const sameMonth = clampedMonthDay(today, 0, details.statementDay);
+  return { statementOn: sameMonth < dueOn ? sameMonth : clampedMonthDay(today, -1, details.statementDay), dueOn };
+}
+
+/**
+ * What is still to pay on that bill: everything owed now except purchases made after its statement.
+ * Payments since then have already lowered what is owed.
+ */
+export function leftOnBill(outstandingMinor: MinorUnits, purchasesSinceMinor: MinorUnits): MinorUnits {
+  return Math.max(0, subtractMinor(outstandingMinor, purchasesSinceMinor));
+}
+
 export type CardStatus = 'clear' | 'credit' | 'due_soon' | 'due' | 'outstanding' | 'over_limit';
 
 export interface CardSummary {
@@ -280,4 +302,35 @@ export function deviceTimeZone(): string {
   } catch {
     return 'UTC';
   }
+}
+
+/* ---------- Short summaries (Home) ---------- */
+
+export interface GoalsOverview {
+  savedMinor: MinorUnits;
+  targetMinor: MinorUnits;
+  percentBasisPoints: number;
+  achieved: number;
+  missingCurrencies: CurrencyCode[];
+}
+
+/** All goals together in the base currency. Money saved past a goal's target doesn't count for the others. */
+export function goalsOverview(goals: readonly SavingsGoal[], base: CurrencyCode, rates: readonly RateQuote[]): GoalsOverview {
+  const saved = sumInCurrency(goals.map((g) => ({ totalMinor: g.savedMinor, currency: g.currency })), base, rates);
+  const counted = sumInCurrency(goals.map((g) => ({ totalMinor: Math.min(g.savedMinor, g.targetMinor), currency: g.currency })), base, rates);
+  const target = sumInCurrency(goals.map((g) => ({ totalMinor: g.targetMinor, currency: g.currency })), base, rates);
+  return {
+    savedMinor: saved.totalMinor,
+    targetMinor: target.totalMinor,
+    percentBasisPoints: Math.min(BASIS_POINTS_PER_WHOLE, shareBasisPoints(counted.totalMinor, target.totalMinor)),
+    achieved: goals.filter((g) => g.savedMinor >= g.targetMinor).length,
+    missingCurrencies: target.missingCurrencies,
+  };
+}
+
+/** Active schedules by direction, and the one that runs next. */
+export function recurringOverview(schedules: readonly RecurringSchedule[]): { next: RecurringSchedule | null; incomeCount: number; paymentCount: number } {
+  const active = schedules.filter((s) => s.status === 'active');
+  const upcoming = active.filter((s) => s.nextRunOn !== null).sort((a, b) => (a.nextRunOn ?? '').localeCompare(b.nextRunOn ?? ''));
+  return { next: upcoming[0] ?? null, incomeCount: active.filter((s) => s.kind === 'income').length, paymentCount: active.filter((s) => s.kind === 'expense').length };
 }

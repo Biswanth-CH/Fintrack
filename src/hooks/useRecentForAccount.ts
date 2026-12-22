@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../services/cloud/cloudErrors';
-import { recentTransactions } from '../services/cloud/transactionService';
+import { recentForAccounts } from '../services/cloud/transactionService';
 import { useFinance } from '../store/financeStore';
 import type { TransactionListItem } from '../types/finance';
 
@@ -11,7 +11,7 @@ export function useRecentForAccount(accountId: string, limit = 20) {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    recentTransactions(limit, accountId)
+    recentForAccounts([accountId], limit)
       .then((rows) => live && (setItems(rows), setError(null)))
       .catch((cause: unknown) => live && setError(errorMessage(cause)));
     return () => {

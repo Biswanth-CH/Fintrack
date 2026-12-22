@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { scrollAppToTop } from './useScrollShell';
 import type { Route } from '../types/routes';
 import { activeNavTab, type NavTabId } from '../utils/navTabs';
 import { chainFor, initialChain, isTabRoot, parseHash, planNavigation, routeToHash } from '../utils/routes';
@@ -100,7 +101,7 @@ export function useHashRoute() {
       const target = chainFor(next, base);
       const plan = planNavigation(chainRef.current, target);
       if (plan.back === 0 && plan.push.length === 0) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollAppToTop();
         return;
       }
       if (plan.back > 0) {

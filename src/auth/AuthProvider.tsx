@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   INITIAL_AUTH_REDIRECT,
+  INITIAL_GOOGLE_ACTION,
   PASSWORD_UPDATED_MESSAGE,
   RECOVERY_SESSION_EXPIRED_MESSAGE,
   RECOVERY_WRONG_BROWSER_MESSAGE,
@@ -12,6 +13,7 @@ import {
   verifyRecoveryToken,
 } from '../services/cloud/authService';
 import { errorMessage } from '../services/cloud/cloudErrors';
+import { googleErrorMessage } from '../services/cloud/googleAuth';
 
 export type AuthStatus = 'loading' | 'signed-out' | 'signed-in' | 'recovery';
 
@@ -81,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setStatus('recovery');
       } else if (nextUser) {
         setUser(nextUser);
+        setNotice(null);
         setStatus((current) => (current === 'recovery' || isRecoveryPending() ? 'recovery' : 'signed-in'));
       } else {
         const wasRecovering = statusRef.current === 'recovery' || isRecoveryPending();
@@ -96,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ) {
           // A `?code=` that produced no session: the PKCE verifier lives in another browser,
           // or the link was already used.
-          setNotice({ tone: 'error', message: RECOVERY_WRONG_BROWSER_MESSAGE });
+          setNotice({ tone: 'error', message: INITIAL_GOOGLE_ACTION ? googleErrorMessage('flow_state', null, INITIAL_GOOGLE_ACTION) : RECOVERY_WRONG_BROWSER_MESSAGE });
         }
         setRecoveryPending(false);
         manualSignOut.current = false;

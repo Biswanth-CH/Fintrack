@@ -5,6 +5,7 @@ import { ContributionModal } from '../components/finance/ContributionModal';
 import { useCards } from '../hooks/useCards';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
+import { Facts } from '../components/finance/Facts';
 import { formatTimestamp } from '../components/finance/format';
 import { PageHeader } from '../components/finance/PageHeader';
 import { TransactionForm } from '../components/finance/TransactionForm';
@@ -55,12 +56,11 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
   const goalChoices = arrived ? goals.filter((g) => g.currency === arrived.currency) : [];
   const chosenGoal = goals.find((g) => g.id === goalId) ?? null;
   const rows: [string, string][] = [
-    ['Type', KIND_NAME[item.kind] ?? item.kind],
     ['Date', new Date(`${item.occurredOn}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })],
   ];
   if (item.kind === 'transfer' || item.kind === 'card_payment') {
-    if (item.primary) rows.push(['From', `${item.primary.accountName} (−${formatMoney(Math.abs(item.primary.amountMinor), item.primary.currency)})`]);
-    if (item.counter) rows.push(['To', `${item.counter.accountName} (+${formatMoney(item.counter.amountMinor, item.counter.currency)})`]);
+    if (item.primary) rows.push(['From', item.primary.accountName], ['Sent', formatMoney(Math.abs(item.primary.amountMinor), item.primary.currency)]);
+    if (item.counter) rows.push(['To', item.counter.accountName], ['Received', formatMoney(item.counter.amountMinor, item.counter.currency)]);
     if (item.transferRate && item.primary && item.counter) rows.push(['Rate', `1 ${item.primary.currency} = ${item.transferRate.replace(/\.?0+$/, '')} ${item.counter.currency}`]);
   } else {
     if (item.primary) rows.push(['Account', item.primary.accountName]);
@@ -87,17 +87,11 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
     <div className="page">
       <PageHeader title={rowTitle(item)} onBack={goBack} />
       <section className="card tx-detail">
+        <span className="metric__label">{KIND_NAME[item.kind] ?? item.kind}</span>
         <p className={`tx-detail__amount amount--${amount.tone}`} data-testid="tx-detail-amount">
           {amount.text}
         </p>
-        <dl className="tx-detail__list">
-          {rows.map(([label, value]) => (
-            <div key={label} className="tx-detail__row">
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <Facts items={rows.map(([label, value]) => ({ label, value }))} />
       </section>
       {editable ? (
         <div className="action-row">
@@ -172,6 +166,7 @@ function EditForm({ item, onDone }: { item: NonNullable<ReturnType<typeof useTra
         showToast(message);
         onDone();
       }}
+      onCancel={onDone}
     />
   );
 }

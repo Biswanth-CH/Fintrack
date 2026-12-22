@@ -405,6 +405,23 @@ export const OPERATIONS = {
     },
   }),
 
+  // (Changes queued by an older version of the app carry no expectedVersion: sent without the check.)
+  'category.update': define<{ input: categoriesApi.CategoryUpdate; expectedVersion?: number | null }>({
+    entityType: 'category',
+    entityId: (p) => p.input.id,
+    // The name is shown by this month's summary too, so history and reports re-read it.
+    ledger: true,
+    apply: (view, { input }) => {
+      const next = { name: input.name.trim(), description: input.description.trim(), icon: input.icon };
+      return {
+        categories: view.categories.map((c) => (c.id === input.id ? { ...c, ...next, version: c.version + 1, updatedAt: nowIso() } : c)),
+        monthSummary: view.monthSummary.map((r) => (r.categoryId === input.id ? { ...r, categoryName: next.name, categoryIcon: next.icon } : r)),
+      };
+    },
+    run: ({ input, expectedVersion }, _op, version) => categoriesApi.updateCategory(input, version ?? expectedVersion ?? null),
+    versionOf: (p) => ({ table: 'categories', column: 'id', value: p.input.id }),
+  }),
+
   'category.archive': define<{ id: string }>({
     entityType: 'category',
     entityId: (p) => p.id,
@@ -631,6 +648,7 @@ export const OPERATION_LABEL: Record<OpType, string> = {
   'transaction.saveTransfer': 'Transfer',
   'transaction.delete': 'Deleted transaction',
   'category.create': 'New category',
+  'category.update': 'Edited category',
   'category.archive': 'Deleted category',
   'notification.read': 'Notifications read',
   'notification.delete': 'Deleted notification',

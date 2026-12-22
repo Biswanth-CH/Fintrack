@@ -5,7 +5,7 @@ import { routeDirection } from './routeMotion';
 
 describe('hash routes', () => {
   it('round-trips every route', () => {
-    for (const hash of ['#/', '#/analytics', '#/analytics/income', '#/analytics/expense', '#/analytics/savings', '#/add', '#/transactions', '#/profile', '#/notifications']) {
+    for (const hash of ['#/', '#/analytics', '#/analytics/overview', '#/analytics/income', '#/analytics/budgets', '#/analytics/payments', '#/analytics/savings', '#/categories', '#/add', '#/transactions', '#/profile', '#/notifications']) {
       expect(routeToHash(parseHash(hash))).toBe(hash);
     }
   });
@@ -21,10 +21,12 @@ describe('hash routes', () => {
     expect(routeDirection(parseHash('#/recurring'), parseHash(`#/recurring/${id}`))).toBe('forward');
   });
 
-  it('falls back to Home / overview for unknown input', () => {
+  it('falls back to Home / Expense for unknown input', () => {
     expect(parseHash('')).toEqual({ name: 'home' });
     expect(parseHash('#/nope')).toEqual({ name: 'home' });
-    expect(parseHash('#/analytics/bogus')).toEqual({ name: 'analytics', view: 'overview' });
+    expect(parseHash('#/analytics/bogus')).toEqual({ name: 'analytics', view: 'expense' });
+    expect(parseHash('#/analytics/expense')).toEqual(parseHash('#/analytics'));
+    expect(tabRoute('analytics')).toEqual({ name: 'analytics', view: 'expense' });
   });
 });
 
@@ -66,8 +68,12 @@ describe('history chains (Back always goes up)', () => {
     expect(planNavigation(['#/', '#/add'], ['#/', '#/add'])).toEqual({ back: 0, push: [] });
   });
 
-  it('directions: tab cross-fade, drill-in forward, return back', () => {
-    expect(routeDirection({ name: 'home' }, { name: 'add' })).toBe('tab');
+  it('directions: tabs slide by their order, drill-in forward, return back', () => {
+    expect(routeDirection(null, { name: 'home' })).toBe('tab');
+    expect(routeDirection({ name: 'home' }, { name: 'add' })).toBe('tab-next');
+    expect(routeDirection({ name: 'profile' }, { name: 'transactions' })).toBe('tab-prev');
+    expect(routeDirection({ name: 'analytics', view: 'expense' }, { name: 'analytics', view: 'savings' })).toBe('tab-next');
+    expect(routeDirection({ name: 'analytics', view: 'income' }, { name: 'analytics', view: 'overview' })).toBe('tab-prev');
     expect(routeDirection({ name: 'home' }, { name: 'notifications' })).toBe('forward');
     expect(routeDirection({ name: 'notifications' }, { name: 'home' })).toBe('back');
   });

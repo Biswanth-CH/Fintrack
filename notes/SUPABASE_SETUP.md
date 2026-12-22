@@ -34,8 +34,10 @@ In the SQL Editor, run each file in `supabase/migrations/` in file-name order. A
 | `20261220050000_phase5_credit_cards.sql` | `credit_card_details`, add / edit card, card purchases, `pay_credit_card` |
 | `20261220070000_phase7_recurring.sql` | `recurring_schedules`, `recurring_runs`, schedule functions, reminders, `catch_up_schedules`; registers the hourly cron job **only if** `pg_cron` is already enabled |
 | `20261220090000_phase9_profile_accent.sql` | `profiles.accent_color` (custom accent colour, #RRGGBB or empty), so the colour follows you to other devices |
+| `20261222100000_phase10_categories_preferences.sql` | `user_preferences`, `save_user_preferences`, `category_usage`, `delete_category` (move or permanently delete) |
+| `20261222110000_phase11_performance.sql` | indexes (replaces one older index), `recent_account_transactions`, faster card reminders |
 
-Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs` and `supabase/tests/phase8to9.check.mjs` (headers explain how; they use PGlite, never a live database).
+Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs`, `supabase/tests/phase8to9.check.mjs`, `supabase/tests/phase10.check.mjs` and `supabase/tests/phase11.check.mjs` (headers explain how; they use PGlite, never a live database).
 
 Check: sign up in the app, then Table Editor → `profiles` shows your row with your full name, `INR`, `system`.
 
@@ -54,3 +56,26 @@ No extra setup. The offline queue replays changes through the same database func
 
 ## 7. Publishing on GitHub Pages
 See [DEPLOYMENT.md](DEPLOYMENT.md): it covers the Site URL and redirect URLs for the Pages address, and where the URL and publishable key go for the build.
+
+## 8. Google sign-in (optional)
+The Google button appears in FinTrack once step 2 is saved. Do the steps in this order.
+
+1. **Google Cloud console** (console.cloud.google.com), in a project of your own:
+   - Google Auth Platform → Branding: app name, support email.
+   - Audience: External. FinTrack only asks for name, email and profile.
+   - Clients → Create client → **Web application**.
+     - Authorized JavaScript origins: `https://<user>.github.io` and `http://localhost:5173`.
+     - Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback` (Supabase
+       shows this address on its Google provider page).
+   - Keep the client ID and client secret for the next step. The secret goes only into Supabase,
+     never into `.env.local` or the repository.
+2. **Supabase → Authentication → Providers → Google**: enable it, paste the client ID and secret.
+3. **Supabase → Authentication settings**: enable **manual linking**. Without it, "Connect" in
+   Profile says that connecting is not switched on.
+4. Keep **Confirm email** on (section 3).
+5. **URL Configuration**: the Site URL and Redirect URLs of section 3 must include the address you
+   open FinTrack at, with `/**`.
+
+Then check, with a test account first: sign in with Google; sign in with a password and connect a
+different Google address in Profile; log out and sign in with that Google address (same data);
+cancel once on Google's page; disconnect.

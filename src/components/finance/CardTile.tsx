@@ -1,8 +1,11 @@
 import { CreditCard } from 'lucide-react';
 import { todayKey } from '../../domain/ledger';
 import { formatPercent, type CardStatus } from '../../domain/plans';
+import { useCardMorph } from '../../hooks/useCardMorph';
+import type { CardDue } from '../../hooks/useCardBills';
 import type { CardView } from '../../hooks/useCards';
 import { formatMoney } from '../../utils/money';
+import { Facts } from './Facts';
 import { formatDay } from './format';
 import { ProgressBar } from './ProgressBar';
 
@@ -24,35 +27,34 @@ export function cardStatusText(status: CardStatus, nextDueOn: string | null): st
   }
 }
 
-/** Card name, currency, limit, outstanding, available credit, due date and payment status. */
-export function CardTile({ card, onOpen }: { card: CardView; onOpen: () => void }) {
+export function limitTone(card: CardView): 'over' | 'near' | 'ok' {
+  return card.summary.status === 'over_limit' ? 'over' : card.summary.utilizationBasisPoints >= 8000 ? 'near' : 'ok';
+}
+
+/** One card, one fact per line: what this month's bill still needs, spending, outstanding, available credit, limit used. */
+export function CardTile({ card, due, spentMinor, onOpen }: { card: CardView; due?: CardDue; spentMinor: number; onOpen: () => void }) {
   const { account, summary } = card;
   const c = account.currency;
-  const tone = summary.status === 'over_limit' ? 'over' : summary.utilizationBasisPoints >= 8000 ? 'near' : 'ok';
+  const ref = useCardMorph<HTMLButtonElement>(`card:${account.id}`);
   return (
-    <button type="button" className="card-tile" onClick={onOpen} data-testid="card-tile">
-      <span className="card-tile__top">
-        <span className="card-tile__name">
-          <CreditCard size={16} aria-hidden="true" /> {account.name} <span className="card-tile__currency">{c}</span>
-        </span>
-        <span className={`status-pill status-pill--${summary.status}`}>{cardStatusText(summary.status, summary.nextDueOn)}</span>
+    <button type="button" ref={ref} className="card-tile" onClick={onOpen} data-testid="card-tile">
+      <span className="card-tile__name">
+        <CreditCard size={18} aria-hidden="true" /> {account.name}
       </span>
-      <span className="card-tile__figures">
-        <span>
-          <span className="metric__label">Outstanding</span>
-          <span className="card-tile__value">{formatMoney(Math.max(0, summary.outstandingMinor), c)}</span>
-        </span>
-        <span>
-          <span className="metric__label">Available</span>
-          <span className="card-tile__value">{formatMoney(summary.availableMinor, c)}</span>
-        </span>
-        <span>
-          <span className="metric__label">Limit</span>
-          <span className="card-tile__value">{formatMoney(summary.limitMinor, c)}</span>
-        </span>
+      <span className={`status-pill status-pill--${summary.status}`}>{cardStatusText(summary.status, summary.nextDueOn)}</span>
+      <Facts
+        inline
+        items={[
+          due && { label: 'To pay this month', value: formatMoney(due.toPayMinor, c), strong: true },
+          { label: 'Monthly spending', value: formatMoney(spentMinor, c), strong: !due },
+          { label: 'Outstanding', value: formatMoney(Math.max(0, summary.outstandingMinor), c) },
+          { label: 'Available credit', value: formatMoney(summary.availableMinor, c) },
+        ]}
+      />
+      <ProgressBar basisPoints={summary.utilizationBasisPoints} tone={limitTone(card)} label={`${account.name}: ${formatPercent(summary.utilizationBasisPoints)} of limit used`} />
+      <span className="goal-card__meta">
+        {formatPercent(summary.utilizationBasisPoints)} of the {formatMoney(summary.limitMinor, c)} limit used
       </span>
-      <ProgressBar basisPoints={summary.utilizationBasisPoints} tone={tone} label={`${account.name}: ${formatPercent(summary.utilizationBasisPoints)} of limit used`} />
-      <span className="goal-card__meta">{formatPercent(summary.utilizationBasisPoints)} of limit used</span>
     </button>
   );
 }

@@ -5,11 +5,8 @@
 :root {
   --bounce: cubic-bezier(0.34, 1.35, 0.64, 1);
   --glide: cubic-bezier(0.22, 1, 0.36, 1);
-  --pill-move: 500ms;
-  --pill-scale: 380ms;
-  --pill-droplet: 460ms;
-  --pill-settle: 860ms;
-  --pill-settle-scale: 640ms;
+  --pill-lead: 230ms;
+  --pill-trail: 340ms;
 }
 
 /* ---------- Floating glass surfaces ---------- */
@@ -23,15 +20,18 @@
   box-shadow: var(--lg-rim-strong), var(--lg-shadow-floating);
 }
 
-/* ---------- Tab bar: floating capsule with a liquid lens ---------- */
+/* ---------- Tab bar: floating capsule with a liquid lens ----------
+   Every size here is fixed (tokens: --nav-height, --nav-gap): the bar never measures its content,
+   and it is not inside anything that scrolls, so loading pages cannot move it. */
 .bottom-nav {
   position: fixed;
   z-index: 40;
   right: 0;
   bottom: 0;
   left: 0;
-  padding: 0 var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+  padding: 0 var(--space-3) calc(var(--nav-gap) + env(safe-area-inset-bottom));
   pointer-events: none;
+  contain: layout style;
 }
 
 .bottom-nav__inner {
@@ -39,23 +39,25 @@
   display: grid;
   grid-template-columns: repeat(var(--tab-count, 5), minmax(0, 1fr));
   max-width: 560px;
+  height: var(--nav-height);
   margin: 0 auto;
-  padding: 5px;
+  padding: 4px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-full);
   pointer-events: auto;
   touch-action: pan-y;
   user-select: none;
-  transform-origin: 50% 100%;
-  transition: transform 520ms var(--spring), box-shadow 300ms var(--ease);
 }
 
+/* Glide: the edge facing the new tab sets off first, the other edge follows. Position is set by both
+   edges, so the pill stretches between them instead of being scaled (its round ends stay round). */
 .bottom-nav__pill {
+  --slot: calc((100% - 8px) / var(--tab-count, 5));
   position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: 5px;
-  width: calc((100% - 10px) / var(--tab-count, 5));
+  top: 4px;
+  right: calc(4px + (var(--tab-count, 5) - 1 - var(--active-index, 0)) * var(--slot));
+  bottom: 4px;
+  left: calc(4px + var(--active-index, 0) * var(--slot));
   border-radius: var(--radius-full);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04)),
@@ -63,42 +65,27 @@
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
     inset 0 -1px 1px rgba(0, 0, 0, 0.12),
-    inset 0 0 0 0.5px rgba(var(--color-brand-rgb), 0.4),
-    0 4px 14px -4px rgba(var(--color-brand-rgb), 0.45);
-  transform: translateX(calc(var(--active-index, 0) * 100%));
-  transition: transform var(--pill-move) var(--bounce), scale var(--pill-scale) var(--bounce);
-  will-change: transform;
-}
-
-.bottom-nav__inner.is-moving .bottom-nav__pill {
-  animation: lg-droplet var(--pill-droplet) var(--bounce);
+    inset 0 0 0 0.5px rgba(var(--color-brand-rgb), 0.4);
 }
 
 .bottom-nav__inner.is-moving--right .bottom-nav__pill {
-  transform-origin: 0% 50%;
+  transition: right var(--pill-lead) var(--ease-move), left var(--pill-trail) var(--ease-move) 50ms;
 }
 
 .bottom-nav__inner.is-moving--left .bottom-nav__pill {
-  transform-origin: 100% 50%;
+  transition: left var(--pill-lead) var(--ease-move), right var(--pill-trail) var(--ease-move) 50ms;
 }
 
 .bottom-nav__inner.is-settling .bottom-nav__pill {
-  transition: transform var(--pill-settle) var(--glide), scale var(--pill-settle-scale) var(--glide);
+  transition: left 420ms var(--glide), right 420ms var(--glide);
 }
 
 /* While the finger drags, the pill is painted straight from the finger: no easing lag. */
 .bottom-nav__inner.is-dragging .bottom-nav__pill {
-  transition: scale 120ms linear;
+  transition: none;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06)),
     rgba(var(--color-brand-rgb), 0.2);
-}
-
-@keyframes lg-droplet {
-  0% { scale: 1 1; }
-  30% { scale: 1.32 0.86; }
-  62% { scale: 0.95 1.05; }
-  100% { scale: 1 1; }
 }
 
 .bottom-nav__item {
@@ -106,11 +93,11 @@
   z-index: 1;
   display: flex;
   min-width: 0;
-  min-height: 54px;
+  height: 100%;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   padding: 0 2px;
   border: 0;
   border-radius: var(--radius-full);
@@ -118,6 +105,7 @@
   color: var(--color-text-muted);
   font-size: 0.6875rem;
   font-weight: 600;
+  line-height: 14px;
   transition: color 200ms var(--ease);
 }
 
@@ -125,38 +113,27 @@
   color: var(--color-brand);
 }
 
+/* One icon box for all five tabs. 28px + label fits inside the pill with room to spare. */
 .bottom-nav__icon {
   display: inline-flex;
-  transition: transform 460ms var(--spring);
-}
-
-.bottom-nav__item.is-active .bottom-nav__icon {
-  transform: translate3d(0, -1px, 0) scale(1.1);
-}
-
-.bottom-nav__item:active .bottom-nav__icon {
-  transform: scale(0.86);
-  transition-duration: 90ms;
-}
-
-/* Centre Add tab: a filled brand bead. */
-.bottom-nav__item--add .bottom-nav__icon {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
+  flex: none;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-full);
+  transition: transform 220ms var(--ease);
+}
+
+.bottom-nav__item:active .bottom-nav__icon {
+  transform: scale(0.88);
+  transition-duration: 90ms;
+}
+
+/* Centre Add tab: the same box, filled. */
+.bottom-nav__item--add .bottom-nav__icon {
   background: var(--color-brand);
   color: var(--color-brand-ink);
-  box-shadow: 0 4px 12px -2px rgba(var(--color-brand-rgb), 0.55);
-}
-
-.bottom-nav__item--add .bottom-nav__label {
-  color: var(--color-text-muted);
-}
-
-.bottom-nav__item--add.is-active .bottom-nav__label {
-  color: var(--color-brand);
 }
 
 .bottom-nav__label {
@@ -167,7 +144,7 @@
 }
 
 .toast-region {
-  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 28px);
+  bottom: calc(var(--nav-space) + 12px);
 }
 
 /* ---------- Page transitions: push, pop, tab ---------- */
@@ -176,57 +153,76 @@
 }
 
 .page-transition > * {
-  animation: lg-tab-in 380ms var(--ease) backwards;
+  animation: lg-tab-in 240ms var(--ease) backwards;
 }
 
 .page-transition[data-direction='forward'] > * {
-  animation: lg-push-in var(--lg-page-ms) var(--spring-soft) backwards;
+  animation: lg-push-in var(--lg-page-ms) var(--ease) backwards;
 }
 
 .page-transition[data-direction='back'] > * {
-  animation: lg-pop-back-in var(--lg-page-ms) var(--spring-soft) backwards;
+  animation: lg-pop-back-in var(--lg-page-ms) var(--ease) backwards;
+}
+
+.page-transition[data-direction='tab-next'] > *,
+.slide-next {
+  animation: lg-tab-next var(--lg-page-ms) var(--ease) backwards;
+}
+
+.page-transition[data-direction='tab-prev'] > *,
+.slide-prev {
+  animation: lg-tab-prev var(--lg-page-ms) var(--ease) backwards;
+}
+
+/* A card is opening into this page (useCardMorph): the card is the movement, the rest fades in. */
+.page-transition[data-morph] > * {
+  animation: none;
+}
+
+.page-transition[data-morph] .page > * {
+  animation: lg-tab-in 260ms var(--ease) backwards;
 }
 
 @keyframes lg-tab-in {
-  from { opacity: 0; transform: scale(0.985); }
+  from { opacity: 0; }
 }
 
 @keyframes lg-push-in {
   from { opacity: 0; transform: translate3d(36px, 0, 0); }
-  60% { opacity: 1; }
 }
 
 @keyframes lg-pop-back-in {
   from { opacity: 0; transform: translate3d(-28px, 0, 0); }
-  60% { opacity: 1; }
 }
 
-/* Content arrives in a quick cascade (first six blocks). */
-.page-transition .page > * {
-  animation: lg-rise 520ms var(--spring-soft) backwards;
+@keyframes lg-tab-next {
+  from { opacity: 0; transform: translate3d(48px, 0, 0); }
 }
 
-.page-transition .page > *:nth-child(1) { animation-delay: 20ms; }
-.page-transition .page > *:nth-child(2) { animation-delay: 55ms; }
-.page-transition .page > *:nth-child(3) { animation-delay: 90ms; }
-.page-transition .page > *:nth-child(4) { animation-delay: 125ms; }
-.page-transition .page > *:nth-child(5) { animation-delay: 160ms; }
-.page-transition .page > *:nth-child(n + 6) { animation-delay: 190ms; }
+@keyframes lg-tab-prev {
+  from { opacity: 0; transform: translate3d(-48px, 0, 0); }
+}
+
+/* ---------- Cascade: 50ms apart, first eight items; the rest arrive with the eighth ---------- */
+.cascade > * {
+  animation: lg-rise 320ms var(--ease) backwards;
+}
+
+.cascade > *:nth-child(2) { animation-delay: 50ms; }
+.cascade > *:nth-child(3) { animation-delay: 100ms; }
+.cascade > *:nth-child(4) { animation-delay: 150ms; }
+.cascade > *:nth-child(5) { animation-delay: 200ms; }
+.cascade > *:nth-child(6) { animation-delay: 250ms; }
+.cascade > *:nth-child(7) { animation-delay: 300ms; }
+.cascade > *:nth-child(n + 8) { animation-delay: 350ms; }
+
+/* Items added later ("Load more") are already below the fold: no waiting. */
+.cascade.cascade--done > * {
+  animation: none;
+}
 
 @keyframes lg-rise {
-  from { opacity: 0; transform: translate3d(0, 14px, 0); }
-}
-
-.metric-grid > * {
-  animation: lg-card-in 560ms var(--spring) backwards;
-}
-
-.metric-grid > *:nth-child(2) { animation-delay: 40ms; }
-.metric-grid > *:nth-child(3) { animation-delay: 80ms; }
-.metric-grid > *:nth-child(n + 4) { animation-delay: 120ms; }
-
-@keyframes lg-card-in {
-  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.94); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
 }
 
 /* ---------- Sheets ---------- */
@@ -366,15 +362,22 @@
     animation-delay: 0ms !important;
   }
 
-  .bottom-nav__inner.is-moving .bottom-nav__pill,
   .skeleton {
     animation: none !important;
   }
 
   .page-transition > *,
-  .page-transition .page > *,
-  .metric-grid > * {
+  .slide-next,
+  .slide-prev,
+  .cascade > * {
     animation-name: lg-fade-in !important;
+  }
+
+  .swipe-row__surface,
+  .sortable__item,
+  .form-footer,
+  .search-expand {
+    transition-duration: 1ms !important;
   }
 
   .bottom-nav__pill,

@@ -5,6 +5,9 @@ import { getTransaction, listTransactions } from '../services/cloud/transactionS
 import { cachedTransaction, cachedTransactions, cacheTransactions, kvGet, kvSet } from '../services/local/localDb';
 import type { TransactionListItem } from '../types/finance';
 import { getFinanceState } from './financeStore';
+import { AnswerCache, REPORT_FRESH_MS } from './freshness';
+
+const answers = new AnswerCache(REPORT_FRESH_MS);
 
 /** The browser knows it has no connection: skip the request (and its retries) and use the device copy. */
 const offlineError = () => new CloudError('You’re offline.', 'network');
@@ -59,7 +62,8 @@ export async function cachedQuery<T>(key: string, load: () => Promise<T>): Promi
   const storageKey = `query:${userId}:${key}`;
   try {
     if (knownOffline()) throw offlineError();
-    const data = await load();
+    const { revision, loadedAt } = getFinanceState();
+    const data = await answers.get(`${revision}|${loadedAt ?? ''}`, storageKey, load);
     void kvSet(storageKey, { savedAt: new Date().toISOString(), data });
     return { data, fromCache: false, savedAt: null };
   } catch (error) {

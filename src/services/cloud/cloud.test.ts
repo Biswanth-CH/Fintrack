@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { googleErrorMessage } from './googleAuth';
 import { readAuthRedirect, RECOVERY_LINK_INVALID_MESSAGE, validateCredentials } from './authService';
 import { CloudError, isRetryable, toCloudError } from './cloudErrors';
 
@@ -30,5 +31,24 @@ describe('auth helpers (reused from GymTrack)', () => {
     expect(readAuthRedirect('https://app.test/?code=xyz#/').hasAuthCode).toBe(true);
     expect(readAuthRedirect('https://app.test/#error=access_denied&error_code=otp_expired').errorMessage).toBe(RECOVERY_LINK_INVALID_MESSAGE);
     expect(readAuthRedirect('https://app.test/#/transactions')).toEqual({ hasAuthCode: false, recoveryTokenHash: null, isRecoveryLink: false, errorMessage: null });
+  });
+});
+
+describe('Google sign-in messages', () => {
+  it('explains each refusal, and says when nothing changed', () => {
+    expect(googleErrorMessage('identity_already_exists', null, 'link')).toMatch(/another FinTrack account/);
+    expect(googleErrorMessage('access_denied', 'The user denied', 'link')).toMatch(/Nothing was changed/);
+    expect(googleErrorMessage('access_denied', null, 'sign-in')).toMatch(/cancelled/);
+    expect(googleErrorMessage('manual_linking_disabled', null, 'link')).toMatch(/not switched on/);
+    expect(googleErrorMessage(null, 'Unsupported provider: provider is not enabled', 'sign-in')).toMatch(/not switched on/);
+    expect(googleErrorMessage('flow_state_expired', null, 'sign-in')).toMatch(/took too long/);
+    expect(googleErrorMessage('unexpected_failure', 'Database error', 'sign-in')).toMatch(/did not work/);
+  });
+
+  it('reads a failed Google return as Google, not as an expired email link', () => {
+    const href = 'https://app.test/?error=access_denied&error_description=The+user+denied+access#/';
+    expect(readAuthRedirect(href, 'sign-in').errorMessage).toMatch(/Google sign-in was cancelled/);
+    expect(readAuthRedirect('https://app.test/?error=server_error&error_code=identity_already_exists', 'link').errorMessage).toMatch(/already belongs/);
+    expect(readAuthRedirect('https://app.test/?code=abc#/', 'link')).toMatchObject({ hasAuthCode: true, errorMessage: null });
   });
 });

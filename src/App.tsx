@@ -1,12 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
-import { BottomNav } from './components/BottomNav';
+import { BottomNav, BottomNavPlaceholder } from './components/BottomNav';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageLayer } from './components/PageLayer';
 import { ConnectivityBanner, UpdateBanner } from './components/StatusBanners';
 import { TopBar } from './components/TopBar';
 import { SkeletonScreen } from './components/ui/Skeleton';
+import { useGoogleReturn } from './hooks/useGoogleReturn';
 import { useHashRoute } from './hooks/useHashRoute';
+import { SCROLLER_ID, useKeyboardInset, useRubberBand, useScrollMemory } from './hooks/useScrollShell';
 import { SUPABASE_CONFIG } from './lib/supabaseConfig';
 import { AuthPage, ResetPasswordPage } from './pages/AuthPage';
 import { Toast } from './components/Toast';
@@ -27,6 +29,7 @@ import { tabRoute } from './utils/navTabs';
 /* Less-used screens load on first visit (smaller first download). The service worker caches every
    built file at install, so they still open offline. */
 const AccountDetailPage = lazy(() => import('./pages/AccountDetailPage').then((m) => ({ default: m.AccountDetailPage })));
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage').then((m) => ({ default: m.CategoriesPage })));
 const AccountsPage = lazy(() => import('./pages/AccountsPage').then((m) => ({ default: m.AccountsPage })));
 const AddAccountPage = lazy(() => import('./pages/AddAccountPage').then((m) => ({ default: m.AddAccountPage })));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
@@ -41,6 +44,23 @@ const RecurringPage = lazy(() => import('./pages/RecurringPage').then((m) => ({ 
 const ScheduleDetailPage = lazy(() => import('./pages/ScheduleDetailPage').then((m) => ({ default: m.ScheduleDetailPage })));
 const ScheduleFormPage = lazy(() => import('./pages/ScheduleFormPage').then((m) => ({ default: m.ScheduleFormPage })));
 
+/** Fetches the lazy screens once the app is idle, so opening one never waits (or flashes a skeleton). */
+function preloadScreens(): void {
+  void Promise.allSettled([
+    import('./pages/AccountsPage'),
+    import('./pages/AccountDetailPage'),
+    import('./pages/AnalyticsPage'),
+    import('./pages/CardsPage'),
+    import('./pages/CardDetailPage'),
+    import('./pages/GoalsPage'),
+    import('./pages/GoalDetailPage'),
+    import('./pages/RecurringPage'),
+    import('./pages/ScheduleDetailPage'),
+    import('./pages/BudgetsPage'),
+    import('./pages/CategoriesPage'),
+  ]);
+}
+
 const TITLES: Record<Route['name'], string> = {
   home: 'Home',
   analytics: 'Analytics',
@@ -54,6 +74,7 @@ const TITLES: Record<Route['name'], string> = {
   transaction: 'Transaction',
   'transaction-edit': 'Edit transaction',
   budgets: 'Budgets',
+  categories: 'Categories',
   goals: 'Savings goals',
   goal: 'Goal',
   cards: 'Credit cards',
@@ -91,6 +112,8 @@ function PageFor({ route, pageProps }: { route: Route; pageProps: PageProps }) {
       return <EditTransactionPage key={route.id} id={route.id} {...pageProps} />;
     case 'budgets':
       return <BudgetsPage {...pageProps} />;
+    case 'categories':
+      return <CategoriesPage {...pageProps} />;
     case 'goals':
       return <GoalsPage {...pageProps} />;
     case 'goal':
@@ -133,58 +156,81 @@ function useFinanceSession(userId: string | null, email: string) {
   }, [userId, email]);
 }
 
-/** Signed-in app: top bar, the current page with GymTrack's transitions, and the floating tab bar. */
+/** Analytics keeps one page while its sections change (it slides them itself). */
+const pageKey = (route: Route): string => (route.name === 'analytics' ? '#/analytics' : routeToHash(route));
+
+/**
+ * Signed-in app. The page scrolls inside `.app-scroll`; the document itself never scrolls, so a page
+ * that is still loading (short) can't change the browser's toolbar or clamp the scroll, and the tab
+ * bar, a sibling of the scroller, has nothing that could move it.
+ */
 function AppShell() {
   const { user } = useAuth();
   const { route, navigate, goBack, activeTab } = useHashRoute();
   useFinanceSession(user?.id ?? null, user?.email ?? '');
+  useGoogleReturn(user);
   const profile = useFinance((s) => s.profile);
   const avatarUrl = useFinance((s) => s.avatarUrl);
   const unread = useFinance(unreadCount);
   const toast = useAppToast();
-  const previous = useRef<Route | null>(null);
-  const [direction, setDirection] = useState(() => routeDirection(null, route));
-  const [shownKey, setShownKey] = useState(() => routeToHash(route));
-
+  // Derived while rendering, so a new page mounts once, already knowing which way it moves.
+  const [shown, setShown] = useState(() => ({ route, direction: routeDirection(null, route) }));
+  if (shown.route !== route) setShown({ route, direction: routeDirection(shown.route, route) });
+  const { direction } = shown;
+  const shownKey = pageKey(route);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLElement>(null);
+  useScrollMemory(scrollerRef, shownKey, direction === 'back');
+  useRubberBand(scrollerRef, contentRef);
+  useKeyboardInset();
   useEffect(() => {
-    const key = routeToHash(route);
-    if (key === shownKey) return;
-    setDirection(routeDirection(previous.current, route));
-    setShownKey(key);
-  }, [route, shownKey]);
-  useEffect(() => {
-    previous.current = route;
     document.title = `${TITLES[route.name]} · FinTrack`;
   }, [route]);
+  useEffect(() => {
+    const idle = window.requestIdleCallback as typeof window.requestIdleCallback | undefined;
+    const handle = idle ? idle(preloadScreens, { timeout: 4000 }) : window.setTimeout(preloadScreens, 2000);
+    return () => (idle ? window.cancelIdleCallback(handle) : window.clearTimeout(handle));
+  }, []);
 
   const showTopBar = isTabRoot(route);
   return (
     <>
-      <UpdateBanner />
-      <ConnectivityBanner onReview={() => navigate({ name: 'profile' })} />
-      <main id="main-content" tabIndex={-1} className="app app--with-nav">
-        {showTopBar && (
-          <TopBar
-            title={TITLES[route.name]}
-            userName={profile?.fullName || user?.email || ''}
-            photoUrl={avatarUrl}
-            unreadCount={unread}
-            onOpenNotifications={() => navigate({ name: 'notifications' })}
-            onOpenProfile={() => navigate({ name: 'profile' })}
-          />
-        )}
-        <PageLayer key={shownKey} under={false} still={false} direction={direction}>
-          <ErrorBoundary resetKey={shownKey}>
-            <Suspense fallback={<SkeletonScreen variant="list" label="Loading…" />}>
-              <PageFor route={route} pageProps={{ navigate, goBack }} />
-            </Suspense>
-          </ErrorBoundary>
-        </PageLayer>
-      </main>
+      <div className="app-scroll" id={SCROLLER_ID} ref={scrollerRef}>
+        <UpdateBanner />
+        <ConnectivityBanner onReview={() => navigate({ name: 'profile' })} />
+        <main id="main-content" tabIndex={-1} className="app app--with-nav" ref={contentRef}>
+          {showTopBar && (
+            <TopBar
+              title={TITLES[route.name]}
+              userName={profile?.fullName || user?.email || ''}
+              photoUrl={avatarUrl}
+              unreadCount={unread}
+              onOpenNotifications={() => navigate({ name: 'notifications' })}
+              onOpenProfile={() => navigate({ name: 'profile' })}
+            />
+          )}
+          <PageLayer key={shownKey} under={false} still={false} direction={direction}>
+            <ErrorBoundary resetKey={shownKey}>
+              <Suspense fallback={<SkeletonScreen variant="list" label="Loading…" />}>
+                <PageFor route={route} pageProps={{ navigate, goBack }} />
+              </Suspense>
+            </ErrorBoundary>
+          </PageLayer>
+        </main>
+      </div>
       <BottomNav activeTab={activeTab} onSelect={(tab) => navigate(tabRoute(tab))} />
       <Toast toast={toast} />
     </>
   );
+}
+
+/** A saved session means the app (with its tab bar) is about to appear, not the sign-in page. */
+function hasSavedSession(): boolean {
+  try {
+    return window.localStorage.getItem('fintrack-auth') !== null;
+  } catch {
+    return false;
+  }
 }
 
 function Gate() {
@@ -199,9 +245,14 @@ function Gate() {
 
   if (status === 'loading') {
     return (
-      <main className="app">
-        <SkeletonScreen variant="dashboard" label="Restoring your session…" />
-      </main>
+      <>
+        <div className="app-scroll">
+          <main className="app app--with-nav">
+            <SkeletonScreen variant="dashboard" label="Restoring your session…" />
+          </main>
+        </div>
+        {hasSavedSession() && <BottomNavPlaceholder />}
+      </>
     );
   }
   if (status === 'recovery') {

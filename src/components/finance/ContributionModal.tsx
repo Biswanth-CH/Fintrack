@@ -5,6 +5,7 @@ import { errorMessage } from '../../services/cloud/cloudErrors';
 import { addContribution } from '../../store/financeStore';
 import { showToast } from '../../store/toastStore';
 import type { SavingsGoal, TransactionListItem } from '../../types/finance';
+import { celebrate } from '../../utils/celebrate';
 import { formatMoney, parseAmount, toDecimalString } from '../../utils/money';
 import { Modal } from '../Modal';
 
@@ -46,7 +47,9 @@ export function ContributionModal({ isOpen, goal, transaction = null, onClose }:
     try {
       await addContribution({ id: ids.current.id, goalId: goal.id, amountMinor: signed, occurredOn: date, note: note.trim(), transactionId: transaction?.id ?? null });
       ids.current = { id: newId(), key: '' };
-      showToast(direction === 'add' ? `Added to ${goal.name}` : `Taken from ${goal.name}`);
+      const reached = goal.savedMinor < goal.targetMinor && goal.savedMinor + signed >= goal.targetMinor;
+      if (reached) celebrate();
+      showToast(reached ? `${goal.name} reached. Well done!` : direction === 'add' ? `Added to ${goal.name}` : `Taken from ${goal.name}`);
       onClose();
     } catch (cause) {
       setError(errorMessage(cause));

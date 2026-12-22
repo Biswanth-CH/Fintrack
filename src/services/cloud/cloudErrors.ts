@@ -59,6 +59,12 @@ export function isMissingColumnError(error: unknown): boolean {
   return code === 'PGRST204' || code === '42703' || /could not find the .* column|column .* does not exist/i.test(message);
 }
 
+/** The table or function does not exist (a newer migration has not been applied yet). */
+export function isMissingRelationError(error: unknown): boolean {
+  const code = typeof error === 'object' && error !== null ? (error as ErrorLike).code : undefined;
+  return code === 'PGRST205' || code === 'PGRST202' || code === '42P01' || code === '42883';
+}
+
 /** Throws a CloudError when a Supabase response contains an error. */
 export function ensureOk<T>(result: { data: T; error: unknown }, fallback: string): T {
   if (result.error) throw toCloudError(result.error, fallback);

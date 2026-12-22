@@ -2,8 +2,12 @@ import { useId, useRef, useState } from 'react';
 import { Camera, ChevronRight, Landmark, LogOut, Monitor, Moon, Pencil, Sun, Trash2, WalletCards } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { AccentPicker } from '../components/AccentPicker';
+import { GoogleConnection } from '../components/GoogleConnection';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { changesText } from '../components/StatusBanners';
+import { InstallRow } from '../components/InstallRow';
+import { CustomCards } from '../components/finance/CustomCards';
+import { RearrangeButton } from '../components/finance/PageHeader';
 import { SyncPanel } from '../components/SyncPanel';
 import { CurrencySelect } from '../components/finance/CurrencySelect';
 import { Modal } from '../components/Modal';
@@ -44,6 +48,7 @@ export function ProfilePage({ navigate }: PageProps) {
   const [nameDraft, setNameDraft] = useState('');
   const [busy, setBusy] = useState<'name' | 'photo' | 'currency' | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const nameId = useId();
   const currencyId = useId();
@@ -111,85 +116,117 @@ export function ProfilePage({ navigate }: PageProps) {
 
   return (
     <div className="page">
-      <section className="card profile-card">
-        <button
-          type="button"
-          className="profile-card__photo"
-          onClick={() => (profile?.avatarPath ? setPhotoMenuOpen(true) : fileInput.current?.click())}
-          aria-label={profile?.avatarPath ? 'Change or remove profile picture' : 'Add a profile picture'}
-          disabled={!profile || busy === 'photo'}
-          data-testid="edit-photo"
-        >
-          <ProfileAvatar name={displayName} photoUrl={avatarUrl} size={72} />
-          <span className="profile-card__photo-badge">
-            <Camera size={14} aria-hidden="true" />
-          </span>
-        </button>
-        <input ref={fileInput} type="file" accept="image/*" hidden onChange={(event) => void pickPhoto(event.target.files?.[0])} data-testid="photo-input" />
-        <div className="profile-card__text">
-          <button
-            type="button"
-            className="profile-card__name profile-card__name--edit"
-            onClick={() => {
-              setNameDraft(profile?.fullName ?? '');
-              setNameError(null);
-              setNameOpen(true);
-            }}
-            disabled={!profile}
-            data-testid="edit-name"
-          >
-            {displayName} <Pencil size={14} aria-hidden="true" />
-          </button>
-          <p className="profile-card__email">{email}</p>
-          <p className="profile-card__meta">Joined {formatJoined(profile?.joinedAt ?? user?.createdAt ?? '')}</p>
+      {!editing && (
+        <div className="home-head home-head--end">
+          <RearrangeButton onClick={() => setEditing(true)} />
         </div>
-      </section>
-
-      <section className="card" aria-labelledby="theme-heading">
-        <h2 id="theme-heading" className="card__title">
-          Appearance
-        </h2>
-        <div className="segmented" role="radiogroup" aria-labelledby="theme-heading">
-          {THEME_PREFERENCES.map(({ value, label }) => {
-            const Icon = THEME_ICON[value];
-            return (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={theme === value}
-                className={`segmented__option${theme === value ? ' is-active' : ''}`}
-                onClick={() => changeTheme(value)}
-                data-testid={`theme-${value}`}
-              >
-                <Icon size={16} aria-hidden="true" /> {label}
-              </button>
-            );
-          })}
-        </div>
-        <h3 className="card__subtitle">Accent colour</h3>
-        <AccentPicker onSave={changeAccent} disabled={!profile} />
-      </section>
-
-      <SyncPanel />
+      )}
+      <CustomCards
+        screen="profile"
+        editing={editing}
+        onDone={() => setEditing(false)}
+        cards={[
+          {
+            id: 'person',
+            title: 'Your details',
+            content: (
+              <section className="card profile-card">
+                <button
+                  type="button"
+                  className="profile-card__photo"
+                  onClick={() => (profile?.avatarPath ? setPhotoMenuOpen(true) : fileInput.current?.click())}
+                  aria-label={profile?.avatarPath ? 'Change or remove profile picture' : 'Add a profile picture'}
+                  disabled={!profile || busy === 'photo'}
+                  data-testid="edit-photo"
+                >
+                  <ProfileAvatar name={displayName} photoUrl={avatarUrl} size={72} />
+                  <span className="profile-card__photo-badge">
+                    <Camera size={14} aria-hidden="true" />
+                  </span>
+                </button>
+                <input ref={fileInput} type="file" accept="image/*" hidden onChange={(event) => void pickPhoto(event.target.files?.[0])} data-testid="photo-input" />
+                <div className="profile-card__text">
+                  <button
+                    type="button"
+                    className="profile-card__name profile-card__name--edit"
+                    onClick={() => {
+                      setNameDraft(profile?.fullName ?? '');
+                      setNameError(null);
+                      setNameOpen(true);
+                    }}
+                    disabled={!profile}
+                    data-testid="edit-name"
+                  >
+                    {displayName} <Pencil size={14} aria-hidden="true" />
+                  </button>
+                  <p className="profile-card__email">{email}</p>
+                  <p className="profile-card__meta">Joined {formatJoined(profile?.joinedAt ?? user?.createdAt ?? '')}</p>
+                </div>
+              </section>
+            ),
+          },
+          {
+            id: 'appearance',
+            title: 'Appearance',
+            content: (
+              <section className="card" aria-labelledby="theme-heading">
+                <h2 id="theme-heading" className="card__title">
+                  Appearance
+                </h2>
+                <div className="segmented" role="radiogroup" aria-labelledby="theme-heading">
+                  {THEME_PREFERENCES.map(({ value, label }) => {
+                    const Icon = THEME_ICON[value];
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={theme === value}
+                        className={`segmented__option${theme === value ? ' is-active' : ''}`}
+                        onClick={() => changeTheme(value)}
+                        data-testid={`theme-${value}`}
+                      >
+                        <Icon size={16} aria-hidden="true" /> {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <h3 className="card__subtitle">Accent colour</h3>
+                <AccentPicker onSave={changeAccent} disabled={!profile} />
+              </section>
+            ),
+          },
+          { id: 'sync', title: 'Sync', content: <SyncPanel /> },
+          {
+            id: 'settings',
+            title: 'Settings',
+            content: (
+              <section className="card settings-list">
+                <button type="button" className="settings-row" onClick={() => navigate({ name: 'accounts' })} data-testid="manage-accounts">
+                  <WalletCards size={18} aria-hidden="true" />
+                  <span className="settings-row__label">Manage accounts</span>
+                  <span className="settings-row__value">{accountCount || ''}</span>
+                  <ChevronRight size={18} aria-hidden="true" className="settings-row__chevron" />
+                </button>
+                <div className="settings-row">
+                  <Landmark size={18} aria-hidden="true" />
+                  <label className="settings-row__label" htmlFor={currencyId}>
+                    Base currency
+                    <span className="settings-row__hint">Totals are shown in this currency. Your records keep their own currency.</span>
+                  </label>
+                  <div className="settings-row__control">
+                    <CurrencySelect id={currencyId} value={profile?.baseCurrency ?? 'INR'} onChange={(code) => void changeCurrency(code)} disabled={!profile || busy === 'currency'} compact testId="base-currency" />
+                  </div>
+                </div>
+                <GoogleConnection />
+                <InstallRow />
+              </section>
+            ),
+          },
+        ]}
+      />
 
       <section className="card settings-list">
-        <button type="button" className="settings-row" onClick={() => navigate({ name: 'accounts' })} data-testid="manage-accounts">
-          <WalletCards size={18} aria-hidden="true" />
-          <span className="settings-row__label">Manage accounts</span>
-          <span className="settings-row__value">{accountCount || ''}</span>
-          <ChevronRight size={18} aria-hidden="true" className="settings-row__chevron" />
-        </button>
-        <div className="settings-row">
-          <Landmark size={18} aria-hidden="true" />
-          <label className="settings-row__label" htmlFor={currencyId}>
-            Base currency
-            <span className="settings-row__hint">Totals are shown in this currency. Your records keep their own currency.</span>
-          </label>
-          <div className="settings-row__control">
-            <CurrencySelect id={currencyId} value={profile?.baseCurrency ?? 'INR'} onChange={(code) => void changeCurrency(code)} disabled={!profile || busy === 'currency'} compact testId="base-currency" />
-          </div>
-        </div>
         <button type="button" className="settings-row settings-row--danger" onClick={() => setLogoutOpen(true)} data-testid="sign-out">
           <LogOut size={18} aria-hidden="true" />
           <span className="settings-row__label">Log out</span>

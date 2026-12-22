@@ -1,15 +1,21 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Filter, ReceiptText, Search, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Filter, Pencil, ReceiptText, Trash2, X } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
+import { SearchExpand } from '../components/motion/SearchExpand';
+import { SwipeRow } from '../components/motion/SwipeRow';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { formatDay } from '../components/finance/format';
 import { TransactionRow } from '../components/finance/TransactionRow';
 import { SkeletonScreen } from '../components/ui/Skeleton';
+import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
 import { todayKey } from '../domain/ledger';
 import { DEFAULT_FILTERS, hasActiveFilters, SORT_LABELS, type SortOrder, type TransactionFilters, type TypeFilter } from '../domain/transactionQuery';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { mergePending } from '../domain/localQuery';
-import { useFinance } from '../store/financeStore';
+import { newId } from '../lib/ids';
+import { deleteTransaction, useFinance } from '../store/financeStore';
 import { loadHistoryPage } from '../store/history';
+import { showToast } from '../store/toastStore';
 import type { TransactionListItem } from '../types/finance';
 import type { PageProps } from './pageProps';
 
@@ -19,6 +25,13 @@ const TYPES: { value: TypeFilter; label: string }[] = [
   { value: 'income', label: 'Income' },
   { value: 'transfer', label: 'Transfers' },
 ];
+
+function filterSummary(filters: TransactionFilters): string {
+  const type = TYPES.find((t) => t.value === filters.type)?.label ?? 'All';
+  return `${filters.type === 'all' ? 'All transactions' : type} · ${SORT_LABELS[filters.sort].toLowerCase()}`;
+}
+
+const EDITABLE: ReadonlySet<string> = new Set(['income', 'expense', 'transfer', 'card_payment']);
 
 /** Filters survive moving to a transaction and back (module state, not persisted). */
 let rememberedFilters: TransactionFilters = DEFAULT_FILTERS;
@@ -38,6 +51,8 @@ export function TransactionsPage({ navigate }: PageProps) {
   const [fromCache, setFromCache] = useState(false);
   const pendingRows = useFinance((s) => s.pendingRows);
   const pendingDeletedIds = useFinance((s) => s.pendingDeletedIds);
+  const [deleting, setDeleting] = useState<TransactionListItem | null>(null);
+  const cancelDelete = useCallback(() => setDeleting(null), []);
   const request = useRef(0);
   const fieldId = useId();
 
@@ -93,17 +108,8 @@ export function TransactionsPage({ navigate }: PageProps) {
 
   return (
     <div className="page">
-      <div className="search-bar">
-        <Search size={18} aria-hidden="true" className="search-bar__icon" />
-        <input
-          type="search"
-          className="field__input search-bar__input"
-          placeholder="Search description, category or account"
-          aria-label="Search transactions"
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          data-testid="tx-search"
-        />
+      <div className="search-row">
+        <SearchExpand value={searchText} onChange={setSearchText} title={<p className="search-row__title">{filterSummary(filters)}</p>} />
         <button type="button" className={`icon-button${showFilters ? ' is-active' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label="More filters" data-testid="tx-filters">
           <Filter size={18} aria-hidden="true" />
         </button>
@@ -196,9 +202,8 @@ export function TransactionsPage({ navigate }: PageProps) {
         </p>
       )}
 
-      {loading && shown.length === 0 ? (
-        <SkeletonScreen variant="list" label="Loading transactions…" />
-      ) : shown.length === 0 ? (
+      <SkeletonHandoff loading={loading && shown.length === 0} skeleton={<SkeletonScreen variant="list" label="Loading transactions…" />}>
+      {shown.length === 0 ? (
         <section className="card">
           <EmptyState
             icon={<ReceiptText size={28} aria-hidden="true" />}
@@ -214,25 +219,48 @@ export function TransactionsPage({ navigate }: PageProps) {
           />
         </section>
       ) : (
-        <section className="card list" aria-busy={loading} data-testid="tx-list">
+        <section className="card list--swipe cascade" aria-busy={loading} data-testid="tx-list">
           {shown.map((item, index) => {
             const previous = shown[index - 1];
             const header = byDay && (!previous || previous.occurredOn !== item.occurredOn);
             return (
               <div key={item.id} className="list__group">
                 {header && <h3 className="list__day">{formatDay(item.occurredOn, today)}</h3>}
-                <TransactionRow item={item} showDate={!byDay} onOpen={() => navigate({ name: 'transaction', id: item.id })} />
+                <SwipeRow
+                  testId="tx-swipe"
+                  disabled={!EDITABLE.has(item.kind)}
+                  actions={[
+                    ...(item.kind === 'card_payment' ? [] : [{ label: 'Edit', icon: Pencil, tone: 'brand' as const, onPress: () => navigate({ name: 'transaction-edit', id: item.id }) }]),
+                    { label: 'Delete', icon: Trash2, tone: 'danger', onPress: () => setDeleting(item) },
+                  ]}
+                >
+                  <TransactionRow item={item} showDate={!byDay} onOpen={() => navigate({ name: 'transaction', id: item.id })} />
+                </SwipeRow>
               </div>
             );
           })}
         </section>
       )}
+      </SkeletonHandoff>
 
       {hasMore && (
         <button type="button" className="button button--ghost button--block" onClick={loadMore} disabled={loading} data-testid="load-more">
           {loading ? 'Loading…' : 'Load more'}
         </button>
       )}
+      <ConfirmDialog
+        isOpen={deleting !== null}
+        title="Delete this transaction?"
+        description="Balances and totals update right away. The record is kept in the audit history."
+        confirmLabel="Delete"
+        destructive
+        onCancel={cancelDelete}
+        onConfirm={() => {
+          const target = deleting;
+          setDeleting(null);
+          if (target) deleteTransaction(target, newId()).then(() => showToast('Transaction deleted'), (cause: unknown) => showToast(errorMessage(cause), 'error'));
+        }}
+      />
     </div>
   );
 }

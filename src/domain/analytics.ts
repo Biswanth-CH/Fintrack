@@ -149,3 +149,30 @@ export function changeBasisPoints(current: MinorUnits, previous: MinorUnits): nu
   const diff = subtractMinor(current, previous);
   return diff >= 0 ? shareBasisPoints(diff, previous) : -shareBasisPoints(-diff, previous);
 }
+
+/** The largest `limit` items, with everything smaller added up as "Other", for charts that can't show many. */
+export function topSlices(items: readonly BreakdownItem[], limit: number): BreakdownItem[] {
+  if (items.length <= limit + 1) return [...items];
+  const rest = items.slice(limit);
+  const total = rest.reduce((sum, item) => sum + item.totalMinor, 0);
+  const whole = items.reduce((sum, item) => sum + item.totalMinor, 0);
+  return [...items.slice(0, limit), { key: 'other', label: `Other (${rest.length})`, icon: null, totalMinor: total, shareBasisPoints: shareBasisPoints(total, whole) }];
+}
+
+/** Rows of one day out of day-bucketed rows. */
+export function rowsOfDay(rows: readonly SummaryRow[], day: DateKey): SummaryRow[] {
+  return rows.filter((row) => row.bucket === day);
+}
+
+export const ACCOUNT_KIND_LABEL: Record<SummaryRow['accountKind'], string> = { bank: 'Bank', wallet: 'UPI & wallets', cash: 'Cash', credit_card: 'Credit card' };
+
+/** Spending by the kind of account that paid: the summary doesn't say which payment method was picked. */
+export function spendingByAccountKind(rows: readonly SummaryRow[], base: CurrencyCode, rates: readonly RateQuote[]): BreakdownItem[] {
+  return breakdown(
+    rows.map((row) => ({ ...row, accountId: row.accountKind, accountName: ACCOUNT_KIND_LABEL[row.accountKind] })),
+    'expense',
+    'account',
+    base,
+    rates,
+  );
+}

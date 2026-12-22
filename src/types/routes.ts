@@ -1,4 +1,5 @@
-export type AnalyticsView = 'overview' | 'income' | 'expense' | 'savings';
+/** Sections of Analytics, in the order of the section bar. Expense is the default. */
+export type AnalyticsView = 'expense' | 'overview' | 'income' | 'budgets' | 'payments' | 'savings';
 
 /** The five bottom-tab roots. */
 export type TabRoute =
@@ -17,6 +18,7 @@ export type StackedRoute =
   | { name: 'transaction'; id: string }
   | { name: 'transaction-edit'; id: string }
   | { name: 'budgets' }
+  | { name: 'categories' }
   | { name: 'goals' }
   | { name: 'goal'; id: string }
   | { name: 'cards' }
