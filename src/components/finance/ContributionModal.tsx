@@ -7,7 +7,9 @@ import { showToast } from '../../store/toastStore';
 import type { SavingsGoal, TransactionListItem } from '../../types/finance';
 import { celebrate } from '../../utils/celebrate';
 import { formatMoney, parseAmount, toDecimalString } from '../../utils/money';
+import { Segmented } from '../motion/PillBar';
 import { Modal } from '../Modal';
+import { DateField } from '../ui/DateField';
 
 /**
  * Adds money to a goal (or takes it out). With `transaction`, the contribution is linked to that
@@ -70,13 +72,7 @@ export function ContributionModal({ isOpen, goal, transaction = null, onClose }:
         noValidate
       >
         {!transaction && (
-          <div className="segmented" role="radiogroup" aria-label="Add or take out">
-            {(['add', 'withdraw'] as const).map((value) => (
-              <button key={value} type="button" role="radio" aria-checked={direction === value} className={`segmented__option${direction === value ? ' is-active' : ''}`} onClick={() => setDirection(value)}>
-                {value === 'add' ? 'Add money' : 'Take out'}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Add or take out" value={direction} onChange={setDirection} options={[{ value: 'add', label: 'Add' }, { value: 'withdraw', label: 'Take out' }]} />
         )}
         <div className="field">
           <label htmlFor={id('amount')} className="field__label">
@@ -88,7 +84,7 @@ export function ContributionModal({ isOpen, goal, transaction = null, onClose }:
           <label htmlFor={id('date')} className="field__label">
             Date
           </label>
-          <input id={id('date')} type="date" className="field__input" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField id={id('date')} value={date} onChange={setDate} />
         </div>
         <div className="field">
           <label htmlFor={id('note')} className="field__label">

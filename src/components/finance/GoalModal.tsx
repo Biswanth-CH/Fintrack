@@ -7,6 +7,8 @@ import { showToast } from '../../store/toastStore';
 import type { SavingsGoal } from '../../types/finance';
 import { parseAmount, toDecimalString } from '../../utils/money';
 import { Modal } from '../Modal';
+import { DateField } from '../ui/DateField';
+import { AccountCarousel } from './AccountPicker';
 import { CurrencySelect } from './CurrencySelect';
 
 /** Create or edit a savings goal: name, target, due date, current amount saved, optional account. */
@@ -122,23 +124,21 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
           <label htmlFor={id('due')} className="field__label">
             Due date (optional)
           </label>
-          <input id={id('due')} type="date" className="field__input" min={goal ? undefined : todayKey()} value={dueOn} onChange={(e) => setDueOn(e.target.value)} data-testid="goal-due" />
+          <DateField id={id('due')} optional min={goal ? undefined : todayKey()} value={dueOn} onChange={setDueOn} testId="goal-due" />
           {errors.dueOn && <span className="field__error">{errors.dueOn}</span>}
         </div>
         <div className="field">
-          <label htmlFor={id('account')} className="field__label">
+          <span className="field__label" id={id('account')}>
             Saved in (optional)
-          </label>
-          <select id={id('account')} className="field__input field__select" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">Not linked to an account</option>
-            {accounts
-              .filter((a) => a.archivedAt === null && a.kind !== 'credit_card')
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · {a.currency}
-                </option>
-              ))}
-          </select>
+          </span>
+          <AccountCarousel
+            accounts={accounts.filter((a) => (a.archivedAt === null || a.id === goal?.accountId) && a.kind !== 'credit_card')}
+            selectedId={accountId || null}
+            onSelect={setAccountId}
+            labelledBy={id('account')}
+            noneLabel="Not linked to an account"
+            testId="goal-account"
+          />
         </div>
         {errors.form && (
           <p className="inline-alert" role="alert">
@@ -150,7 +150,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
             Cancel
           </button>
           <button type="submit" className="button button--primary" disabled={busy} data-testid="goal-save">
-            {busy ? 'Saving…' : goal ? 'Save' : 'Add goal'}
+            {busy ? 'Saving…' : goal ? 'Save' : 'Add'}
           </button>
         </div>
       </form>

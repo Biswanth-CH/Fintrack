@@ -5,6 +5,7 @@ import { ContributionModal } from '../components/finance/ContributionModal';
 import { useCards } from '../hooks/useCards';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
+import { Select } from '../components/ui/Select';
 import { Facts } from '../components/finance/Facts';
 import { formatTimestamp } from '../components/finance/format';
 import { PageHeader } from '../components/finance/PageHeader';
@@ -111,14 +112,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
             <Target size={18} aria-hidden="true" /> Count toward a goal
           </h2>
           <div className="plan-row__inputs">
-            <select className="field__input field__select" aria-label="Goal" value={goalId} onChange={(e) => setGoalId(e.target.value)} data-testid="tx-goal-select">
-              <option value="">Choose a goal</option>
-              {goalChoices.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+            <Select ariaLabel="Goal" value={goalId} options={goalChoices.map((g) => ({ value: g.id, label: g.name }))} onChange={setGoalId} placeholder="Choose a goal" testId="tx-goal-select" />
             <button type="button" className="button button--ghost button--small" disabled={!chosenGoal} onClick={() => setGoalOpen(true)} data-testid="tx-goal-link">
               Link
             </button>

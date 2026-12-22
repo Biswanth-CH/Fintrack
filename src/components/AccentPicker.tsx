@@ -54,7 +54,7 @@ export function AccentPicker({ onSave, disabled }: AccentPickerProps) {
       <div className="accent-picker__swatches" role="radiogroup" aria-label="Accent colour">
         {ACCENT_PRESETS.map((preset) => {
           const selected = accent === preset.hex;
-          const shown = preset.hex ?? (scheme === 'dark' ? '#34D399' : '#0B7D55');
+          const shown = preset.hex ?? (scheme === 'dark' ? '#34D399' : '#0A7550');
           return (
             <button
               key={preset.name}

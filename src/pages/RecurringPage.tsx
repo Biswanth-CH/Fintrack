@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pause, Pencil, Play, Plus, Repeat, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
+import { CardHead } from '../components/finance/CardHead';
 import { Facts } from '../components/finance/Facts';
 import { formatDay } from '../components/finance/format';
 import { CustomCards } from '../components/finance/CustomCards';
@@ -83,14 +84,7 @@ export function RecurringPage({ navigate, goBack }: PageProps) {
             ) : (
               <section ref={overviewRef} className="card summary" aria-label="Summary">
                 {next?.nextRunOn && (
-                  <>
-                    <span className="metric__label">Next: {formatDay(next.nextRunOn, todayKey())}</span>
-                    <span className={`summary__value amount--${next.kind === 'income' ? 'income' : 'expense'}`}>
-                      {next.kind === 'income' ? '+' : '−'}
-                      {formatMoney(next.amountMinor, next.currency)}
-                    </span>
-                    <span className="summary__meta">{next.name}</span>
-                  </>
+                  <CardHead title={next.name} value={`${next.kind === 'income' ? '+' : '−'}${formatMoney(next.amountMinor, next.currency)}`} tone={next.kind === 'income' ? 'income' : 'expense'} sub="Next" note={formatDay(next.nextRunOn, todayKey())} />
                 )}
                 <Facts
                   items={[

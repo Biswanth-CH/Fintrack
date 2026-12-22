@@ -48,14 +48,14 @@ export function SyncPanel() {
           <dd data-testid="sync-pending">{sync.pending === 0 ? 'Nothing' : changesText(sync.pending)}</dd>
         </div>
         <div>
-          <dt>Data on this device updated</dt>
+          <dt>Last updated</dt>
           <dd>{timeText(loadedAt)}</dd>
         </div>
       </dl>
       {sync.needsSignIn && <p className="inline-alert">Your session ended. Sign in again to send the waiting changes; they stay saved here.</p>}
       {sync.lastError && sync.pending > 0 && !sync.syncing && <p className="inline-note">Last attempt: {sync.lastError}</p>}
-      <button type="button" className="button button--ghost button--block" onClick={() => void syncNow()} disabled={!online} data-testid="sync-now-profile">
-        <RefreshCw size={16} aria-hidden="true" /> Sync now
+      <button type="button" className="button button--ghost button--block" onClick={() => void syncNow()} disabled={!online} aria-label="Sync now" data-testid="sync-now-profile">
+        <RefreshCw size={16} aria-hidden="true" /> Sync
       </button>
 
       {sync.failed.length > 0 && (

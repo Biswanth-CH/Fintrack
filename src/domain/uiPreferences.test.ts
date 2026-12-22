@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moveItem, rubberBand, swipeRest } from '../utils/motion';
-import { accountsInTotal, arrangeCards, changedPreferences, DEFAULT_UI_PREFERENCES, mergePreferences, normalizeUiPreferences, orderIds, rankCategories, reorderWithin, suggestDescriptions } from './uiPreferences';
+import { accountsInTotal, arrangeCards, changedPreferences, DEFAULT_UI_PREFERENCES, mergePreferences, normalizeUiPreferences, orderIds, rankCategories, reorderWithin, suggestDescriptions, withAccountStyle } from './uiPreferences';
 
 describe('preferences on several devices', () => {
   const local = { ...DEFAULT_UI_PREFERENCES, categoryChart: 'pie' as const, excludedAccountIds: ['a'] };
@@ -27,6 +27,14 @@ describe('screen preferences', () => {
     expect(normalizeUiPreferences(null)).toEqual(DEFAULT_UI_PREFERENCES);
     expect(normalizeUiPreferences({ profile: { order: ['b'], hidden: ['a'] } }).profile).toEqual({ order: ['b'], hidden: ['a'] });
     expect(normalizeUiPreferences({ home: { order: ['a', 3, 'a'], hidden: 'x' }, categoryChart: 'pie', extra: 1 })).toEqual({ ...DEFAULT_UI_PREFERENCES, home: { order: ['a'], hidden: [] }, categoryChart: 'pie' });
+  });
+
+  it('keeps a card’s look, and never more than four digits of its number', () => {
+    const styles = withAccountStyle({}, 'a', { color: '#3b82f6', owner: '  Asha Rao ', last4: '4821' });
+    expect(styles).toEqual({ a: { color: '#3B82F6', owner: 'Asha Rao', last4: '4821' } });
+    expect(withAccountStyle(styles, 'b', { color: 'red', owner: '', last4: '4111111111111111' })).toEqual(styles);
+    expect(withAccountStyle(styles, 'a', { color: null, owner: '', last4: '' })).toEqual({});
+    expect(normalizeUiPreferences({ accountStyles: ['x'] }).accountStyles).toEqual({});
   });
 
   it('keeps the saved order and puts a new card where it belongs by default', () => {

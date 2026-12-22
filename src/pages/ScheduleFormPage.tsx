@@ -1,7 +1,12 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
+import { AccountCarousel } from '../components/finance/AccountPicker';
+import { CategoryField } from '../components/finance/CategoryField';
+import { Segmented } from '../components/motion/PillBar';
 import { FormFooter } from '../components/FormFooter';
+import { DateField } from '../components/ui/DateField';
+import { Select } from '../components/ui/Select';
 import { PageHeader } from '../components/finance/PageHeader';
 import { isValidDateKey, todayKey } from '../domain/ledger';
 import { deviceTimeZone, FREQUENCY_LABEL, upcomingRuns } from '../domain/plans';
@@ -125,64 +130,50 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
           {errors.name && <span className="field__error">{errors.name}</span>}
         </div>
         <div className="field">
-          <label htmlFor={f('account')} className="field__label">
+          <span className="field__label" id={f('account')}>
             {kind === 'income' ? 'Paid into' : 'Paid from'}
-          </label>
-          <select id={f('account')} className="field__input field__select" value={accountId} onChange={(e) => (setAccountId(e.target.value), setGoalId(''))} data-testid="schedule-account">
-            {eligible.length === 0 && <option value="">No eligible account</option>}
-            {eligible.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} · {a.currency}
-              </option>
-            ))}
-          </select>
+          </span>
+          {eligible.length === 0 ? (
+            <p className="inline-note">No account for this yet. Add one from Home, Total balance.</p>
+          ) : (
+            <AccountCarousel accounts={eligible} selectedId={accountId || null} onSelect={(next) => (setAccountId(next), setGoalId(''))} labelledBy={f('account')} testId="schedule-account" />
+          )}
           {errors.accountId && <span className="field__error">{errors.accountId}</span>}
           {kind === 'expense' && <span className="field__hint">Each run checks the balance (or the card’s available credit). If it cannot cover the amount, the run is recorded as failed and you get a notification.</span>}
         </div>
-        <div className="field">
-          <label htmlFor={f('amount')} className="field__label">
-            Amount{account ? ` (${account.currency})` : ''}
-          </label>
-          <input id={f('amount')} className="field__input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="schedule-amount" />
-          {errors.amount && <span className="field__error">{errors.amount}</span>}
-        </div>
-        <div className="field">
-          <label htmlFor={f('category')} className="field__label">
-            Category
-          </label>
-          <select id={f('category')} className="field__input field__select" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} data-testid="schedule-category">
-            <option value="">Choose a category</option>
-            {kindCategories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          {errors.categoryId && <span className="field__error">{errors.categoryId}</span>}
+        <div className="field-pair">
+          <div className="field">
+            <label htmlFor={f('amount')} className="field__label">
+              Amount{account ? ` (${account.currency})` : ''}
+            </label>
+            <input id={f('amount')} className="field__input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="schedule-amount" />
+            {errors.amount && <span className="field__error">{errors.amount}</span>}
+          </div>
+          <div className="field">
+            <label htmlFor={f('category')} className="field__label">
+              Category
+            </label>
+            <CategoryField id={f('category')} kind={kind} value={categoryId || null} categories={kindCategories} existing={categories} invalid={Boolean(errors.categoryId)} onChange={setCategoryId} testId="schedule-category" />
+            {errors.categoryId && <span className="field__error">{errors.categoryId}</span>}
+          </div>
         </div>
         <div className="field">
           <span className="field__label">Repeats</span>
-          <div className="segmented" role="radiogroup" aria-label="Frequency">
-            {FREQUENCIES.map((value) => (
-              <button key={value} type="button" role="radio" aria-checked={frequency === value} className={`segmented__option${frequency === value ? ' is-active' : ''}`} onClick={() => setFrequency(value)} data-testid={`frequency-${value}`}>
-                {FREQUENCY_LABEL[value]}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Frequency" testPrefix="frequency-" value={frequency} onChange={setFrequency} options={FREQUENCIES.map((value) => ({ value, label: FREQUENCY_LABEL[value] }))} />
         </div>
         <div className="field-pair">
           <div className="field">
             <label htmlFor={f('start')} className="field__label">
               Starts
             </label>
-            <input id={f('start')} type="date" className="field__input" value={startOn} onChange={(e) => setStartOn(e.target.value)} data-testid="schedule-start" />
+            <DateField id={f('start')} value={startOn} onChange={setStartOn} testId="schedule-start" />
             {errors.startOn && <span className="field__error">{errors.startOn}</span>}
           </div>
           <div className="field">
             <label htmlFor={f('end')} className="field__label">
               Ends (optional)
             </label>
-            <input id={f('end')} type="date" className="field__input" min={startOn} value={endOn} onChange={(e) => setEndOn(e.target.value)} />
+            <DateField id={f('end')} optional min={startOn} value={endOn} onChange={setEndOn} testId="schedule-end" />
             {errors.endOn && <span className="field__error">{errors.endOn}</span>}
           </div>
         </div>
@@ -202,14 +193,7 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
             <label htmlFor={f('goal')} className="field__label">
               Also count toward a goal (optional)
             </label>
-            <select id={f('goal')} className="field__input field__select" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
-              <option value="">No goal</option>
-              {goalChoices.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+            <Select id={f('goal')} value={goalId} options={[{ value: '', label: 'No goal' }, ...goalChoices.map((g) => ({ value: g.id, label: g.name }))]} onChange={setGoalId} />
           </div>
         )}
         {account && amountPreview(amount, account.currency)}
@@ -224,7 +208,7 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
           Cancel
         </button>
         <button type="submit" form={f('form')} className="button button--primary" disabled={saving} data-testid="schedule-save">
-          {saving ? 'Saving…' : existing ? 'Save changes' : 'Create schedule'}
+          {saving ? 'Saving…' : 'Save'}
         </button>
       </FormFooter>
     </div>

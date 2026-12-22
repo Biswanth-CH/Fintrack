@@ -134,8 +134,9 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
               <div className="group">
                 <div className="toolbar">
                   <h2 className="group__title">Categories</h2>
-                  <button type="button" className="link-button" onClick={() => navigate({ name: 'categories' })} data-testid="edit-categories">
-                    <SlidersHorizontal size={16} aria-hidden="true" /> Edit categories
+                  <button type="button" className="link-button" onClick={() => navigate({ name: 'categories' })} aria-label="Edit categories"
+            data-testid="edit-categories">
+                    <SlidersHorizontal size={16} aria-hidden="true" /> Edit
                   </button>
                 </div>
                 {lines.length === 0 ? (

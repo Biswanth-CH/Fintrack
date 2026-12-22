@@ -1,13 +1,18 @@
 import { useId, useRef, useState } from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import { describeRule, parseBudgetDraft } from '../components/finance/BudgetModal';
-import { CategoryIcon } from '../components/finance/icons';
+import { Segmented } from '../components/motion/PillBar';
+import { CategoryBadge } from '../components/finance/icons';
 import { isValidDateKey, todayKey } from '../domain/ledger';
 import { useBudgets } from '../hooks/useBudgets';
 import type { PlanBudget, PlanGoal } from '../services/cloud/accountService';
+import { saveAccountStyle } from '../components/finance/AccountModals';
+import { CardLook } from '../components/finance/CardLook';
 import { AccountIcon } from '../components/finance/icons';
+import { DateField } from '../components/ui/DateField';
 import { FormFooter } from '../components/FormFooter';
 import { PageHeader } from '../components/finance/PageHeader';
+import { NO_ACCOUNT_STYLE } from '../domain/uiPreferences';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { createAccountWithPlan, useFinance } from '../store/financeStore';
@@ -55,6 +60,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
   const [currency, setCurrency] = useState(baseCurrency);
   const [name, setName] = useState('');
   const [kind, setKind] = useState<NewKind>('bank');
+  const [look, setLook] = useState(NO_ACCOUNT_STYLE);
   const [opening, setOpening] = useState('');
   const [budgetRows, setBudgetRows] = useState<Record<string, BudgetRow>>({});
   const [goals, setGoals] = useState<GoalRow[]>([]);
@@ -141,6 +147,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
     setSaving(true);
     try {
       await createAccountWithPlan({ id: ids.current.account, name: details.trimmed, kind, currency, openingBalanceMinor: details.openingMinor }, budgets, planGoals, ids.current.operation);
+      saveAccountStyle(ids.current.account, look);
       showToast(`${details.trimmed} added`);
       navigate({ name: 'account', id: ids.current.account }, { replace: true });
     } catch (error) {
@@ -150,6 +157,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
     }
   };
 
+  const openingPreview = parseAmount(opening, currency, { allowZero: true });
   const next = () => {
     if (step === 2 && !checkDetails().ok) return;
     if (step === 3 && !checkBudgets()) return;
@@ -193,7 +201,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
               Cancel
             </button>
             <button type="button" className="button button--primary" onClick={() => setStep(2)} data-testid="account-next">
-              Continue with {currency}
+              Continue
             </button>
           </FormFooter>
         </>
@@ -209,15 +217,23 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
           }}
           noValidate
         >
+          <CardLook account={{ id: ids.current.account, kind, name: name.trim() || 'New account' }} look={look} onChange={setLook} label="Balance" value={openingPreview.ok ? formatMoney(openingPreview.amountMinor, currency) : formatMoney(0, currency)} />
           <div className="field">
             <span className="field__label">Type</span>
-            <div className="segmented" role="radiogroup" aria-label="Account type">
-              {KINDS.map((option) => (
-                <button key={option.value} type="button" role="radio" aria-checked={kind === option.value} className={`segmented__option${kind === option.value ? ' is-active' : ''}`} onClick={() => setKind(option.value)}>
-                  <AccountIcon kind={option.value} size={16} /> {option.label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Account type"
+              testPrefix="kind-"
+              value={kind}
+              onChange={setKind}
+              options={KINDS.map((option) => ({
+                value: option.value,
+                label: (
+                  <>
+                    <AccountIcon kind={option.value} size={16} /> {option.label}
+                  </>
+                ),
+              }))}
+            />
             <span className="field__hint">Credit cards are added from the Credit cards section.</span>
           </div>
           <div className="field">
@@ -261,7 +277,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
                 return (
                   <div key={line.category.id} className="plan-row" data-testid="plan-budget">
                     <span className="plan-row__label">
-                      <CategoryIcon name={line.category.icon} /> {line.category.name}
+                      <CategoryBadge icon={line.category.icon} size={16} /> {line.category.name}
                     </span>
                     <div className="plan-row__inputs">
                       <input
@@ -272,13 +288,13 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
                         value={row.text}
                         onChange={(e) => setBudgetRows((all) => ({ ...all, [line.category.id]: { ...row, text: e.target.value } }))}
                       />
-                      <div className="segmented segmented--compact" role="radiogroup" aria-label={`${line.category.name} budget type`}>
-                        {(['fixed', 'percent'] as const).map((mode) => (
-                          <button key={mode} type="button" role="radio" aria-checked={row.mode === mode} className={`segmented__option${row.mode === mode ? ' is-active' : ''}`} onClick={() => setBudgetRows((all) => ({ ...all, [line.category.id]: { ...row, mode } }))}>
-                            {mode === 'fixed' ? line.currency : '%'}
-                          </button>
-                        ))}
-                      </div>
+                      <Segmented
+                        className="segmented--compact"
+                        label={`${line.category.name} budget type`}
+                        value={row.mode}
+                        onChange={(mode) => setBudgetRows((all) => ({ ...all, [line.category.id]: { ...row, mode } }))}
+                        options={[{ value: 'fixed', label: line.currency }, { value: 'percent', label: '%' }]}
+                      />
                     </div>
                     {error ? <span className="field__error">{error}</span> : preview?.ok && <span className="field__hint">{describeRule(preview.rule, line.currency, incomeIn(line.currency))}</span>}
                   </div>
@@ -330,7 +346,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
                   <label className="field__label" htmlFor={`${goal.key}-due`}>
                     Due date (optional)
                   </label>
-                  <input id={`${goal.key}-due`} type="date" className="field__input" min={todayKey()} value={goal.dueOn} onChange={(e) => update({ dueOn: e.target.value })} />
+                  <DateField id={`${goal.key}-due`} optional min={todayKey()} value={goal.dueOn} onChange={(dueOn) => update({ dueOn })} />
                   <button type="button" className="link-button" onClick={() => setGoals((all) => all.filter((g) => g.key !== goal.key))}>
                     <Trash2 size={16} aria-hidden="true" /> Remove
                   </button>
@@ -338,7 +354,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
               );
             })}
             <button type="button" className="link-button" onClick={() => setGoals((all) => [...all, emptyGoal()])} data-testid="add-plan-goal">
-              <Plus size={16} aria-hidden="true" /> Add a goal
+              <Plus size={16} aria-hidden="true" /> Add goal
             </button>
           </section>
           {errors.form && (

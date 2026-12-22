@@ -7,6 +7,7 @@ import { showToast } from '../../store/toastStore';
 import type { Category, CategoryBudget } from '../../types/finance';
 import type { MinorUnits } from '../../types/money';
 import { formatMoney, parseAmount, parsePercentToBasisPoints, toDecimalString } from '../../utils/money';
+import { Segmented } from '../motion/PillBar';
 import { Modal } from '../Modal';
 
 export type BudgetDraftResult = { ok: true; rule: CategoryBudget['rule'] } | { ok: false; error: string };
@@ -103,13 +104,7 @@ export function BudgetModal({ isOpen, category, budget, currency: defaultCurrenc
         }}
         noValidate
       >
-        <div className="segmented" role="radiogroup" aria-label="Budget type">
-          {(['fixed', 'percent'] as const).map((value) => (
-            <button key={value} type="button" role="radio" aria-checked={mode === value} className={`segmented__option${mode === value ? ' is-active' : ''}`} onClick={() => setMode(value)} data-testid={`budget-mode-${value}`}>
-              {value === 'fixed' ? `Fixed ${currency}` : '% of income'}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Budget type" testPrefix="budget-mode-" value={mode} onChange={setMode} options={[{ value: 'fixed', label: `Fixed ${currency}` }, { value: 'percent', label: '% of income' }]} />
         <div className="field">
           <label htmlFor={inputId} className="field__label">
             {mode === 'fixed' ? `Monthly limit (${currency})` : 'Percentage of monthly income'}

@@ -3,7 +3,7 @@ import type { AnalyticsView, Route, TabRoute } from '../types/routes';
 /**
  * Hash routes (no server rewrites needed; auth codes use `?code=` so they never collide):
  *   #/                         Home
- *   #/analytics[/<view>]       Analytics (expense | overview | income | budgets | payments | savings)
+ *   #/analytics[/<view>]       Analytics (expense | overview | income | budgets | savings)
  *   #/add                      Add transaction
  *   #/transactions             Transactions
  *   #/transactions/<id>        Transaction detail          (stacked)
@@ -22,7 +22,7 @@ import type { AnalyticsView, Route, TabRoute } from '../types/routes';
  *   #/recurring/<id>[/edit]    Schedule / edit schedule
  */
 
-export const ANALYTICS_VIEWS: readonly AnalyticsView[] = ['expense', 'overview', 'income', 'budgets', 'payments', 'savings'];
+export const ANALYTICS_VIEWS: readonly AnalyticsView[] = ['expense', 'income', 'overview', 'budgets', 'savings'];
 export const DEFAULT_ANALYTICS_VIEW: AnalyticsView = 'expense';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -32,15 +32,15 @@
   right: 0;
   bottom: 0;
   left: 0;
-  padding: 12px var(--space-4) calc(var(--nav-space) + 8px);
+  padding: 10px var(--gutter) calc(var(--nav-space) + 8px);
   border-top: 1px solid var(--color-border);
-  background: var(--color-surface-raised-solid);
+  background: var(--nav-fill);
   animation: footer-in 240ms var(--ease) backwards;
 }
 
 .form-footer__inner {
   display: flex;
-  max-width: calc(var(--content-max) - 2 * var(--space-4));
+  max-width: calc(var(--content-max) - 2 * var(--gutter));
   margin: 0 auto;
   gap: var(--space-2);
 }
@@ -58,9 +58,13 @@
   flex-grow: 1.6;
 }
 
+/* Room to scroll past the footer, below the form's card rather than as empty space inside it. */
 .form-footer-spacer {
-  height: calc(var(--footer-height) - 8px);
-  flex: none;
+  display: none;
+}
+
+.app-scroll:has(.form-footer-spacer) .page {
+  padding-bottom: calc(var(--footer-height) - 8px);
 }
 
 /* Typing: the footer sits on the keyboard and the tab bar stays behind it. */
@@ -150,9 +154,9 @@ html[data-keyboard='open'] .app--with-nav {
 
 /* Rows inside a card: solid, edge to edge, so the swipe has a clean surface. */
 .card.list--swipe {
+  --row-surface: color-mix(in srgb, rgb(var(--tint-rgb)) 9%, var(--color-surface-solid));
   padding: 0;
   overflow: hidden;
-  background: var(--color-surface-solid);
 }
 
 .list--swipe .swipe-row__surface > * {
@@ -174,7 +178,6 @@ html[data-keyboard='open'] .app--with-nav {
 .morph-panel > * {
   margin: 0;
   border-color: transparent;
-  background: none;
   box-shadow: none;
 }
 
@@ -183,7 +186,7 @@ html[data-keyboard='open'] .app--with-nav {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--gap);
 }
 
 .sortable__item.is-shifting {

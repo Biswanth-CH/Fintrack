@@ -11,8 +11,8 @@ export interface DonutSlice {
   shareBasisPoints: number;
 }
 
-const SIZE = 168;
-const STROKE = 24;
+const SIZE = 156;
+const STROKE = 22;
 const RADIUS = (SIZE - STROKE) / 2;
 const LENGTH = 2 * Math.PI * RADIUS;
 

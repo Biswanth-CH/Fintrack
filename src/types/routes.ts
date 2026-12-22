@@ -1,5 +1,5 @@
 /** Sections of Analytics, in the order of the section bar. Expense is the default. */
-export type AnalyticsView = 'expense' | 'overview' | 'income' | 'budgets' | 'payments' | 'savings';
+export type AnalyticsView = 'expense' | 'overview' | 'income' | 'budgets' | 'savings';
 
 /** The five bottom-tab roots. */
 export type TabRoute =

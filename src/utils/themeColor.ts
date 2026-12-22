@@ -21,11 +21,24 @@ export type Scheme = 'dark' | 'light';
 
 type Rgb = [number, number, number];
 
-/** The surfaces the accent must read on in each mode (raised card, and the page). */
-const SURFACES: Record<Scheme, string[]> = {
-  dark: ['#1D222A', '#0B0D10'],
-  light: ['#FFFFFF', '#F4F6F8'],
+/**
+ * What the accent must read on in each mode: the page, and the brightest (dark) or most tinted (light)
+ * corner of a card. Both carry the accent themselves; the shares match styles/tokens.css.
+ */
+const SURFACES: Record<Scheme, readonly (readonly [base: string, accentShare: number])[]> = {
+  dark: [['#232A34', 0.2], ['#06080C', 0.05]],
+  light: [['#FFFFFF', 0.15], ['#F2F5FA', 0.07]],
 };
+
+/** `share` of `color` over `base`, as color-mix does it. */
+export function mixColors(color: string, base: string, share: number): string {
+  const [a, b] = [hexToRgb(color), hexToRgb(base)];
+  return rgbToHex([0, 1, 2].map((i) => (a[i] ?? 0) * share + (b[i] ?? 0) * (1 - share)) as Rgb);
+}
+
+export function tintedSurfaces(color: string, scheme: Scheme): string[] {
+  return SURFACES[scheme].map(([base, share]) => mixColors(color, base, share));
+}
 const DARK_INK = '#0B0D10';
 const LIGHT_INK = '#FFFFFF';
 export const MIN_CONTRAST = 4.5;
@@ -102,7 +115,7 @@ function withLightness(hex: string, lightness: number): string {
 }
 
 function readsOn(color: string, scheme: Scheme): boolean {
-  return SURFACES[scheme].every((surface) => contrastRatio(color, surface) >= MIN_CONTRAST);
+  return tintedSurfaces(color, scheme).every((surface) => contrastRatio(color, surface) >= MIN_CONTRAST);
 }
 
 /** A readable palette for one mode from any HEX colour (very dark, very light, grey, neon…). */
@@ -124,7 +137,7 @@ export function deriveAccentPalette(hexColor: string, scheme: Scheme): AccentPal
 }
 
 function declarations(palette: AccentPalette): string {
-  return `--color-brand:${palette.brand};--color-brand-hover:${palette.brandHover};--color-brand-ink:${palette.brandInk};--color-brand-rgb:${palette.brandRgb};--color-bg-glow:rgba(${palette.brandRgb},0.08);`;
+  return `--color-brand:${palette.brand};--color-brand-hover:${palette.brandHover};--color-brand-ink:${palette.brandInk};--color-brand-rgb:${palette.brandRgb};`;
 }
 
 /** The stylesheet that overrides the brand tokens in both modes (null = default green). */

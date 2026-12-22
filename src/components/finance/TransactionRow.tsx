@@ -2,7 +2,7 @@ import { ArrowLeftRight, Scale } from 'lucide-react';
 import { todayKey } from '../../domain/ledger';
 import type { TransactionListItem } from '../../types/finance';
 import { formatMoney } from '../../utils/money';
-import { CategoryIcon } from './icons';
+import { CategoryBadge } from './icons';
 import { formatDay } from './format';
 
 const KIND_LABEL: Partial<Record<TransactionListItem['kind'], string>> = {
@@ -30,25 +30,25 @@ export function rowSubtitle(item: TransactionListItem): string {
   return [item.categoryName ?? KIND_LABEL[item.kind], item.primary?.accountName].filter(Boolean).join(' · ');
 }
 
-/** Title, then category and account, then the date: each on its own line, with the amount beside them. */
+/** Title with its category and account on the left, the amount with its date on the right. */
 export function TransactionRow({ item, onOpen, showDate = true }: { item: TransactionListItem; onOpen?: () => void; showDate?: boolean }) {
   const amount = rowAmount(item);
   const isMove = item.kind === 'transfer' || item.kind === 'card_payment';
   const content = (
     <>
-      <span className={`tx-row__icon tx-row__icon--${amount.tone}`}>
-        {isMove ? <ArrowLeftRight size={18} aria-hidden="true" /> : item.kind === 'adjustment' || item.kind === 'opening_balance' ? <Scale size={18} aria-hidden="true" /> : <CategoryIcon name={item.categoryIcon} />}
-      </span>
+      {isMove || item.kind === 'adjustment' || item.kind === 'opening_balance' ? (
+        <span className="tx-row__icon">{isMove ? <ArrowLeftRight size={18} aria-hidden="true" /> : <Scale size={18} aria-hidden="true" />}</span>
+      ) : (
+        <CategoryBadge icon={item.categoryIcon} />
+      )}
       <span className="tx-row__text">
         <span className="tx-row__title">{rowTitle(item)}</span>
         <span className="tx-row__meta">{rowSubtitle(item)}</span>
-        {(showDate || item.pending) && (
-          <span className="tx-row__meta tx-row__meta--quiet">
-            {[showDate && formatDay(item.occurredOn, todayKey()), item.pending && 'Not synced yet'].filter(Boolean).join(' · ')}
-          </span>
-        )}
       </span>
-      <span className={`tx-row__amount amount--${amount.tone}`}>{amount.text}</span>
+      <span className="tx-row__end">
+        <span className={`tx-row__amount amount--${amount.tone}`}>{amount.text}</span>
+        {(showDate || item.pending) && <span className="tx-row__meta tx-row__meta--quiet">{item.pending ? 'Not synced yet' : formatDay(item.occurredOn, todayKey())}</span>}
+      </span>
     </>
   );
   return onOpen ? (

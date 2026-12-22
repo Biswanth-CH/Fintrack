@@ -9,6 +9,8 @@ import './styles/glass.css';
 import './styles/finance.css';
 import './styles/shell.css';
 import './styles/screens.css';
+import './styles/controls.css';
+import './styles/charts.css';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Root element #root not found.');

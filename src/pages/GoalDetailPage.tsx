@@ -51,7 +51,7 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
 
   return (
     <div className="page">
-      <PageHeader title={goal.name} onBack={goBack} onRearrange={editing ? undefined : () => setEditing(true)} />
+      <PageHeader detail title={goal.name} onBack={goBack} onRearrange={editing ? undefined : () => setEditing(true)} />
       <CustomCards
         screen="goal"
         editing={editing}

@@ -1,0 +1,748 @@
+/* FinTrack's own controls: dropdown, date picker, account cards and their carousel, photo cropper. */
+
+/* ---------- Field buttons: dropdown, date, category ---------- */
+.picker {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control);
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  transition: border-color var(--duration) var(--ease), box-shadow 260ms var(--ease);
+}
+
+.picker[aria-expanded='true'] {
+  border-color: rgba(var(--color-brand-rgb), 0.7);
+  box-shadow: 0 0 0 3px rgba(var(--color-brand-rgb), 0.18);
+}
+
+.picker[aria-invalid='true'],
+.field__input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.picker:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.picker__text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker__text--empty {
+  color: var(--color-text-subtle);
+}
+
+.picker > svg {
+  flex: none;
+  color: var(--color-text-subtle);
+}
+
+.picker > .chevron {
+  margin-left: auto;
+}
+
+.picker .tx-row__icon {
+  width: 26px;
+  height: 26px;
+  margin-left: -6px;
+  border-radius: 8px;
+}
+
+/* A small capsule, for a value at the end of a row or in a toolbar. */
+.picker--compact {
+  position: relative;
+  width: auto;
+  min-height: 34px;
+  gap: 4px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.picker--compact::after {
+  position: absolute;
+  inset: -5px 0;
+  content: '';
+}
+
+/* ---------- Menu that opens from a field ---------- */
+.menu {
+  position: fixed;
+  z-index: 130;
+  inset: auto;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 5px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 18px;
+  color: var(--color-text);
+  outline: none;
+  animation: menu-in 340ms var(--spring) backwards;
+}
+
+.menu:focus-visible {
+  outline: none;
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.86); }
+}
+
+.menu__option {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px var(--space-3);
+  border-radius: 13px;
+  cursor: pointer;
+}
+
+.menu__option.is-active {
+  background: var(--color-surface-raised);
+}
+
+.menu__option[aria-selected='true'] {
+  background: rgba(var(--color-brand-rgb), 0.2);
+  font-weight: 650;
+}
+
+.menu__option[aria-selected='true'].is-active {
+  background: rgba(var(--color-brand-rgb), 0.3);
+}
+
+.menu__label {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.menu__hint {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 450;
+}
+
+.menu__option > svg {
+  flex: none;
+  color: var(--color-brand);
+}
+
+/* ---------- Calendar ---------- */
+.calendar {
+  width: 264px;
+  padding: 5px;
+}
+
+.calendar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.calendar__title {
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 1px;
+  text-align: center;
+}
+
+.calendar__grid--months {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.calendar__weekday {
+  padding: 2px 0 4px;
+  color: var(--color-text-subtle);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.calendar__day {
+  display: grid;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  place-items: center;
+}
+
+.calendar__day:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+}
+
+.calendar__day.is-today {
+  color: var(--color-brand);
+  font-weight: 750;
+}
+
+.calendar__day.is-selected {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 55%), var(--color-brand);
+  color: var(--color-brand-ink);
+  font-weight: 700;
+}
+
+.calendar__day:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.calendar__foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+}
+
+.calendar__foot .link-button {
+  min-height: 36px;
+  padding: 0 var(--space-2);
+}
+
+/* ---------- Account card: the one bold thing in the app ---------- */
+.bank-card {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  width: 100%;
+  min-height: 132px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 13px 15px;
+  border: 0;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 130% at 100% 0%, rgba(255, 255, 255, 0.3), transparent 48%),
+    linear-gradient(140deg, var(--card-from), var(--card-to));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 8px 20px rgba(0, 0, 0, 0.25);
+  color: var(--card-ink);
+  font: inherit;
+  text-align: left;
+}
+
+.bank-card::before {
+  position: absolute;
+  right: -42px;
+  bottom: -78px;
+  width: 190px;
+  height: 190px;
+  border: 26px solid currentColor;
+  border-radius: 50%;
+  content: '';
+  opacity: 0.07;
+  pointer-events: none;
+}
+
+.bank-card__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.bank-card__row--end {
+  align-items: flex-end;
+}
+
+.bank-card__name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.bank-card__mark {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+}
+
+.bank-card__mark--picked {
+  border-radius: 50%;
+  background: var(--card-ink);
+  color: var(--card-to);
+}
+
+.bank-card__number {
+  position: relative;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.bank-card__number:empty {
+  display: none;
+}
+
+.bank-card__figure {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.bank-card__label,
+.bank-card__owner {
+  font-size: 0.78rem;
+  font-weight: 550;
+}
+
+.bank-card__owner {
+  max-width: 45%;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bank-card__value {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* The card on its own, on a detail page or while it is being designed. */
+.bank-card--large {
+  max-width: 360px;
+  min-height: 176px;
+  margin: 0 auto;
+  padding: 18px 20px;
+  border-radius: 22px;
+}
+
+.bank-card--large .bank-card__name {
+  font-size: 1.15rem;
+}
+
+.bank-card--large .bank-card__value {
+  font-size: 1.6rem;
+}
+
+/* The same card, thumbnail size, for a list. */
+.mini-card {
+  display: grid;
+  width: 46px;
+  height: 30px;
+  flex: none;
+  border-radius: 7px;
+  background:
+    radial-gradient(120% 130% at 100% 0%, rgba(255, 255, 255, 0.35), transparent 52%),
+    linear-gradient(140deg, var(--card-from), var(--card-to));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25);
+  color: var(--card-ink);
+  place-items: center;
+}
+
+/* ---------- Card carousel ---------- */
+.carousel {
+  --edge: var(--gutter);
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  margin: 0 calc(var(--edge) * -1);
+  padding: 4px max(14%, calc(50% - 115px)) 14px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.modal .carousel {
+  --edge: var(--space-5);
+}
+
+.card .carousel {
+  --edge: var(--space-4);
+}
+
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel .bank-card {
+  width: 230px;
+  max-width: 100%;
+  flex: none;
+  opacity: 0.55;
+  scroll-snap-align: center;
+  transform: scale(0.92);
+  transition: transform 420ms var(--spring), opacity 220ms ease-out;
+}
+
+.carousel .bank-card.is-selected {
+  opacity: 1;
+  transform: none;
+}
+
+.carousel .bank-card--none {
+  background: var(--color-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.bank-card--none .bank-card__mark--picked {
+  background: var(--color-brand);
+  color: var(--color-brand-ink);
+}
+
+/* ---------- Designing a card ---------- */
+.card-look {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: var(--space-2);
+}
+
+.swatch {
+  display: grid;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(140deg, var(--card-from), var(--card-to));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  color: var(--card-ink);
+  place-items: center;
+}
+
+.swatch.is-active {
+  box-shadow: 0 0 0 2px var(--color-surface-raised-solid), 0 0 0 4px var(--color-text);
+}
+
+.swatch--custom:not(.is-active) {
+  background: conic-gradient(#f43f73, #f59e0b, #22c55e, #06b6d4, #4f6bff, #a855f7, #f43f73);
+  color: #fff;
+}
+
+.card-look__wheel {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+/* ---------- Photo cropper ---------- */
+.cropper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cropper__frame {
+  position: relative;
+  width: min(100%, 280px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: #0b0d10;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cropper__frame:active {
+  cursor: grabbing;
+}
+
+.cropper__image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.cropper__mask {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle closest-side, transparent calc(100% - 1px), rgba(0, 0, 0, 0.6) 100%);
+  pointer-events: none;
+}
+
+.cropper__mask::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  content: '';
+}
+
+.cropper__zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cropper__zoom input {
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  height: 38px;
+  flex: 1;
+  accent-color: var(--color-brand);
+}
+
+/* The right end of a row: its amount, and one quiet fact under it. */
+.tx-row__end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.account-hero .bank-card {
+  width: 100%;
+}
+
+.account-hero .facts,
+.account-hero .progress {
+  width: 100%;
+}
+
+.account-hero .bank-card + * {
+  margin-top: var(--space-2);
+}
+
+.card-tile .bank-card {
+  margin-bottom: 2px;
+}
+
+.analytics-range {
+  margin-top: calc(var(--space-2) * -1);
+}
+
+/* ---------- Card head: two lines, each on one baseline from edge to edge (CardHead.tsx) ---------- */
+.card-head {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3px var(--space-3);
+  text-align: left;
+}
+
+.card-head__title,
+.card-head__sub {
+  grid-column: 1;
+}
+
+.card-head__value,
+.card-head__note {
+  grid-column: 2;
+}
+
+.card-head__title {
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.card-head__value {
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.card-head__small {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+
+.card-head__sub,
+.card-head__note {
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-head__note {
+  text-align: right;
+}
+
+.card-head__value--highlight {
+  color: var(--color-warning);
+  font-size: 1.42rem;
+}
+
+/* What a credit card needs this month: the one filled strip on its card. */
+.due-panel {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.due-panel--due {
+  border-color: color-mix(in srgb, var(--color-warning) 38%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 15%, transparent);
+}
+
+.due-panel--due .card-head__value {
+  color: var(--color-warning);
+  font-size: 1.42rem;
+}
+
+.due-panel--clear {
+  background: var(--color-success-soft);
+}
+
+.due-panel--clear .card-head__value {
+  color: var(--color-income);
+}
+
+.card-head + .months {
+  margin-top: var(--space-3);
+}
+
+/* Two figures under a line of their own: the last ends where the head's figure ends. */
+.card-split {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.card-split .facts {
+  margin-top: 0;
+}
+
+.card-split .facts__row:last-child:not(:first-child) {
+  align-items: flex-end;
+}
+
+.card-split .facts__row:last-child:not(:first-child) .facts__value {
+  text-align: right;
+}
+
+.home-card__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.budget-rows__item {
+  display: grid;
+  align-items: center;
+  gap: 4px var(--space-3);
+  grid-template-columns: auto 1fr auto;
+}
+
+.budget-rows__item .tx-row__icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  grid-row: span 2;
+}
+
+.budget-rows__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.budget-rows__left {
+  color: var(--color-text-muted);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-rows__item .progress {
+  height: 5px;
+  margin: 0;
+  grid-column: 2 / -1;
+}
+
+/* Sits above the card's own tap area. */
+.card__more {
+  position: relative;
+  z-index: 2;
+  min-height: 34px;
+  align-self: center;
+  margin-bottom: -6px;
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel .bank-card {
+    transition: none;
+  }
+}

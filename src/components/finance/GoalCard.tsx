@@ -14,7 +14,7 @@ export function dueText(daysLeft: number | null, dueOn: string | null): string {
   return `Due ${formatDay(dueOn, todayKey())} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
 }
 
-/** Goal summary: a progress ring, then name, saved, target and due date on their own lines. */
+/** Goal summary: a progress ring, then name, saved of target, what is left and the due date. */
 export function GoalCard({ goal, onOpen }: { goal: SavingsGoal; onOpen: () => void }) {
   const progress = goalProgress(goal, todayKey());
   const ref = useCardMorph<HTMLButtonElement>(`goal:${goal.id}`);
@@ -25,8 +25,9 @@ export function GoalCard({ goal, onOpen }: { goal: SavingsGoal; onOpen: () => vo
         <span className="goal-card__name">
           {goal.name} {progress.achieved && <Trophy size={16} aria-label="Achieved" />}
         </span>
-        <span className="goal-card__value">{formatMoney(goal.savedMinor, goal.currency)}</span>
-        <span className="goal-card__meta">of {formatMoney(goal.targetMinor, goal.currency)}</span>
+        <span className="goal-card__value">
+          {formatMoney(goal.savedMinor, goal.currency)} <span className="goal-card__meta">of {formatMoney(goal.targetMinor, goal.currency)}</span>
+        </span>
         <span className="goal-card__meta">{progress.achieved ? 'Goal reached' : `${formatMoney(progress.remainingMinor, goal.currency)} to go`}</span>
         <span className="goal-card__meta">{dueText(progress.daysLeft, goal.dueOn)}</span>
       </span>

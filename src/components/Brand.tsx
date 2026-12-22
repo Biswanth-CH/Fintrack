@@ -1,10 +1,11 @@
-import { WalletMinimal } from 'lucide-react';
+/** The same mark as the app icon (public/favicon.svg). */
+const MARK = `${import.meta.env.BASE_URL}favicon.svg`;
 
 export function Brand() {
   return (
     <div className="brand auth-brand">
       <span className="brand__mark" aria-hidden="true">
-        <WalletMinimal size={22} strokeWidth={2.4} />
+        <img src={MARK} alt="" width={44} height={44} />
       </span>
       <h1 className="brand__name">
         Fin<span>Track</span>

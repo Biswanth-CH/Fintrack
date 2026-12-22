@@ -4,6 +4,8 @@ interface ChartFrameProps {
   title: string;
   /** Between the title and the chart: a legend or a switch. */
   aside?: ReactNode;
+  /** Keep it when there is nothing to show, e.g. a switch to another period. */
+  asideWhenEmpty?: boolean;
   hasData: boolean;
   emptyText: string;
   columns: string[];
@@ -12,7 +14,7 @@ interface ChartFrameProps {
 }
 
 /** Title, Chart/Table switch and empty state shared by every chart. The table holds each exact value. */
-export function ChartFrame({ title, aside, hasData, emptyText, columns, rows, children }: ChartFrameProps) {
+export function ChartFrame({ title, aside, asideWhenEmpty = false, hasData, emptyText, columns, rows, children }: ChartFrameProps) {
   const [showTable, setShowTable] = useState(false);
   const titleId = useId();
   return (
@@ -27,7 +29,7 @@ export function ChartFrame({ title, aside, hasData, emptyText, columns, rows, ch
           </button>
         )}
       </figcaption>
-      {hasData && aside}
+      {(hasData || asideWhenEmpty) && aside}
       {!hasData ? (
         <p className="chart__empty">{emptyText}</p>
       ) : showTable ? (
@@ -55,18 +57,5 @@ export function ChartFrame({ title, aside, hasData, emptyText, columns, rows, ch
         children
       )}
     </figure>
-  );
-}
-
-export function ChartLegend({ items }: { items: { key: string; label: string; colorVar: string }[] }) {
-  return (
-    <span className="chart__legend">
-      {items.map((s) => (
-        <span key={s.key} className="chart__legend-item">
-          <span className="chart__swatch" style={{ background: `var(${s.colorVar})` }} aria-hidden="true" />
-          {s.label}
-        </span>
-      ))}
-    </span>
   );
 }

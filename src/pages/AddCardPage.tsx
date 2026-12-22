@@ -1,13 +1,16 @@
 import { useId, useRef, useState } from 'react';
 import { FormFooter } from '../components/FormFooter';
+import { saveAccountStyle } from '../components/finance/AccountModals';
+import { CardLook } from '../components/finance/CardLook';
 import { CurrencySelect } from '../components/finance/CurrencySelect';
 import { parseDay } from '../components/finance/EditCardModal';
 import { PageHeader } from '../components/finance/PageHeader';
+import { NO_ACCOUNT_STYLE } from '../domain/uiPreferences';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { createCard, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
-import { parseAmount } from '../utils/money';
+import { formatMoney, parseAmount, subtractMinor } from '../utils/money';
 import type { PageProps } from './pageProps';
 
 /** Add credit card: name, currency, limit, current outstanding, statement and due days, notes. */
@@ -21,6 +24,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
   const [statementDay, setStatementDay] = useState('');
   const [dueDay, setDueDay] = useState('');
   const [notes, setNotes] = useState('');
+  const [look, setLook] = useState(NO_ACCOUNT_STYLE);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const ids = useRef({ card: newId(), op: newId(), key: '' });
@@ -50,6 +54,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
     setSaving(true);
     try {
       await createCard({ ...input, id: ids.current.card }, ids.current.op);
+      saveAccountStyle(ids.current.card, look);
       showToast(`${trimmed} added`);
       navigate({ name: 'card', id: ids.current.card }, { replace: true });
     } catch (cause) {
@@ -59,9 +64,13 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
     }
   };
 
+  const limitPreview = parseAmount(limit, currency);
+  const owedPreview = parseAmount(outstanding, currency, { allowZero: true });
+  const available = limitPreview.ok ? subtractMinor(limitPreview.amountMinor, owedPreview.ok ? owedPreview.amountMinor : 0) : 0;
+
   return (
     <div className="page">
-      <PageHeader title="Add credit card" onBack={goBack} />
+      <PageHeader title="Add card" onBack={goBack} />
       <form
         id={id('form')}
         className="card form"
@@ -71,6 +80,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
         }}
         noValidate
       >
+        <CardLook account={{ id: ids.current.card, kind: 'credit_card', name: name.trim() || 'New card' }} look={look} onChange={setLook} label="Available credit" value={formatMoney(available, currency)} />
         <div className="field">
           <label htmlFor={id('name')} className="field__label">
             Card name
@@ -134,7 +144,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
           Cancel
         </button>
         <button type="submit" form={id('form')} className="button button--primary" disabled={saving} data-testid="card-save">
-          {saving ? 'Adding…' : 'Save card'}
+          {saving ? 'Adding…' : 'Save'}
         </button>
       </FormFooter>
     </div>

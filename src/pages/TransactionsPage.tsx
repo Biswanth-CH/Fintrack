@@ -6,6 +6,8 @@ import { SwipeRow } from '../components/motion/SwipeRow';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { formatDay } from '../components/finance/format';
 import { TransactionRow } from '../components/finance/TransactionRow';
+import { DateField } from '../components/ui/DateField';
+import { Select } from '../components/ui/Select';
 import { SkeletonScreen } from '../components/ui/Skeleton';
 import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
 import { todayKey } from '../domain/ledger';
@@ -28,7 +30,7 @@ const TYPES: { value: TypeFilter; label: string }[] = [
 
 function filterSummary(filters: TransactionFilters): string {
   const type = TYPES.find((t) => t.value === filters.type)?.label ?? 'All';
-  return `${filters.type === 'all' ? 'All transactions' : type} · ${SORT_LABELS[filters.sort].toLowerCase()}`;
+  return filters.type === 'all' ? SORT_LABELS[filters.sort] : `${type}, ${SORT_LABELS[filters.sort].toLowerCase()}`;
 }
 
 const EDITABLE: ReadonlySet<string> = new Set(['income', 'expense', 'transfer', 'card_payment']);
@@ -138,42 +140,36 @@ export function TransactionsPage({ navigate }: PageProps) {
               <label className="field__label" htmlFor={`${fieldId}-from`}>
                 From
               </label>
-              <input id={`${fieldId}-from`} type="date" className="field__input" value={filters.from ?? ''} onChange={(e) => update({ from: e.target.value || null })} data-testid="filter-from" />
+              <DateField id={`${fieldId}-from`} optional value={filters.from ?? ''} max={filters.to ?? undefined} onChange={(from) => update({ from: from || null })} testId="filter-from" />
             </div>
             <div className="field">
               <label className="field__label" htmlFor={`${fieldId}-to`}>
                 To
               </label>
-              <input id={`${fieldId}-to`} type="date" className="field__input" value={filters.to ?? ''} onChange={(e) => update({ to: e.target.value || null })} data-testid="filter-to" />
+              <DateField id={`${fieldId}-to`} optional value={filters.to ?? ''} min={filters.from ?? undefined} onChange={(to) => update({ to: to || null })} testId="filter-to" />
             </div>
           </div>
+          <div className="field-pair">
           {filters.type !== 'transfer' && (
             <div className="field">
               <label className="field__label" htmlFor={`${fieldId}-category`}>
                 Category
               </label>
-              <select id={`${fieldId}-category`} className="field__input field__select" value={filters.categoryId ?? ''} onChange={(e) => update({ categoryId: e.target.value || null })} data-testid="filter-category">
-                <option value="">All categories</option>
-                {visibleCategories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                    {category.archivedAt ? ' (deleted)' : ''} · {category.kind}
-                  </option>
-                ))}
-              </select>
+              <Select
+                id={`${fieldId}-category`}
+                value={filters.categoryId ?? ''}
+                options={[{ value: '', label: 'All' }, ...visibleCategories.map((category) => ({ value: category.id, label: category.name, hint: category.archivedAt ? 'deleted' : filters.type === 'all' ? category.kind : undefined }))]}
+                onChange={(categoryId) => update({ categoryId: categoryId || null })}
+                testId="filter-category"
+              />
             </div>
           )}
           <div className="field">
             <label className="field__label" htmlFor={`${fieldId}-sort`}>
               Sort
             </label>
-            <select id={`${fieldId}-sort`} className="field__input field__select" value={filters.sort} onChange={(e) => update({ sort: e.target.value as SortOrder })} data-testid="filter-sort">
-              {(Object.keys(SORT_LABELS) as SortOrder[]).map((sort) => (
-                <option key={sort} value={sort}>
-                  {SORT_LABELS[sort]}
-                </option>
-              ))}
-            </select>
+            <Select id={`${fieldId}-sort`} value={filters.sort} options={(Object.keys(SORT_LABELS) as SortOrder[]).map((sort) => ({ value: sort, label: SORT_LABELS[sort] }))} onChange={(sort) => update({ sort })} testId="filter-sort" />
+          </div>
           </div>
           {hasActiveFilters(filters) && (
             <button
@@ -211,8 +207,8 @@ export function TransactionsPage({ navigate }: PageProps) {
             message={hasActiveFilters(filters) ? 'Try a different search or filter.' : 'Everything you add appears here, newest first.'}
             action={
               hasActiveFilters(filters) ? undefined : (
-                <button type="button" className="button button--primary" onClick={() => navigate({ name: 'add' })}>
-                  Add transaction
+                <button type="button" className="button button--primary" onClick={() => navigate({ name: 'add' })} aria-label="Add transaction">
+                  Add
                 </button>
               )
             }

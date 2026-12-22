@@ -7,7 +7,7 @@ import { listTransactions } from '../../services/cloud/transactionService';
 import { DEFAULT_FILTERS } from '../../domain/transactionQuery';
 import { formatMoney } from '../../utils/money';
 import { Facts } from './Facts';
-import { CategoryIcon } from './icons';
+import { CategoryBadge } from './icons';
 import { SkeletonRows } from '../ui/Skeleton';
 import { ProgressBar } from './ProgressBar';
 import { TransactionRow } from './TransactionRow';
@@ -34,9 +34,7 @@ export function BudgetCard({ line, monthIncomeMinor, onEdit, onEditCategory, onO
   return (
     <article className={`budget-card budget-card--${line.status}`} data-testid="budget-card">
       <button type="button" className="budget-card__head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span className="tx-row__icon tx-row__icon--neutral">
-          <CategoryIcon name={category.icon} />
-        </span>
+        <CategoryBadge icon={category.icon} />
         <span className="budget-card__text">
           <span className="budget-card__name">{category.name}</span>
           <span className="budget-card__spent">{formatMoney(line.spentMinor, currency)}</span>

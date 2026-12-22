@@ -10,6 +10,17 @@ export interface CardLayout {
   hidden: string[];
 }
 
+/** How one account's card looks. Never a full card number: the last four digits at most. */
+export interface AccountStyle {
+  /** HEX, or null for the colour FinTrack picked. */
+  color: string | null;
+  owner: string;
+  last4: string;
+}
+
+export const NO_ACCOUNT_STYLE: AccountStyle = { color: null, owner: '', last4: '' };
+export const MAX_OWNER_LENGTH = 26;
+
 export type CategoryChart = 'bar' | 'pie';
 export type CategorySort = 'smart' | 'manual';
 
@@ -28,6 +39,8 @@ export interface UiPreferences extends Record<CardScreen, CardLayout> {
   hiddenCategoryIds: string[];
   /** Last month (YYYY-MM) whose budgets were celebrated, so it happens once. */
   cheeredMonth: string | null;
+  /** Colour, owner name and last digits on each account's card, by account id. */
+  accountStyles: Record<string, AccountStyle>;
 }
 
 function layouts(read: (screen: CardScreen) => CardLayout): Record<CardScreen, CardLayout> {
@@ -42,6 +55,7 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   categoryOrder: [],
   hiddenCategoryIds: [],
   cheeredMonth: null,
+  accountStyles: {},
 };
 
 export type PreferenceKey = keyof UiPreferences;
@@ -59,6 +73,31 @@ function layout(value: unknown): CardLayout {
   return { order: ids(source.order), hidden: ids(source.hidden) };
 }
 
+export function normalizeAccountStyle(value: unknown): AccountStyle {
+  const source = (typeof value === 'object' && value !== null ? value : {}) as Partial<Record<keyof AccountStyle, unknown>>;
+  return {
+    color: typeof source.color === 'string' && /^#[0-9a-f]{6}$/i.test(source.color) ? source.color.toUpperCase() : null,
+    owner: typeof source.owner === 'string' ? source.owner.trim().slice(0, MAX_OWNER_LENGTH) : '',
+    last4: typeof source.last4 === 'string' && /^\d{1,4}$/.test(source.last4) ? source.last4 : '',
+  };
+}
+
+/** Accounts whose card was left as it came are not kept. */
+function accountStyles(value: unknown): Record<string, AccountStyle> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([id]) => id.length > 0 && id.length <= 64)
+      .slice(0, 200)
+      .map(([id, style]) => [id, normalizeAccountStyle(style)] as const)
+      .filter(([, style]) => style.color !== null || style.owner !== '' || style.last4 !== ''),
+  );
+}
+
+export function withAccountStyle(styles: Record<string, AccountStyle>, id: string, style: AccountStyle): Record<string, AccountStyle> {
+  return accountStyles({ ...styles, [id]: style });
+}
+
 /** Reads saved preferences of any age: unknown or damaged parts fall back to the default. */
 export function normalizeUiPreferences(value: unknown): UiPreferences {
   const source = (typeof value === 'object' && value !== null ? value : {}) as Partial<Record<keyof UiPreferences, unknown>>;
@@ -70,6 +109,7 @@ export function normalizeUiPreferences(value: unknown): UiPreferences {
     categoryOrder: ids(source.categoryOrder),
     hiddenCategoryIds: ids(source.hiddenCategoryIds),
     cheeredMonth: typeof source.cheeredMonth === 'string' && /^\d{4}-\d{2}$/.test(source.cheeredMonth) ? source.cheeredMonth : null,
+    accountStyles: accountStyles(source.accountStyles),
   };
 }
 

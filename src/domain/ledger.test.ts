@@ -46,7 +46,7 @@ describe('payment methods choose eligible accounts', () => {
   it('UPI offers bank and wallet accounts, never cash or archived ones', () => {
     expect(eligibleAccounts('upi', accounts).map((a) => a.id)).toEqual(['bank', 'wallet', 'usd']);
     expect(defaultAccountFor('upi', accounts, 'wallet')?.id).toBe('wallet');
-    expect(defaultAccountFor('upi', accounts, 'cash')).toBeNull();
+    expect(defaultAccountFor('upi', accounts, 'cash')?.id).toBe('bank');
   });
   it('Bank offers bank accounts only', () => {
     expect(eligibleAccounts('bank', accounts).map((a) => a.id)).toEqual(['bank', 'usd']);
@@ -71,7 +71,7 @@ describe('income / expense validation (spec 1–3)', () => {
     expect(validateEntry(draft({ amountText: '0' }), accounts, categories)).toMatchObject({ ok: false, errors: { amountText: expect.any(String) } });
     expect(validateEntry(draft({ amountText: '-5' }), accounts, categories).ok).toBe(false);
     expect(validateEntry(draft({ amountText: '1.234' }), accounts, categories)).toMatchObject({ ok: false, errors: { amountText: 'Use at most 2 decimal places.' } });
-    expect(validateEntry(draft({ description: '  ' }), accounts, categories)).toMatchObject({ ok: true, value: { description: categories.find((c) => c.id === draft({}).categoryId)?.name } });
+    expect(validateEntry(draft({ description: '  ' }), accounts, categories)).toMatchObject({ ok: false, errors: { description: 'Add a description.' } });
     expect(validateEntry(draft({ description: 'x'.repeat(141) }), accounts, categories)).toMatchObject({ ok: false, errors: { description: expect.any(String) } });
     expect(validateEntry(draft({ categoryId: null }), accounts, categories)).toMatchObject({ ok: false, errors: { categoryId: expect.any(String) } });
     expect(validateEntry(draft({ paymentMethod: null }), accounts, categories)).toMatchObject({ ok: false, errors: { paymentMethod: expect.any(String) } });
@@ -92,9 +92,12 @@ describe('income / expense validation (spec 1–3)', () => {
 });
 
 describe('transfers (spec 9–10)', () => {
-  const transfer = { fromAccountId: 'bank', toAccountId: 'wallet', amountText: '5000', receivedText: '', description: '', occurredOn: '2026-12-12', notes: '' };
+  const transfer = { fromAccountId: 'bank', toAccountId: 'wallet', amountText: '5000', receivedText: '', description: 'To savings', occurredOn: '2026-12-12', notes: '' };
   it('9. same currency moves the same amount out and in', () => {
     expect(validateTransfer(transfer, accounts)).toMatchObject({ ok: true, value: { fromAmountMinor: 500_000, toAmountMinor: 500_000, rate: null } });
+  });
+  it('needs a description', () => {
+    expect(validateTransfer({ ...transfer, description: ' ' }, accounts)).toMatchObject({ ok: false, errors: { description: 'Add a description.' } });
   });
   it('needs two different, active accounts', () => {
     expect(validateTransfer({ ...transfer, toAccountId: 'bank' }, accounts).ok).toBe(false);

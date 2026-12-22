@@ -1,12 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { canChangeCurrency, canRemoveAccount, type AccountWithBalance } from '../../domain/ledger';
+import { withAccountStyle, type AccountStyle } from '../../domain/uiPreferences';
 import { newId } from '../../lib/ids';
 import { errorMessage } from '../../services/cloud/cloudErrors';
 import { adjustBalance, removeAccount, updateAccount } from '../../store/financeStore';
 import { showToast } from '../../store/toastStore';
+import { updateUiPreferences } from '../../store/uiPreferencesStore';
 import { formatMoney, parseAmount, subtractMinor, toDecimalString } from '../../utils/money';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Modal } from '../Modal';
+import { useAccountStyle } from './BankCard';
+import { CardLook } from './CardLook';
 import { CurrencySelect } from './CurrencySelect';
 
 /** Account actions, shared by the account's own page and the swipe actions in Accounts. */
@@ -14,6 +18,11 @@ interface AccountModalProps {
   account: AccountWithBalance;
   isOpen: boolean;
   onClose: () => void;
+}
+
+/** Keeps how an account's card looks (with the person's other screen settings, not in the ledger). */
+export function saveAccountStyle(id: string, look: AccountStyle): void {
+  updateUiPreferences((p) => ({ accountStyles: withAccountStyle(p.accountStyles, id, look) }));
 }
 
 /** Parses a balance that may be negative (an overdrawn account). */
@@ -30,12 +39,15 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fid = useId();
-  const latest = useRef(account);
-  latest.current = account;
+  const savedLook = useAccountStyle(account.id);
+  const [look, setLook] = useState(savedLook);
+  const latest = useRef({ account, savedLook });
+  latest.current = { account, savedLook };
   useEffect(() => {
     if (!isOpen) return;
-    setName(latest.current.name);
-    setCurrency(latest.current.currency);
+    setLook(latest.current.savedLook);
+    setName(latest.current.account.name);
+    setCurrency(latest.current.account.currency);
     setError(null);
   }, [isOpen]);
 
@@ -43,7 +55,8 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
     if (!name.trim()) return setError('Give the account a name.');
     setBusy(true);
     try {
-      await updateAccount({ id: account.id, name, currency, expectedVersion: account.version }, newId());
+      if (name.trim() !== account.name || currency !== account.currency) await updateAccount({ id: account.id, name, currency, expectedVersion: account.version }, newId());
+      saveAccountStyle(account.id, look);
       onClose();
       showToast('Account updated');
     } catch (cause) {
@@ -62,11 +75,12 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
           void save();
         }}
       >
+        <CardLook account={{ ...account, name: name.trim() || account.name }} look={look} onChange={setLook} label="Balance" value={formatMoney(account.balanceMinor, account.currency)} />
         <div className="field">
           <label htmlFor={`${fid}-name`} className="field__label">
             Name
           </label>
-          <input id={`${fid}-name`} className="field__input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} data-autofocus data-testid="edit-account-name" />
+          <input id={`${fid}-name`} className="field__input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} data-testid="edit-account-name" />
         </div>
         <div className="field">
           <label htmlFor={`${fid}-currency`} className="field__label">

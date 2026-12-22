@@ -11,7 +11,7 @@ import { AnimatedNumber } from '../ui/AnimatedNumber';
  * Total of the accounts the person chose to count, in the base currency; honest about left-out
  * accounts and missing or stale rates. Every screen that shows a total uses this, so they agree.
  */
-export function BalanceSummary({ accounts, baseCurrency, rates, label = 'Total balance', action }: { accounts: readonly AccountWithBalance[]; baseCurrency: string; rates: RateSnapshot; label?: ReactNode; action?: ReactNode }) {
+export function BalanceSummary({ accounts, baseCurrency, rates, label = 'Total balance' }: { accounts: readonly AccountWithBalance[]; baseCurrency: string; rates: RateSnapshot; label?: ReactNode }) {
   const excluded = useUiPreferences((p) => p.excludedAccountIds);
   const all = accountsInTotal(accounts, []);
   const counted = accountsInTotal(accounts, excluded);
@@ -20,7 +20,11 @@ export function BalanceSummary({ accounts, baseCurrency, rates, label = 'Total b
     <div className="balance-summary">
       <div className="balance-summary__head">
         <p className="balance-summary__label">{label}</p>
-        {action}
+        {all.length > 0 && (
+          <p className="balance-summary__count" data-testid="total-count">
+            {counted.length === 0 ? 'None counted' : counted.length === all.length ? `${all.length} account${all.length === 1 ? '' : 's'}` : `${counted.length} of ${all.length} accounts`}
+          </p>
+        )}
       </div>
       {total.hasValue && counted.length > 0 ? (
         <AnimatedNumber className="balance-summary__value" value={formatMoney(total.totalMinor, baseCurrency)} data-testid="total-balance" />
@@ -28,11 +32,6 @@ export function BalanceSummary({ accounts, baseCurrency, rates, label = 'Total b
         <span className="balance-summary__value" data-testid="total-balance">
           —
         </span>
-      )}
-      {all.length > 0 && (
-        <p className="balance-summary__count" data-testid="total-count">
-          {counted.length === 0 ? 'No accounts are counted' : counted.length === all.length ? `Across ${all.length} account${all.length === 1 ? '' : 's'}` : `${counted.length} of ${all.length} accounts counted`}
-        </p>
       )}
       {total.missingCurrencies.length > 0 && (
         <p className="balance-summary__note" data-testid="missing-rates">

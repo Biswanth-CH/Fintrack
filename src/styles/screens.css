@@ -15,7 +15,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 2px var(--space-4);
-  padding: 10px 0;
+  padding: 7px 0;
   border-top: 1px solid var(--color-border);
 }
 
@@ -30,6 +30,34 @@
 .facts__label {
   color: var(--color-text-muted);
   font-size: 0.9rem;
+}
+
+/* Two or three short figures side by side instead of a line each. */
+.facts--row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: var(--space-3);
+}
+
+.facts--row .facts__row {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+}
+
+.facts--row .facts__label {
+  font-size: 0.8rem;
+}
+
+.facts--row .facts__value {
+  font-size: 0.95rem;
+  text-align: left;
 }
 
 .facts__value {
@@ -48,9 +76,9 @@
 /* ---------- Rows: text stacks and wraps, amounts keep their own line on narrow screens ---------- */
 .tx-row,
 .account-row {
-  min-height: 68px;
-  padding-top: var(--space-3);
-  padding-bottom: var(--space-3);
+  min-height: 54px;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
 }
 
 .tx-row__title,
@@ -74,7 +102,7 @@
 }
 
 .account-row__balance {
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .account-row__unit {
@@ -192,7 +220,7 @@
 }
 
 .facts + .action-row {
-  margin-top: var(--space-4);
+  margin-top: var(--space-2);
 }
 
 .toast-region {
@@ -211,7 +239,7 @@ body:has(.form-footer) .toast-region {
 /* ---------- Home ---------- */
 .home-head {
   display: flex;
-  min-height: 40px;
+  height: 30px;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -290,7 +318,7 @@ body:has(.form-footer) .toast-region {
 }
 
 .is-half .summary__value {
-  font-size: clamp(1rem, 4.7vw, 1.35rem);
+  font-size: clamp(1rem, 4.6vw, 1.25rem);
 }
 
 .is-half .summary__split {
@@ -314,7 +342,7 @@ body:has(.form-footer) .toast-region {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 4px;
 }
 
 .summary .card__header {
@@ -330,14 +358,13 @@ body:has(.form-footer) .toast-region {
 }
 
 .summary .progress {
-  height: 8px;
-  margin: var(--space-2) 0;
+  margin: 6px 0;
 }
 
 .summary__value {
   overflow-wrap: anywhere;
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: 1.6rem;
   font-weight: 720;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -347,7 +374,7 @@ body:has(.form-footer) .toast-region {
 .summary__meta,
 .metric__sub {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: 0.86rem;
 }
 
 .metric__sub {
@@ -371,7 +398,7 @@ body:has(.form-footer) .toast-region {
 
 .balance-summary__head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
   margin-bottom: var(--space-1);
@@ -382,7 +409,7 @@ body:has(.form-footer) .toast-region {
 }
 
 .balance-summary__count {
-  margin: var(--space-1) 0 0;
+  margin: 0;
   color: var(--color-text-muted);
   font-size: 0.875rem;
 }
@@ -537,13 +564,16 @@ body:has(.form-footer) .toast-region {
 }
 
 .goal-card__value {
-  font-size: 1.15rem;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
 .goal-card__meta {
+  font-family: var(--font-body, inherit);
   font-size: 0.85rem;
+  font-weight: 400;
 }
 
 .card-tile {
@@ -632,11 +662,12 @@ body:has(.form-footer) .toast-region {
 
 .switch-row {
   display: flex;
-  min-height: 48px;
+  min-height: 34px;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: 0 0 var(--space-3) 52px;
+  padding-top: 0;
+  padding-bottom: var(--space-2);
   color: var(--color-text-muted);
   font-size: 0.9rem;
   cursor: pointer;
@@ -644,8 +675,8 @@ body:has(.form-footer) .toast-region {
 
 .switch {
   position: relative;
-  width: 48px;
-  height: 28px;
+  width: 42px;
+  height: 25px;
   flex: none;
   margin: 0;
   border-radius: var(--radius-full);
@@ -659,8 +690,8 @@ body:has(.form-footer) .toast-region {
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 22px;
-  height: 22px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
@@ -673,120 +704,7 @@ body:has(.form-footer) .toast-region {
 }
 
 .switch:checked::before {
-  transform: translateX(20px);
-}
-
-/* ---------- Account picker and card carousel ---------- */
-.account-picker {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.account-option {
-  display: flex;
-  min-height: 64px;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-input-bg);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  transition: border-color 160ms ease-out, background-color 160ms ease-out;
-}
-
-.account-option.is-selected {
-  border-color: var(--color-brand);
-  background: rgba(var(--color-brand-rgb), 0.12);
-}
-
-.account-option.is-selected > svg {
-  flex: none;
-  color: var(--color-brand);
-}
-
-.carousel {
-  position: relative;
-  display: flex;
-  gap: var(--space-3);
-  margin: 0 calc(var(--space-5) * -1);
-  padding: 4px 9% 8px;
-  overflow: auto hidden;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.carousel::-webkit-scrollbar {
-  display: none;
-}
-
-.bank-card {
-  position: relative;
-  display: flex;
-  width: min(82%, 300px);
-  min-height: 160px;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: var(--space-4);
-  border: 2px solid transparent;
-  border-radius: var(--radius-lg);
-  background: linear-gradient(140deg, #2b3a55, #151b29);
-  color: #f3f5f7;
-  font: inherit;
-  opacity: 0.72;
-  scroll-snap-align: center;
-  text-align: left;
-  transform: scale(0.96);
-  transition: transform 220ms var(--ease-move), opacity 220ms ease-out, border-color 220ms ease-out;
-}
-
-.bank-card:only-child {
-  margin-inline: auto;
-}
-
-.bank-card.is-selected {
-  border-color: var(--color-brand);
-  opacity: 1;
-  transform: none;
-}
-
-.bank-card__name {
-  max-width: calc(100% - 32px);
-  margin-bottom: auto;
-  overflow-wrap: anywhere;
-  font-size: 1.05rem;
-  font-weight: 650;
-}
-
-.bank-card__label,
-.bank-card__meta {
-  color: #b9c2cf;
-  font-size: 0.82rem;
-}
-
-.bank-card__value {
-  margin: 2px 0;
-  font-size: 1.4rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.bank-card__check {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  display: grid;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--color-brand);
-  color: var(--color-brand-ink);
-  place-items: center;
+  transform: translateX(17px);
 }
 
 /* ---------- Suggestions ---------- */
@@ -835,10 +753,15 @@ body:has(.form-footer) .toast-region {
 
 /* ---------- Categories ---------- */
 .category-tile {
-  min-height: 80px;
+  min-height: 74px;
 }
 
-.category-tile span {
+.category-tile {
+  padding: var(--space-2) 3px;
+  font-size: 0.74rem;
+}
+
+.category-tile > span:last-child {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -939,7 +862,7 @@ body:has(.form-footer) .toast-region {
   bottom: calc(-1 * (env(safe-area-inset-bottom) + var(--space-5)));
   margin: 0 calc(-1 * var(--space-5)) calc(-1 * (env(safe-area-inset-bottom) + var(--space-5)));
   padding: var(--space-3) var(--space-5) calc(env(safe-area-inset-bottom) + var(--space-5));
-  background: var(--color-surface-raised-solid);
+  background: color-mix(in srgb, rgb(var(--color-brand-rgb)) 3%, var(--color-surface-raised-solid));
 }
 
 /* ---------- Search that grows out of its icon ---------- */
@@ -974,10 +897,10 @@ body:has(.form-footer) .toast-region {
 
 .search-expand__field {
   display: flex;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  flex: 0 1 44px;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  flex: 0 1 38px;
   align-items: center;
   overflow: hidden;
   border: 1px solid var(--color-border-strong);
@@ -1001,8 +924,8 @@ body:has(.form-footer) .toast-region {
 
 .search-expand__icon {
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   flex: none;
   border: 0;
   background: none;
@@ -1026,32 +949,6 @@ body:has(.form-footer) .toast-region {
   display: none;
 }
 
-/* ---------- Collapsing filters ---------- */
-.collapse {
-  display: grid;
-  grid-template-rows: 0fr;
-  margin-top: calc(var(--space-4) * -1);
-  opacity: 0;
-  visibility: hidden;
-  transition: grid-template-rows 260ms var(--ease-move), margin-top 260ms var(--ease-move), opacity 200ms ease-out, visibility 260ms;
-}
-
-.collapse.is-open {
-  grid-template-rows: 1fr;
-  margin-top: 0;
-  opacity: 1;
-  visibility: visible;
-}
-
-.collapse__inner {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.collapse .page-subtitle {
-  margin: 0;
-}
-
 .chevron {
   transition: transform 200ms var(--ease-move);
 }
@@ -1064,10 +961,12 @@ body:has(.form-footer) .toast-region {
 .section-bar {
   position: relative;
   display: flex;
-  padding: 4px;
-  border: 1px solid var(--color-border-strong);
+  padding: 3px;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  background: var(--color-surface-solid);
+  background-color: var(--color-surface-solid);
+  background-image: linear-gradient(150deg, rgba(var(--color-brand-rgb), 0.14), transparent), var(--lg-sheen);
+  box-shadow: var(--lg-rim);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -1075,11 +974,12 @@ body:has(.form-footer) .toast-region {
 
 .section-bar__pill {
   position: absolute;
-  top: 4px;
-  bottom: 4px;
+  top: 3px;
+  bottom: 3px;
   left: 0;
   border-radius: var(--radius-full);
-  background: var(--color-brand);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 55%), var(--color-brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .section-bar.is-ready .section-bar__pill {
@@ -1094,14 +994,14 @@ body:has(.form-footer) .toast-region {
   position: relative;
   z-index: 1;
   min-width: 0;
-  min-height: 44px;
+  min-height: 36px;
   flex: 1 1 auto;
   padding: 0 2px;
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: clamp(0.66rem, 3.15vw, 0.9rem);
+  font-size: clamp(0.75rem, 3.4vw, 0.92rem);
   font-weight: 650;
   letter-spacing: -0.01em;
   transition: color 180ms ease-out;
@@ -1114,26 +1014,7 @@ body:has(.form-footer) .toast-region {
 .analytics-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-}
-
-.today-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background:
-    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--chart-lime) 22%, transparent), transparent 62%),
-    var(--color-surface);
-}
-
-.today-card__value {
-  overflow-wrap: anywhere;
-  font-family: var(--font-display);
-  font-size: 2.4rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 760;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  gap: var(--gap);
 }
 
 .metric__note {
@@ -1177,244 +1058,6 @@ body:has(.form-footer) .toast-region {
   margin-top: var(--space-2);
 }
 
-.chart-switch {
-  align-self: flex-start;
-}
-
-.chart-switch .segmented__option {
-  min-width: 84px;
-}
-
-.chart__readout {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-
-.lime-bars {
-  display: flex;
-  gap: var(--space-2);
-  padding-bottom: var(--space-1);
-  overflow: auto hidden;
-  overscroll-behavior-x: contain;
-}
-
-.lime-bars__slot {
-  min-width: 68px;
-  max-width: 96px;
-  flex: 1 0 68px;
-}
-
-.lime-bars__column {
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-}
-
-.lime-bars__plot {
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  border-bottom: 1px solid var(--color-border-strong);
-}
-
-.lime-bars__bar {
-  display: flex;
-  width: 38px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 3px 3px 0 0;
-  background: var(--chart-lime);
-  transform-origin: bottom;
-  animation: bar-grow 420ms var(--ease) backwards;
-}
-
-.lime-bars__column.is-picked .lime-bars__bar {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
-}
-
-.lime-bars__amount {
-  font-size: 0.82rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  transform: rotate(180deg);
-  white-space: nowrap;
-  writing-mode: vertical-rl;
-}
-
-.lime-bars__amount--inside {
-  color: var(--chart-lime-ink);
-}
-
-.lime-bars__label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
-  line-height: 1.25;
-}
-
-.lime-bars__label > span {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-
-@keyframes bar-grow {
-  from { transform: scaleY(0); }
-}
-
-.chart__plot--line {
-  margin-right: 8px;
-  outline-offset: 4px;
-  touch-action: pan-y;
-}
-
-.line-chart {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.line-chart__line {
-  stroke-dasharray: none;
-}
-
-.line-chart__dot {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--color-surface-solid);
-}
-
-.line-chart__cursor {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--color-border-strong);
-}
-
-.chart__labels--line {
-  position: relative;
-  height: 16px;
-  margin-right: 8px;
-}
-
-.chart__labels--line span {
-  position: absolute;
-  transform: translateX(-50%);
-}
-
-.donut {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-5);
-}
-
-.donut__chart {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-}
-
-.donut__chart > * {
-  grid-area: 1 / 1;
-}
-
-.donut__total {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 1.15rem;
-}
-
-.donut__legend {
-  display: flex;
-  min-width: 220px;
-  flex: 1;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.donut__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 10px 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.donut__item:first-child {
-  border-top: 0;
-}
-
-.donut__item .chart__swatch {
-  flex: none;
-}
-
-.donut__text {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-}
-
-.donut__share {
-  color: var(--color-text-muted);
-  font-size: 0.82rem;
-}
-
-.donut__value {
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-}
-
-.breakdown {
-  gap: var(--space-4);
-}
-
-.breakdown__row {
-  grid-template-columns: 1fr;
-}
-
-.breakdown__label {
-  color: var(--color-text-muted);
-}
-
-.breakdown__value {
-  display: flex;
-  justify-content: space-between;
-  font-size: 1rem;
-}
-
-.breakdown__track {
-  height: 8px;
-}
-
 @media (max-width: 340px) {
   .metric-grid,
   .budget-overview {
@@ -1428,26 +1071,16 @@ body:has(.form-footer) .toast-region {
 
 @media (prefers-reduced-motion: reduce) {
   .ring__fill,
-  .lime-bars__bar,
   .suggest__list {
     animation: none;
   }
 
   .switch,
   .switch::before,
-  .bank-card,
   .search-expand__title,
   .search-expand__field,
-  .collapse,
   .chevron {
     transition: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .lime-bars__bar {
-    forced-color-adjust: none;
-    border: 1px solid CanvasText;
   }
 }
 

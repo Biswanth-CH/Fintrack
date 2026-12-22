@@ -5,7 +5,7 @@ import { routeDirection } from './routeMotion';
 
 describe('hash routes', () => {
   it('round-trips every route', () => {
-    for (const hash of ['#/', '#/analytics', '#/analytics/overview', '#/analytics/income', '#/analytics/budgets', '#/analytics/payments', '#/analytics/savings', '#/categories', '#/add', '#/transactions', '#/profile', '#/notifications']) {
+    for (const hash of ['#/', '#/analytics', '#/analytics/overview', '#/analytics/income', '#/analytics/budgets', '#/analytics/savings', '#/categories', '#/add', '#/transactions', '#/profile', '#/notifications']) {
       expect(routeToHash(parseHash(hash))).toBe(hash);
     }
   });
@@ -24,6 +24,8 @@ describe('hash routes', () => {
   it('falls back to Home / Expense for unknown input', () => {
     expect(parseHash('')).toEqual({ name: 'home' });
     expect(parseHash('#/nope')).toEqual({ name: 'home' });
+    // Payments was a section once; an old link still opens Analytics.
+    expect(parseHash('#/analytics/payments')).toEqual({ name: 'analytics', view: 'expense' });
     expect(parseHash('#/analytics/bogus')).toEqual({ name: 'analytics', view: 'expense' });
     expect(parseHash('#/analytics/expense')).toEqual(parseHash('#/analytics'));
     expect(tabRoute('analytics')).toEqual({ name: 'analytics', view: 'expense' });
@@ -73,7 +75,7 @@ describe('history chains (Back always goes up)', () => {
     expect(routeDirection({ name: 'home' }, { name: 'add' })).toBe('tab-next');
     expect(routeDirection({ name: 'profile' }, { name: 'transactions' })).toBe('tab-prev');
     expect(routeDirection({ name: 'analytics', view: 'expense' }, { name: 'analytics', view: 'savings' })).toBe('tab-next');
-    expect(routeDirection({ name: 'analytics', view: 'income' }, { name: 'analytics', view: 'overview' })).toBe('tab-prev');
+    expect(routeDirection({ name: 'analytics', view: 'income' }, { name: 'analytics', view: 'overview' })).toBe('tab-next');
     expect(routeDirection({ name: 'home' }, { name: 'notifications' })).toBe('forward');
     expect(routeDirection({ name: 'notifications' }, { name: 'home' })).toBe('back');
   });

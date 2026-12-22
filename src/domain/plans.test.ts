@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, CategoryBudget, RecurringSchedule, SavingsGoal, SummaryRow } from '../types/finance';
-import { breakdown, changeBasisPoints, periodRange, previousRange, rowsOfDay, spendingByAccountKind, summarize, timeSeries, topSlices } from './analytics';
+import { breakdown, changeBasisPoints, periodRange, previousRange, rowsOfDay, summarize, timeSeries, topSlices } from './analytics';
 import type { AccountWithBalance, RateQuote } from './ledger';
 import {
   budgetLimit,
@@ -200,10 +200,9 @@ describe('summaries on Home and in Analytics', () => {
     expect(topSlices(items, 4)).toHaveLength(5);
   });
 
-  it('reads one day and groups spending by the kind of account', () => {
+  it('reads one day', () => {
     const rows = [row('expense', 100), row('expense', 300, { accountId: 'amex', accountKind: 'credit_card' }), row('expense', 50, { bucket: '2026-12-06' }), row('income', 900)];
     expect(rowsOfDay(rows, '2026-12-06').map((r) => r.totalMinor)).toEqual([50]);
-    expect(spendingByAccountKind(rows, 'INR', []).map((s) => [s.label, s.totalMinor])).toEqual([['Credit card', 300], ['Bank', 150]]);
   });
 });
 

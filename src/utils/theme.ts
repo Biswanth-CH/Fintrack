@@ -20,4 +20,4 @@ export function resolveColorScheme(preference: unknown, systemPrefersDark: boole
 }
 
 /** Browser chrome colour per scheme (matches --color-bg in styles/tokens.css). */
-export const THEME_COLOR: Record<ColorScheme, string> = { light: '#f4f6f8', dark: '#0b0d10' };
+export const THEME_COLOR: Record<ColorScheme, string> = { light: '#e2ecee', dark: '#081213' };

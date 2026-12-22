@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { CreditCard, HandCoins, Pencil, Plus } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
-import { CardBillNote } from '../components/finance/CardBillNote';
+import { CardBillNote, DueText } from '../components/finance/CardBillNote';
+import { CardHead } from '../components/finance/CardHead';
 import { CardPaymentModal } from '../components/finance/CardPaymentModal';
 import { CardTile } from '../components/finance/CardTile';
 import { CustomCards, type CustomCard } from '../components/finance/CustomCards';
@@ -55,8 +56,13 @@ export function CardsPage({ navigate, goBack }: PageProps) {
       title: 'All cards',
       content: (
         <section ref={overviewRef} className="card summary" aria-label="All cards" data-testid="cards-overview">
-          <span className="metric__label">To pay this month</span>
-          <span className="summary__value">{bills.loading ? '…' : bills.perCard.size === 0 && bills.unknown.length > 0 ? 'Not known' : formatMoney(bills.total.totalMinor, base)}</span>
+          <CardHead
+            highlight={bills.total.totalMinor > 0}
+            title="To pay this month"
+            value={bills.loading ? '…' : bills.perCard.size === 0 && bills.unknown.length > 0 ? 'Not known' : formatMoney(bills.total.totalMinor, base)}
+            sub={bills.next && <DueText bill={bills.next} />}
+            note={`${formatPercent(shareBasisPoints(owed.totalMinor, limit.totalMinor))} of limit used`}
+          />
           <CardBillNote bills={bills} />
           <Facts
             items={[
@@ -64,7 +70,6 @@ export function CardsPage({ navigate, goBack }: PageProps) {
               { label: 'Outstanding', value: formatMoney(owed.totalMinor, base), tone: owed.totalMinor > 0 ? 'expense' : undefined },
               { label: 'Available credit', value: formatMoney(available.totalMinor, base) },
               { label: 'Total limit', value: formatMoney(limit.totalMinor, base) },
-              { label: 'Limit used', value: formatPercent(shareBasisPoints(owed.totalMinor, limit.totalMinor)) },
             ]}
           />
           {missing.length > 0 && <p className="metric__note">{missing.join(', ')} cards not included in totals (no exchange rate).</p>}
@@ -83,7 +88,7 @@ export function CardsPage({ navigate, goBack }: PageProps) {
             { label: 'Edit', icon: Pencil, onPress: () => setTarget({ id: card.account.id, action: 'edit' }) },
           ]}
         >
-          <CardTile card={card} due={bills.perCard.get(card.account.id)} spentMinor={spend.perCard.get(card.account.id) ?? 0} onOpen={() => navigate({ name: 'card', id: card.account.id })} />
+          <CardTile card={card} loading={bills.loading} due={bills.perCard.get(card.account.id)} spentMinor={spend.perCard.get(card.account.id) ?? 0} onOpen={() => navigate({ name: 'card', id: card.account.id })} />
         </SwipeRow>
       ),
     })),
@@ -143,7 +148,7 @@ export function CardsPage({ navigate, goBack }: PageProps) {
             message="Add a card to record purchases, payments and see what you owe."
             action={
               <button type="button" className="button button--primary" onClick={() => navigate({ name: 'card-new' })}>
-                <Plus size={18} aria-hidden="true" /> Add credit card
+                <Plus size={18} aria-hidden="true" /> Add card
               </button>
             }
           />

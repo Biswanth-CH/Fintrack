@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hexToHsv, hsvToHex, hueSatToPoint, pointToHueSat } from './colorWheel';
-import { accentStylesheet, contrastRatio, deriveAccentPalette, MIN_CONTRAST, normalizeHexColor } from './themeColor';
+import { accentStylesheet, contrastRatio, deriveAccentPalette, MIN_CONTRAST, normalizeHexColor, tintedSurfaces } from './themeColor';
 
 describe('custom accent colour (Phase 9)', () => {
   it('normalises HEX input', () => {
@@ -15,19 +15,22 @@ describe('custom accent colour (Phase 9)', () => {
     for (const hex of ['#000000', '#FFFFFF', '#777777', '#FFFF00', '#0000FF', '#3B82F6', '#F43F5E', '#14B8A6', '#1A1A2E']) {
       const dark = deriveAccentPalette(hex, 'dark');
       const light = deriveAccentPalette(hex, 'light');
-      expect(contrastRatio(dark.brand, '#1D222A')).toBeGreaterThanOrEqual(MIN_CONTRAST);
-      expect(contrastRatio(dark.brand, '#0B0D10')).toBeGreaterThanOrEqual(MIN_CONTRAST);
-      expect(contrastRatio(light.brand, '#FFFFFF')).toBeGreaterThanOrEqual(MIN_CONTRAST);
-      expect(contrastRatio(light.brand, '#F4F6F8')).toBeGreaterThanOrEqual(MIN_CONTRAST);
+      for (const surface of tintedSurfaces(dark.brand, 'dark')) expect(contrastRatio(dark.brand, surface)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+      for (const surface of tintedSurfaces(light.brand, 'light')) expect(contrastRatio(light.brand, surface)).toBeGreaterThanOrEqual(MIN_CONTRAST);
       // Text on a filled button is readable too.
       expect(contrastRatio(dark.brand, dark.brandInk)).toBeGreaterThanOrEqual(MIN_CONTRAST);
       expect(contrastRatio(light.brand, light.brandInk)).toBeGreaterThanOrEqual(MIN_CONTRAST);
     }
   });
 
+  it('the default green reads on its own tinted surfaces', () => {
+    for (const surface of tintedSurfaces('#34D399', 'dark')) expect(contrastRatio('#34D399', surface)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    for (const surface of tintedSurfaces('#0A7550', 'light')) expect(contrastRatio('#0A7550', surface)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+  });
+
   it('keeps a colour that already reads as chosen', () => {
-    const p = deriveAccentPalette('#60A5FA', 'dark');
-    expect(p.brand).toBe('#60A5FA');
+    const p = deriveAccentPalette('#93C5FD', 'dark');
+    expect(p.brand).toBe('#93C5FD');
     expect(p.adjusted).toBe(false);
     expect(deriveAccentPalette('#60A5FA', 'light').adjusted).toBe(true);
   });

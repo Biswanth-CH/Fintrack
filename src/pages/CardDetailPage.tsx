@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { CreditCard, HandCoins, Pencil, Trash2 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
+import { BankCard } from '../components/finance/BankCard';
 import { removalBlock, RemoveAccountDialog } from '../components/finance/AccountModals';
 import { CardPaymentModal } from '../components/finance/CardPaymentModal';
 import { cardStatusText, limitTone } from '../components/finance/CardTile';
 import { EditCardModal } from '../components/finance/EditCardModal';
+import { CardDuePanel } from '../components/finance/CardDuePanel';
 import { Facts } from '../components/finance/Facts';
 import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
@@ -32,7 +34,8 @@ export function CardDetailPage({ id, navigate, goBack }: PageProps & { id: strin
   const { items, error } = useRecentForAccount(id, 30);
   const [open, setOpen] = useState<'pay' | 'edit' | 'remove' | null>(null);
   const [editing, setEditing] = useState(false);
-  const due = useCardBills(cards).perCard.get(id);
+  const bills = useCardBills(cards);
+  const due = bills.perCard.get(id);
   const heroRef = useCardMorph<HTMLElement>(`card:${id}`);
   const close = () => setOpen(null);
 
@@ -69,7 +72,7 @@ export function CardDetailPage({ id, navigate, goBack }: PageProps & { id: strin
 
   return (
     <div className="page">
-      <PageHeader title={account.name} onBack={goBack} onRearrange={editing ? undefined : () => setEditing(true)} />
+      <PageHeader detail title={account.name} onBack={goBack} onRearrange={editing ? undefined : () => setEditing(true)} />
       <CustomCards
         screen="card"
         editing={editing}
@@ -80,30 +83,23 @@ export function CardDetailPage({ id, navigate, goBack }: PageProps & { id: strin
             title: 'Outstanding',
             content: (
               <section ref={heroRef} className="card account-hero">
-                <span className="account-row__icon account-row__icon--credit_card">
-                  <CreditCard size={22} aria-hidden="true" />
-                </span>
-                <span className={`status-pill status-pill--${summary.status}`}>{archived ? 'Removed' : cardStatusText(summary.status, summary.nextDueOn)}</span>
-                <span className="metric__label">Outstanding</span>
-                <AnimatedNumber className="account-hero__balance" value={formatMoney(summary.outstandingMinor, c)} data-testid="card-outstanding-value" />
+                <BankCard account={account} label="Available credit" value={formatMoney(summary.availableMinor, c)} large />
+                <CardDuePanel card={card} due={due} loading={bills.loading} note={(archived || summary.status === 'over_limit' || summary.status === 'credit') && <span className={`status-pill status-pill--${summary.status}`}>{archived ? 'Removed' : cardStatusText(summary.status, summary.nextDueOn)}</span>} />
                 <ProgressBar basisPoints={summary.utilizationBasisPoints} tone={limitTone(card)} label="Limit used" />
                 <Facts
                   items={[
-                    due && { label: 'To pay this month', value: formatMoney(due.toPayMinor, c) },
-                    { label: 'Monthly spending', value: formatMoney(spend.perCard.get(id) ?? 0, c) },
-                    { label: 'Available credit', value: formatMoney(summary.availableMinor, c) },
-                    { label: 'Credit limit', value: formatMoney(summary.limitMinor, c) },
-                    { label: 'Limit used', value: formatPercent(summary.utilizationBasisPoints) },
+                    { label: 'Outstanding', value: <AnimatedNumber value={formatMoney(summary.outstandingMinor, c)} data-testid="card-outstanding-value" /> },
+                    { label: 'Spent this month', value: formatMoney(spend.perCard.get(id) ?? 0, c) },
+                    { label: 'Limit used', value: `${formatPercent(summary.utilizationBasisPoints)} of ${formatMoney(summary.limitMinor, c)}` },
                     { label: 'Statement day', value: details?.statementDay ? `Day ${details.statementDay}` : 'Not set' },
                     { label: 'Payment due', value: details?.dueDay ? `Day ${details.dueDay}` : 'Not set' },
-                    { label: 'Currency', value: c },
                   ]}
                 />
                 {details?.notes && <p className="card__text">{details.notes}</p>}
                 {!archived && (
                   <div className="action-row">
-                    <button type="button" className="button button--primary button--small" onClick={() => setOpen('pay')} disabled={summary.outstandingMinor <= 0} data-testid="pay-card">
-                      <HandCoins size={16} aria-hidden="true" /> Record payment
+                    <button type="button" className="button button--primary button--small" onClick={() => setOpen('pay')} disabled={summary.outstandingMinor <= 0} aria-label="Pay: record a payment" data-testid="pay-card">
+                      <HandCoins size={16} aria-hidden="true" /> Pay
                     </button>
                     <button type="button" className="button button--ghost button--small" onClick={() => setOpen('edit')} data-testid="edit-card">
                       <Pencil size={16} aria-hidden="true" /> Edit

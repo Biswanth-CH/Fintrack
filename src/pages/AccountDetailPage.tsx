@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Archive, Pencil, Scale, Trash2, WalletCards } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { AdjustBalanceModal, EditAccountModal, removalBlock, RemoveAccountDialog } from '../components/finance/AccountModals';
+import { BankCard } from '../components/finance/BankCard';
 import { Facts } from '../components/finance/Facts';
-import { ACCOUNT_KIND_LABEL, AccountIcon } from '../components/finance/icons';
+import { ACCOUNT_KIND_LABEL } from '../components/finance/icons';
 import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
 import { TransactionRow } from '../components/finance/TransactionRow';
@@ -44,7 +45,7 @@ export function AccountDetailPage({ id, navigate, goBack }: PageProps & { id: st
 
   return (
     <div className="page">
-      <PageHeader title={account.name} onBack={goBack} onRearrange={editing ? undefined : () => setEditing(true)} />
+      <PageHeader detail title={account.name} onBack={goBack} onRearrange={editing ? undefined : () => setEditing(true)} />
       <CustomCards
         screen="account"
         editing={editing}
@@ -55,12 +56,9 @@ export function AccountDetailPage({ id, navigate, goBack }: PageProps & { id: st
             title: 'Balance',
             content: (
               <section ref={heroRef} className="card account-hero">
-                <span className={`account-row__icon account-row__icon--${account.kind}`}>
-                  <AccountIcon kind={account.kind} size={22} />
-                </span>
-                <span className="metric__label">Balance</span>
-                <AnimatedNumber className={`account-hero__balance${account.balanceMinor < 0 ? ' amount--expense' : ''}`} value={formatMoney(account.balanceMinor, account.currency)} data-testid="account-balance" />
+                <BankCard account={account} label="Balance" value={<AnimatedNumber value={formatMoney(account.balanceMinor, account.currency)} data-testid="account-balance" />} large />
                 <Facts
+                  row
                   items={[
                     { label: 'Type', value: ACCOUNT_KIND_LABEL[account.kind] },
                     { label: 'Currency', value: account.currency },
@@ -73,8 +71,8 @@ export function AccountDetailPage({ id, navigate, goBack }: PageProps & { id: st
                     <button type="button" className="button button--ghost button--small" onClick={() => setOpen('edit')} data-testid="edit-account">
                       <Pencil size={16} aria-hidden="true" /> Edit
                     </button>
-                    <button type="button" className="button button--ghost button--small" onClick={() => setOpen('adjust')} data-testid="adjust-balance">
-                      <Scale size={16} aria-hidden="true" /> Adjust balance
+                    <button type="button" className="button button--ghost button--small" onClick={() => setOpen('adjust')} aria-label="Adjust balance" data-testid="adjust-balance">
+                      <Scale size={16} aria-hidden="true" /> Adjust
                     </button>
                   </div>
                 )}

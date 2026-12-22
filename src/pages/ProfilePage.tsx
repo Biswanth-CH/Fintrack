@@ -10,6 +10,8 @@ import { CustomCards } from '../components/finance/CustomCards';
 import { RearrangeButton } from '../components/finance/PageHeader';
 import { SyncPanel } from '../components/SyncPanel';
 import { CurrencySelect } from '../components/finance/CurrencySelect';
+import { Segmented } from '../components/motion/PillBar';
+import { ImageCropper } from '../components/ImageCropper';
 import { Modal } from '../components/Modal';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { useThemePreference } from '../hooks/useTheme';
@@ -19,7 +21,6 @@ import { clearAvatar, forgetThisDevice, saveProfile, setAvatar, useFinance } fro
 import { useSyncStatus } from '../store/syncEngine';
 import { showToast } from '../store/toastStore';
 import type { ThemePreference } from '../types/finance';
-import { squareProfilePicture } from '../utils/image';
 import { THEME_PREFERENCES } from '../utils/theme';
 import type { PageProps } from './pageProps';
 
@@ -45,6 +46,7 @@ export function ProfilePage({ navigate }: PageProps) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
   const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
+  const [cropping, setCropping] = useState<File | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [busy, setBusy] = useState<'name' | 'photo' | 'currency' | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -72,17 +74,25 @@ export function ProfilePage({ navigate }: PageProps) {
     }
   };
 
-  const pickPhoto = async (file: File | undefined) => {
-    if (!file) return;
+  const pickPhoto = (file: File | undefined) => {
+    setCropping(file ?? null);
+    // Empty again, so choosing the same file later still counts as a change.
+    if (fileInput.current) fileInput.current.value = '';
+  };
+  const cropFailed = (error: unknown) => {
+    setCropping(null);
+    showToast(errorMessage(error, 'Could not read that picture.'), 'error');
+  };
+  const savePhoto = async (picture: Blob) => {
     setBusy('photo');
     try {
-      await setAvatar(await squareProfilePicture(file));
+      await setAvatar(picture);
+      setCropping(null);
       showToast('Profile picture updated');
     } catch (error) {
       showToast(errorMessage(error, 'Could not update the picture.'), 'error');
     } finally {
       setBusy(null);
-      if (fileInput.current) fileInput.current.value = '';
     }
   };
 
@@ -144,7 +154,7 @@ export function ProfilePage({ navigate }: PageProps) {
                     <Camera size={14} aria-hidden="true" />
                   </span>
                 </button>
-                <input ref={fileInput} type="file" accept="image/*" hidden onChange={(event) => void pickPhoto(event.target.files?.[0])} data-testid="photo-input" />
+                <input ref={fileInput} type="file" accept="image/*" hidden onChange={(event) => pickPhoto(event.target.files?.[0])} data-testid="photo-input" />
                 <div className="profile-card__text">
                   <button
                     type="button"
@@ -173,24 +183,23 @@ export function ProfilePage({ navigate }: PageProps) {
                 <h2 id="theme-heading" className="card__title">
                   Appearance
                 </h2>
-                <div className="segmented" role="radiogroup" aria-labelledby="theme-heading">
-                  {THEME_PREFERENCES.map(({ value, label }) => {
+                <Segmented
+                  labelledBy="theme-heading"
+                  testPrefix="theme-"
+                  value={theme}
+                  onChange={changeTheme}
+                  options={THEME_PREFERENCES.map(({ value, label }) => {
                     const Icon = THEME_ICON[value];
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        role="radio"
-                        aria-checked={theme === value}
-                        className={`segmented__option${theme === value ? ' is-active' : ''}`}
-                        onClick={() => changeTheme(value)}
-                        data-testid={`theme-${value}`}
-                      >
-                        <Icon size={16} aria-hidden="true" /> {label}
-                      </button>
-                    );
+                    return {
+                      value,
+                      label: (
+                        <>
+                          <Icon size={16} aria-hidden="true" /> {label}
+                        </>
+                      ),
+                    };
                   })}
-                </div>
+                />
                 <h3 className="card__subtitle">Accent colour</h3>
                 <AccentPicker onSave={changeAccent} disabled={!profile} />
               </section>
@@ -203,19 +212,23 @@ export function ProfilePage({ navigate }: PageProps) {
             content: (
               <section className="card settings-list">
                 <button type="button" className="settings-row" onClick={() => navigate({ name: 'accounts' })} data-testid="manage-accounts">
-                  <WalletCards size={18} aria-hidden="true" />
-                  <span className="settings-row__label">Manage accounts</span>
+                  <span className="tx-row__icon">
+                    <WalletCards size={18} aria-hidden="true" />
+                  </span>
+                  <span className="settings-row__label">Accounts</span>
                   <span className="settings-row__value">{accountCount || ''}</span>
                   <ChevronRight size={18} aria-hidden="true" className="settings-row__chevron" />
                 </button>
                 <div className="settings-row">
-                  <Landmark size={18} aria-hidden="true" />
+                  <span className="tx-row__icon tx-row__icon--income">
+                    <Landmark size={18} aria-hidden="true" />
+                  </span>
                   <label className="settings-row__label" htmlFor={currencyId}>
                     Base currency
-                    <span className="settings-row__hint">Totals are shown in this currency. Your records keep their own currency.</span>
+                    <span className="settings-row__hint">Totals are shown in this currency</span>
                   </label>
                   <div className="settings-row__control">
-                    <CurrencySelect id={currencyId} value={profile?.baseCurrency ?? 'INR'} onChange={(code) => void changeCurrency(code)} disabled={!profile || busy === 'currency'} compact testId="base-currency" />
+                    <CurrencySelect id={currencyId} value={profile?.baseCurrency ?? 'INR'} onChange={(code) => void changeCurrency(code)} disabled={!profile || busy === 'currency'} compact ariaLabel="Base currency" testId="base-currency" />
                   </div>
                 </div>
                 <GoogleConnection />
@@ -257,6 +270,10 @@ export function ProfilePage({ navigate }: PageProps) {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal isOpen={cropping !== null} onClose={() => setCropping(null)} title="Adjust your picture">
+        {cropping && <ImageCropper file={cropping} busy={busy === 'photo'} onCancel={() => setCropping(null)} onConfirm={(picture) => void savePhoto(picture)} onError={cropFailed} />}
       </Modal>
 
       <Modal isOpen={photoMenuOpen} onClose={() => setPhotoMenuOpen(false)} title="Profile picture">

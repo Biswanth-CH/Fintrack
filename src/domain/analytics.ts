@@ -1,5 +1,6 @@
 import type { DateKey, SummaryRow } from '../types/finance';
 import type { CurrencyCode, MinorUnits } from '../types/money';
+import { weekRange } from '../utils/calendar';
 import { subtractMinor } from '../utils/money';
 import { monthRange } from './ledger';
 import { addDays, daysBetween, shareBasisPoints, sumInCurrency } from './plans';
@@ -11,7 +12,7 @@ import type { RateQuote } from './ledger';
  * can never be counted. Amounts keep their own currency until converted here with stored rates.
  */
 
-export type PeriodChoice = { kind: 'month' } | { kind: 'all' } | { kind: 'custom'; from: DateKey; to: DateKey };
+export type PeriodChoice = { kind: 'week' } | { kind: 'month' } | { kind: 'year' } | { kind: 'all' } | { kind: 'custom'; from: DateKey; to: DateKey };
 export type Bucket = 'day' | 'month';
 
 export interface PeriodRange {
@@ -20,7 +21,10 @@ export interface PeriodRange {
   bucket: Bucket;
 }
 
-export function periodRange(choice: PeriodChoice, today: DateKey): PeriodRange {
+/** `weekStart`: 0 Sunday … 6 Saturday. */
+export function periodRange(choice: PeriodChoice, today: DateKey, weekStart = 1): PeriodRange {
+  if (choice.kind === 'week') return { ...weekRange(today, weekStart), bucket: 'day' };
+  if (choice.kind === 'year') return { from: `${today.slice(0, 4)}-01-01`, to: `${today.slice(0, 4)}-12-31`, bucket: 'month' };
   if (choice.kind === 'month') {
     const month = monthRange(today);
     return { from: month.from, to: month.to, bucket: 'day' };
@@ -34,6 +38,7 @@ export function periodRange(choice: PeriodChoice, today: DateKey): PeriodRange {
 export function previousRange(range: PeriodRange): PeriodRange | null {
   if (!range.from || !range.to) return null;
   const [year, month, day] = range.from.split('-').map(Number) as [number, number, number];
+  if (range.from.slice(4) === '-01-01' && range.to === `${year}-12-31`) return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31`, bucket: range.bucket };
   const wholeMonth = day === 1 && range.to === monthRange(range.from).to;
   if (wholeMonth) {
     const previous = monthRange(`${month === 1 ? year - 1 : year}-${String(month === 1 ? 12 : month - 1).padStart(2, '0')}-01`);
@@ -162,17 +167,4 @@ export function topSlices(items: readonly BreakdownItem[], limit: number): Break
 /** Rows of one day out of day-bucketed rows. */
 export function rowsOfDay(rows: readonly SummaryRow[], day: DateKey): SummaryRow[] {
   return rows.filter((row) => row.bucket === day);
-}
-
-export const ACCOUNT_KIND_LABEL: Record<SummaryRow['accountKind'], string> = { bank: 'Bank', wallet: 'UPI & wallets', cash: 'Cash', credit_card: 'Credit card' };
-
-/** Spending by the kind of account that paid: the summary doesn't say which payment method was picked. */
-export function spendingByAccountKind(rows: readonly SummaryRow[], base: CurrencyCode, rates: readonly RateQuote[]): BreakdownItem[] {
-  return breakdown(
-    rows.map((row) => ({ ...row, accountId: row.accountKind, accountName: ACCOUNT_KIND_LABEL[row.accountKind] })),
-    'expense',
-    'account',
-    base,
-    rates,
-  );
 }

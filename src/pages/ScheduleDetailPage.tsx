@@ -71,7 +71,7 @@ export function ScheduleDetailPage({ id, navigate, goBack }: PageProps & { id: s
 
   return (
     <div className="page">
-      <PageHeader title={schedule.name} onBack={goBack} onRearrange={editing ? undefined : () => setEditing(true)} />
+      <PageHeader detail title={schedule.name} onBack={goBack} onRearrange={editing ? undefined : () => setEditing(true)} />
       <CustomCards
         screen="schedule"
         editing={editing}

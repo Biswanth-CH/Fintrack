@@ -9,6 +9,8 @@ import { showToast } from '../../store/toastStore';
 import type { TransactionListItem } from '../../types/finance';
 import { addMinor, formatMoney, parseAmount, toDecimalString } from '../../utils/money';
 import { Modal } from '../Modal';
+import { DateField } from '../ui/DateField';
+import { AccountCarousel } from './AccountPicker';
 
 /**
  * Record (or edit) a card payment: choose the source account, enter the amount, confirm.
@@ -88,17 +90,14 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
         noValidate
       >
         <div className="field">
-          <label htmlFor={id('from')} className="field__label">
+          <span className="field__label" id={id('from')}>
             Pay from
-          </label>
-          <select id={id('from')} className="field__input field__select" value={fromId} onChange={(e) => (setFromId(e.target.value), setConfirming(false))} data-testid="pay-from">
-            {sources.length === 0 && <option value="">No cash or bank account</option>}
-            {sources.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} · {formatMoney(a.balanceMinor, a.currency)}
-              </option>
-            ))}
-          </select>
+          </span>
+          {sources.length === 0 ? (
+            <p className="inline-note">No cash or bank account yet. Add one from Home, Total balance.</p>
+          ) : (
+            <AccountCarousel accounts={sources} selectedId={fromId || null} onSelect={(next) => (setFromId(next), setConfirming(false))} labelledBy={id('from')} testId="pay-from" />
+          )}
         </div>
         <div className="field">
           <label htmlFor={id('amount')} className="field__label">
@@ -123,7 +122,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
           <label htmlFor={id('date')} className="field__label">
             Date
           </label>
-          <input id={id('date')} type="date" className="field__input" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField id={id('date')} value={date} onChange={setDate} />
         </div>
         {confirming && source && parsed.ok && (
           <p className="inline-note" role="status" data-testid="pay-confirm-text">

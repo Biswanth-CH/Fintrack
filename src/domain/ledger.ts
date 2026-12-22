@@ -53,15 +53,13 @@ export function eligibleAccounts<T extends Account>(method: PaymentMethod, accou
 
 /**
  * The account to preselect after choosing a payment method: Cash picks the default Cash account
- * automatically; other methods keep the current choice if it is still eligible, or the only
- * eligible account, otherwise ask (null).
+ * automatically; other methods keep the current choice if it is still eligible, else take the first
+ * one, which is the card the carousel shows in the middle.
  */
 export function defaultAccountFor<T extends Account>(method: PaymentMethod, accounts: readonly T[], currentId: string | null): T | null {
   const eligible = eligibleAccounts(method, accounts);
   if (method === 'cash') return eligible.find((account) => account.isDefaultCash) ?? eligible[0] ?? null;
-  const current = eligible.find((account) => account.id === currentId);
-  if (current) return current;
-  return eligible.length === 1 ? (eligible[0] ?? null) : null;
+  return eligible.find((account) => account.id === currentId) ?? eligible[0] ?? null;
 }
 
 /* ---------- Transaction drafts ---------- */
@@ -128,9 +126,9 @@ export function validateEntry(
     errors.amountText = 'Enter an amount.';
   }
 
-  // Optional: without one, the transaction goes by its category's name.
-  const description = draft.description.trim() || (categories.find((item) => item.id === draft.categoryId)?.name ?? '');
-  if (description.length > 140) errors.description = 'Keep the description under 140 characters.';
+  const description = draft.description.trim();
+  if (!description) errors.description = 'Add a description.';
+  else if (description.length > 140) errors.description = 'Keep the description under 140 characters.';
   if (draft.notes.length > 1000) errors.notes = 'Keep notes under 1,000 characters.';
   if (!isValidDateKey(draft.occurredOn)) errors.occurredOn = 'Choose a valid date.';
 
@@ -214,7 +212,8 @@ export function validateTransfer(draft: TransferDraft, accounts: readonly Accoun
   else if (to.archivedAt !== null || to.kind === 'credit_card') errors.toAccountId = 'Choose an active cash, bank or wallet account.';
   if (from && to && from.id === to.id) errors.toAccountId = 'Choose two different accounts.';
   if (!isValidDateKey(draft.occurredOn)) errors.occurredOn = 'Choose a valid date.';
-  if (draft.description.trim().length > 140) errors.description = 'Keep the description under 140 characters.';
+  if (!draft.description.trim()) errors.description = 'Add a description.';
+  else if (draft.description.trim().length > 140) errors.description = 'Keep the description under 140 characters.';
   if (draft.notes.length > 1000) errors.notes = 'Keep notes under 1,000 characters.';
 
   let fromAmountMinor = 0;

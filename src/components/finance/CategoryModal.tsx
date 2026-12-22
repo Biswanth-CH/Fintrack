@@ -5,7 +5,9 @@ import { errorMessage } from '../../services/cloud/cloudErrors';
 import { createCategory, deleteBudget, setBudget, updateCategory, useFinance } from '../../store/financeStore';
 import { parseAmount, toDecimalString } from '../../utils/money';
 import { Modal } from '../Modal';
-import { CategoryIcon, ICON_CHOICES } from './icons';
+import { iconFromName } from '../../utils/categoryLetter';
+import { IconPicker } from './IconPicker';
+import { CategoryBadge } from './icons';
 
 interface CategoryModalProps {
   isOpen: boolean;
@@ -24,7 +26,9 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
   const currency = budget?.currency ?? base;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [icon, setIcon] = useState('circle-ellipsis');
+  /** Null until one is picked: the category then goes by the first letter of its name. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const icon = picked ?? iconFromName(name) ?? 'circle-ellipsis';
   const [limit, setLimit] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -41,7 +45,7 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
     created.current = null;
     setName(current?.name ?? '');
     setDescription(current?.description ?? '');
-    setIcon(current?.icon ?? 'circle-ellipsis');
+    setPicked(current?.icon ?? null);
     setLimit(currentBudget?.rule.mode === 'fixed' ? toDecimalString(currentBudget.rule.amountMinor, currentBudget.currency) : '');
     setError(null);
   }, [isOpen]);
@@ -94,7 +98,10 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
           <label htmlFor={`${fid}-name`} className="field__label">
             Name
           </label>
-          <input id={`${fid}-name`} className="field__input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} data-autofocus data-testid="category-name" />
+          <div className="field__with-badge">
+            <CategoryBadge icon={icon} />
+            <input id={`${fid}-name`} className="field__input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} data-autofocus data-testid="category-name" />
+          </div>
         </div>
         {kind === 'expense' && (
           <div className="field">
@@ -108,16 +115,7 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
             )}
           </div>
         )}
-        <fieldset className="field icon-picker">
-          <legend className="field__label">Icon</legend>
-          <div className="icon-picker__grid" role="radiogroup" aria-label="Icon">
-            {ICON_CHOICES.map((choice) => (
-              <button key={choice} type="button" role="radio" aria-checked={icon === choice} aria-label={choice.replace(/-/g, ' ')} className={`icon-picker__option${icon === choice ? ' is-selected' : ''}`} onClick={() => setIcon(choice)}>
-                <CategoryIcon name={choice} size={20} />
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <IconPicker key={category?.id ?? 'new'} value={icon} name={name} isNew={!category} onChange={setPicked} />
         <div className="field">
           <label htmlFor={`${fid}-description`} className="field__label">
             Description (optional)
@@ -134,7 +132,7 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
             Cancel
           </button>
           <button type="submit" className="button button--primary" disabled={saving} data-testid="save-category">
-            {saving ? 'Saving…' : category ? 'Save' : 'Add category'}
+            {saving ? 'Saving…' : category ? 'Save' : 'Add'}
           </button>
         </div>
       </form>

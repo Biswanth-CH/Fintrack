@@ -4,8 +4,11 @@ import { newId } from '../../lib/ids';
 import { errorMessage } from '../../services/cloud/cloudErrors';
 import { updateCard } from '../../store/financeStore';
 import { showToast } from '../../store/toastStore';
-import { parseAmount, toDecimalString } from '../../utils/money';
+import { formatMoney, parseAmount, toDecimalString } from '../../utils/money';
 import { Modal } from '../Modal';
+import { saveAccountStyle } from './AccountModals';
+import { useAccountStyle } from './BankCard';
+import { CardLook } from './CardLook';
 
 /** Reads a day-of-month field: empty means "not set". */
 export function parseDay(text: string): { ok: true; day: number | null } | { ok: false; error: string } {
@@ -14,7 +17,7 @@ export function parseDay(text: string): { ok: true; day: number | null } | { ok:
   return Number.isInteger(day) && day >= 1 && day <= 31 ? { ok: true, day } : { ok: false, error: 'Enter a day from 1 to 31.' };
 }
 
-/** Edit a credit card: name, limit, statement and due day, notes. */
+/** Edit a credit card: how it looks, name, limit, statement and due day, notes. */
 export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpen: boolean; onClose: () => void }) {
   const { account } = card;
   const c = account.currency;
@@ -23,11 +26,14 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
   const [busy, setBusy] = useState(false);
   const fid = useId();
   const fieldId = (n: string) => `${fid}-${n}`;
-  const latest = useRef(card);
-  latest.current = card;
+  const savedLook = useAccountStyle(account.id);
+  const [look, setLook] = useState(savedLook);
+  const latest = useRef({ ...card, savedLook });
+  latest.current = { ...card, savedLook };
   useEffect(() => {
     if (!isOpen) return;
     const { account: current, details, summary } = latest.current;
+    setLook(latest.current.savedLook);
     setDraft({
       name: current.name,
       limit: toDecimalString(summary.limitMinor, current.currency),
@@ -48,7 +54,10 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
     if (!due.ok) return setFormError(due.error);
     setBusy(true);
     try {
-      await updateCard({ id: account.id, name: draft.name, creditLimitMinor: limit.amountMinor, statementDay: statement.day, dueDay: due.day, notes: draft.notes, expectedVersion: account.version }, newId());
+      const { details, summary } = card;
+      const same = draft.name.trim() === account.name && limit.amountMinor === summary.limitMinor && statement.day === (details?.statementDay ?? null) && due.day === (details?.dueDay ?? null) && draft.notes === (details?.notes ?? '');
+      if (!same) await updateCard({ id: account.id, name: draft.name, creditLimitMinor: limit.amountMinor, statementDay: statement.day, dueDay: due.day, notes: draft.notes, expectedVersion: account.version }, newId());
+      saveAccountStyle(account.id, look);
       onClose();
       showToast('Card updated');
     } catch (cause) {
@@ -68,11 +77,12 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
         }}
         noValidate
       >
+        <CardLook account={{ ...account, name: draft.name.trim() || account.name }} look={look} onChange={setLook} label="Available credit" value={formatMoney(card.summary.availableMinor, c)} />
         <div className="field">
           <label htmlFor={fieldId('name')} className="field__label">
             Card name
           </label>
-          <input id={fieldId('name')} className="field__input" maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} data-autofocus />
+          <input id={fieldId('name')} className="field__input" maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} data-testid="edit-card-name" />
         </div>
         <div className="field">
           <label htmlFor={fieldId('limit')} className="field__label">

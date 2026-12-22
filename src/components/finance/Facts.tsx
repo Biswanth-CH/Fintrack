@@ -10,15 +10,16 @@ export interface Fact {
 
 /**
  * One label and one value per line, so amounts never share a row with other amounts.
+ * `row` puts two or three short figures side by side, each under its label.
  * `inline` is for use inside a button, where only phrasing elements are allowed.
  */
-export function Facts({ items, testId, inline = false }: { items: readonly (Fact | null | false | undefined)[]; testId?: string; inline?: boolean }) {
+export function Facts({ items, testId, inline = false, row = false }: { items: readonly (Fact | null | false | undefined)[]; testId?: string; inline?: boolean; row?: boolean }) {
   const List = inline ? 'span' : 'dl';
   const Row = inline ? 'span' : 'div';
   const Label = inline ? 'span' : 'dt';
   const Value = inline ? 'span' : 'dd';
   return (
-    <List className="facts" data-testid={testId}>
+    <List className={`facts${row ? ' facts--row' : ''}`} data-testid={testId}>
       {items.map(
         (item) =>
           item && (

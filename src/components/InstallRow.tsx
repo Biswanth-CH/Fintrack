@@ -24,10 +24,12 @@ export function InstallRow() {
   return (
     <>
       <button type="button" className="settings-row" onClick={() => void install()} data-testid="install-app">
-        <Download size={18} aria-hidden="true" />
+        <span className="tx-row__icon" style={{ ['--icon-fill' as string]: '#8b46e8' }}>
+          <Download size={18} aria-hidden="true" />
+        </span>
         <span className="settings-row__label">
           Install app
-          <span className="settings-row__hint">Open FinTrack from your home screen, full screen.</span>
+          <span className="settings-row__hint">Opens from your home screen</span>
         </span>
         <ChevronRight size={18} aria-hidden="true" className="settings-row__chevron" />
       </button>

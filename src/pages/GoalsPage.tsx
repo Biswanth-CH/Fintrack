@@ -3,7 +3,7 @@ import { Pencil, PiggyBank, Plus, Target, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
 import { ContributionModal } from '../components/finance/ContributionModal';
-import { Facts } from '../components/finance/Facts';
+import { CardHead } from '../components/finance/CardHead';
 import { GoalCard } from '../components/finance/GoalCard';
 import { GoalModal } from '../components/finance/GoalModal';
 import { CustomCards } from '../components/finance/CustomCards';
@@ -66,14 +66,7 @@ export function GoalsPage({ navigate, goBack }: PageProps) {
               title: 'All goals',
               content: (
                 <section ref={overviewRef} className="card summary" aria-label="All goals">
-                  <span className="metric__label">Saved so far</span>
-                  <span className="summary__value">{formatMoney(overview.savedMinor, base)}</span>
-                  <Facts
-                    items={[
-                      { label: 'All targets', value: formatMoney(overview.targetMinor, base) },
-                      { label: 'Goals reached', value: `${overview.achieved} of ${goals.length}` },
-                    ]}
-                  />
+                  <CardHead title="Saved so far" value={formatMoney(overview.savedMinor, base)} sub={`${overview.achieved} of ${goals.length} reached`} note={`of ${formatMoney(overview.targetMinor, base)}`} />
                   {overview.missingCurrencies.length > 0 && <p className="metric__note">{overview.missingCurrencies.join(', ')} goals not included in totals (no exchange rate).</p>}
                 </section>
               ),

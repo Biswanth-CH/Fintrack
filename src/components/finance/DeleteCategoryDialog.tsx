@@ -7,6 +7,7 @@ import { archiveCategory, deleteCategory, useFinance } from '../../store/finance
 import { showToast } from '../../store/toastStore';
 import type { Category } from '../../types/finance';
 import { Modal } from '../Modal';
+import { Select } from '../ui/Select';
 import { SkeletonBlock } from '../ui/Skeleton';
 
 type Choice = 'keep' | 'move' | 'purge';
@@ -146,14 +147,7 @@ export function DeleteCategoryDialog({ category, isOpen, onClose }: { category: 
             <label className="field__label" htmlFor={`${fid}-target`}>
               Move to
             </label>
-            <select id={`${fid}-target`} className="field__input field__select" value={targetId} onChange={(event) => setTargetId(event.target.value)} disabled={busy} data-testid="delete-target">
-              <option value="">Choose a category</option>
-              {targets.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <Select id={`${fid}-target`} value={targetId} options={targets.map((c) => ({ value: c.id, label: c.name }))} onChange={setTargetId} placeholder="Choose a category" disabled={busy} testId="delete-target" />
           </div>
         )}
         {choice === 'purge' && usage && !empty && (

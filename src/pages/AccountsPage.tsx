@@ -115,8 +115,8 @@ export function AccountsPage({ navigate, goBack }: PageProps) {
                   <section aria-label="Credit cards" className="group">
                     <div className="card__header">
                       <h2 className="group__title">Credit cards</h2>
-                      <button type="button" className="link-button" onClick={() => navigate({ name: 'cards' })}>
-                        Manage cards
+                      <button type="button" className="link-button" onClick={() => navigate({ name: 'cards' })} aria-label="Open credit cards">
+                        Open
                       </button>
                     </div>
                     {cards.length === 0 ? (

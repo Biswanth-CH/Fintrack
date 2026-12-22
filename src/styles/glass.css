@@ -12,12 +12,10 @@
 /* ---------- Floating glass surfaces ---------- */
 .modal,
 .toast,
-.bottom-nav__inner {
-  background-color: var(--lg-fill-floating);
-  background-image: var(--lg-sheen-floating);
-  -webkit-backdrop-filter: var(--lg-blur-floating);
-  backdrop-filter: var(--lg-blur-floating);
-  box-shadow: var(--lg-rim-strong), var(--lg-shadow-floating);
+.menu {
+  background-color: var(--color-surface-raised-solid);
+  background-image: linear-gradient(170deg, rgba(var(--color-brand-rgb), 0.12), transparent 55%), var(--lg-sheen);
+  box-shadow: var(--lg-rim), var(--shadow-modal);
 }
 
 /* ---------- Tab bar: floating capsule with a liquid lens ----------
@@ -29,21 +27,38 @@
   right: 0;
   bottom: 0;
   left: 0;
-  padding: 0 var(--space-3) calc(var(--nav-gap) + env(safe-area-inset-bottom));
+  padding: 0 var(--space-3) var(--nav-gap);
   pointer-events: none;
   contain: layout style;
+}
+
+/* The page dissolves before it reaches the bar, so nothing shows behind or below it. */
+.bottom-nav::before {
+  position: absolute;
+  z-index: -1;
+  inset: -28px 0 0;
+  background: linear-gradient(180deg, transparent 0, var(--color-bg) 30px, var(--color-bg) 100%);
+  content: '';
+  pointer-events: none;
+}
+
+/* A docked form footer already covers this strip. */
+body:has(.form-footer) .bottom-nav::before {
+  display: none;
 }
 
 .bottom-nav__inner {
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--tab-count, 5), minmax(0, 1fr));
-  max-width: 560px;
+  max-width: 480px;
   height: var(--nav-height);
   margin: 0 auto;
   padding: 4px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-full);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), var(--nav-fill);
+  box-shadow: var(--lg-rim), var(--nav-shadow);
   pointer-events: auto;
   touch-action: pan-y;
   user-select: none;
@@ -60,8 +75,8 @@
   left: calc(4px + var(--active-index, 0) * var(--slot));
   border-radius: var(--radius-full);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04)),
-    rgba(var(--color-brand-rgb), 0.14);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.02)),
+    rgba(var(--color-brand-rgb), 0.22);
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
     inset 0 -1px 1px rgba(0, 0, 0, 0.12),
@@ -103,9 +118,9 @@
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  line-height: 14px;
+  line-height: 13px;
   transition: color 200ms var(--ease);
 }
 
@@ -116,8 +131,8 @@
 /* One icon box for all five tabs. 28px + label fits inside the pill with room to spare. */
 .bottom-nav__icon {
   display: inline-flex;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -132,7 +147,7 @@
 
 /* Centre Add tab: the same box, filled. */
 .bottom-nav__item--add .bottom-nav__icon {
-  background: var(--color-brand);
+  background: var(--hero-fill);
   color: var(--color-brand-ink);
 }
 
@@ -147,31 +162,22 @@
   bottom: calc(var(--nav-space) + 12px);
 }
 
-/* ---------- Page transitions: push, pop, tab ---------- */
+/* ---------- Page transitions (as in GymTrack) ----------
+   One quiet move for every page: it settles in from 98.5%, and its content rises behind it. */
 .page-transition {
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter);
   overflow-x: clip;
 }
 
 .page-transition > * {
-  animation: lg-tab-in 240ms var(--ease) backwards;
+  transform-origin: 50% 0;
+  animation: lg-tab-in 320ms var(--ease) backwards;
 }
 
-.page-transition[data-direction='forward'] > * {
-  animation: lg-push-in var(--lg-page-ms) var(--ease) backwards;
-}
-
-.page-transition[data-direction='back'] > * {
-  animation: lg-pop-back-in var(--lg-page-ms) var(--ease) backwards;
-}
-
-.page-transition[data-direction='tab-next'] > *,
-.slide-next {
-  animation: lg-tab-next var(--lg-page-ms) var(--ease) backwards;
-}
-
-.page-transition[data-direction='tab-prev'] > *,
+.slide-next,
 .slide-prev {
-  animation: lg-tab-prev var(--lg-page-ms) var(--ease) backwards;
+  animation: lg-tab-in 320ms var(--ease) backwards;
 }
 
 /* A card is opening into this page (useCardMorph): the card is the movement, the rest fades in. */
@@ -180,41 +186,55 @@
 }
 
 .page-transition[data-morph] .page > * {
-  animation: lg-tab-in 260ms var(--ease) backwards;
+  animation: lg-fade-in 260ms var(--ease) backwards;
 }
 
 @keyframes lg-tab-in {
-  from { opacity: 0; }
+  from { opacity: 0; transform: scale(0.985); }
 }
 
-@keyframes lg-push-in {
-  from { opacity: 0; transform: translate3d(36px, 0, 0); }
+/* What a page holds rises just behind it, one after another. Rearrangeable cards drop instead (below). */
+.page-transition:not([data-direction='back'], [data-morph]) .page > *:not(.sortable) {
+  animation: lg-rise 520ms var(--spring-soft) backwards;
 }
 
-@keyframes lg-pop-back-in {
-  from { opacity: 0; transform: translate3d(-28px, 0, 0); }
-}
+.page-transition .page > *:nth-child(1) { animation-delay: 20ms; }
+.page-transition .page > *:nth-child(2) { animation-delay: 55ms; }
+.page-transition .page > *:nth-child(3) { animation-delay: 90ms; }
+.page-transition .page > *:nth-child(n + 4) { animation-delay: 125ms; }
 
-@keyframes lg-tab-next {
-  from { opacity: 0; transform: translate3d(48px, 0, 0); }
-}
-
-@keyframes lg-tab-prev {
-  from { opacity: 0; transform: translate3d(-48px, 0, 0); }
-}
-
-/* ---------- Cascade: 50ms apart, first eight items; the rest arrive with the eighth ---------- */
+/* ---------- Cascade: list rows rise one after another ---------- */
 .cascade > * {
-  animation: lg-rise 320ms var(--ease) backwards;
+  animation: lg-rise 520ms var(--spring-soft) backwards;
 }
 
-.cascade > *:nth-child(2) { animation-delay: 50ms; }
-.cascade > *:nth-child(3) { animation-delay: 100ms; }
-.cascade > *:nth-child(4) { animation-delay: 150ms; }
-.cascade > *:nth-child(5) { animation-delay: 200ms; }
-.cascade > *:nth-child(6) { animation-delay: 250ms; }
-.cascade > *:nth-child(7) { animation-delay: 300ms; }
-.cascade > *:nth-child(n + 8) { animation-delay: 350ms; }
+/* Cards drop into place, tilted a little, left and right in turn. */
+.sortable.cascade > *,
+.card-drop > * {
+  animation: lg-card-drop 720ms var(--spring) backwards;
+}
+
+.sortable.cascade > *:nth-child(even),
+.card-drop > *:nth-child(even) {
+  animation-name: lg-card-drop-even;
+}
+
+.cascade > *:nth-child(1), .card-drop > *:nth-child(1) { animation-delay: 20ms; }
+.cascade > *:nth-child(2), .card-drop > *:nth-child(2) { animation-delay: 60ms; }
+.cascade > *:nth-child(3), .card-drop > *:nth-child(3) { animation-delay: 100ms; }
+.cascade > *:nth-child(4), .card-drop > *:nth-child(4) { animation-delay: 140ms; }
+.cascade > *:nth-child(5), .card-drop > *:nth-child(5) { animation-delay: 180ms; }
+.cascade > *:nth-child(6), .card-drop > *:nth-child(6) { animation-delay: 220ms; }
+.cascade > *:nth-child(n + 7), .card-drop > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+/* Going back, or a card opening into its page: no second drop, the cards just appear. */
+.page-transition[data-direction='back'] .cascade > *,
+.page-transition[data-direction='back'] .card-drop > *,
+.page-transition[data-morph] .cascade > *,
+.page-transition[data-morph] .card-drop > * {
+  animation: lg-fade-in 260ms var(--ease) backwards;
+  animation-delay: 0ms;
+}
 
 /* Items added later ("Load more") are already below the fold: no waiting. */
 .cascade.cascade--done > * {
@@ -222,7 +242,19 @@
 }
 
 @keyframes lg-rise {
-  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+}
+
+@keyframes lg-card-drop {
+  0% { opacity: 0; transform: translate3d(0, -42px, 0) rotate(-2deg) scale(0.92); }
+  55% { opacity: 1; }
+  100% { transform: none; }
+}
+
+@keyframes lg-card-drop-even {
+  0% { opacity: 0; transform: translate3d(0, -42px, 0) rotate(2deg) scale(0.92); }
+  55% { opacity: 1; }
+  100% { transform: none; }
 }
 
 /* ---------- Sheets ---------- */
@@ -234,7 +266,6 @@
 }
 
 .modal {
-  background-color: color-mix(in srgb, var(--color-surface-raised-solid) 78%, transparent);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   animation: lg-sheet-in 520ms var(--spring) backwards;
   transform-origin: 50% 100%;
@@ -337,20 +368,11 @@
   content: attr(data-char);
 }
 
-/* ---------- Reduced transparency: solid surfaces, no blur ---------- */
+/* ---------- Reduced transparency: no blur ---------- */
 @media (prefers-reduced-transparency: reduce) {
-  .modal,
-  .toast,
-  .bottom-nav__inner,
   .modal-backdrop {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-  }
-
-  .modal,
-  .toast,
-  .bottom-nav__inner {
-    background-color: var(--color-surface-raised-solid);
   }
 }
 
@@ -369,7 +391,10 @@
   .page-transition > *,
   .slide-next,
   .slide-prev,
-  .cascade > * {
+  .cascade > *,
+  .card-drop > *,
+  .menu,
+  .modal {
     animation-name: lg-fade-in !important;
   }
 

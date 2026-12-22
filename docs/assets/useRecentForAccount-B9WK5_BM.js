@@ -1,0 +1,1 @@
+import{r as t}from"./react-C58kSzQO.js";import{u as l,au as f,O as m}from"./index-5EDFviq6.js";function E(s,n=20){const u=l(e=>e.revision),[c,a]=t.useState(null),[i,o]=t.useState(null);return t.useEffect(()=>{let e=!0;return f([s],n).then(r=>e&&(a(r),o(null))).catch(r=>e&&o(m(r))),()=>{e=!1}},[s,n,u]),{items:c,error:i}}export{E as u};
