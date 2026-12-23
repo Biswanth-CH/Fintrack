@@ -64,24 +64,8 @@ body:has(.form-footer) .bottom-nav::before {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+  /* Its size is drawn by hooks/useNavSize.ts, frame by frame. Drawn smaller, never laid out smaller. */
   transform-origin: 50% 100%;
-  transition: transform 300ms var(--spring-soft);
-}
-
-/* Reading down a page (hooks/useCompactNav.ts). Drawn smaller, never laid out smaller. */
-.bottom-nav__inner.is-compact {
-  transform: scale(0.82);
-}
-
-/* Under a finger. Stays inside the screen: at most 6px wider on each side of a 320px phone. */
-.bottom-nav__inner.is-touched {
-  transform: scale(1.04);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bottom-nav__inner.is-touched {
-    transform: none;
-  }
 }
 
 /* Glide: the edge facing the new tab sets off first, the other edge follows. Position is set by both

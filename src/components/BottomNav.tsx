@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeftRight, ChartNoAxesColumn, House, Plus, UserRound } from 'lucide-react';
 import { scrollAppToTop } from '../hooks/useScrollShell';
-import { useCompactNav } from '../hooks/useCompactNav';
+import { useNavSize } from '../hooks/useNavSize';
 import { haptic } from '../utils/haptics';
 import { NAV_TABS, nearestTabForOffset, pillOffsetAt, type NavTabId } from '../utils/navTabs';
 
@@ -62,8 +62,8 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile }: BottomNa
   // After the finger lifts, the pill glides home slowly instead of snapping.
   const [settling, setSettling] = useState(false);
   const settleTimer = useRef(0);
-  const { compact, expand } = useCompactNav(page);
   const [touched, setTouched] = useState(false);
+  const { expand } = useNavSize(barRef, page, touched);
   const touch = useRef({ at: 0, timer: 0 });
   const holdTimer = useRef(0);
   /** This press has already opened the logins: letting go does nothing more. */
@@ -274,7 +274,7 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile }: BottomNa
   return (
     <nav className="bottom-nav" aria-label="Primary" data-testid="bottom-nav">
       <div
-        className={`bottom-nav__inner${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}${compact ? ' is-compact' : ''}${touched ? ' is-touched' : ''}${travel.direction ? ` is-moving--${travel.direction}` : ''}`}
+        className={`bottom-nav__inner${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}${travel.direction ? ` is-moving--${travel.direction}` : ''}`}
         ref={barRef}
         style={{ ['--active-index' as string]: shownIndex, ['--tab-count' as string]: count }}
         onFocus={(event) => event.target.matches(':focus-visible') && expand()}
