@@ -83,9 +83,11 @@
   --spring-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-move: cubic-bezier(0.25, 0.8, 0.25, 1);
 
-  /* Bottom bar: fixed height, gap to the screen edge, and the total room it takes. */
+  /* Bottom bar: fixed height, gap to the screen edge, and the total room it takes. The iPhone home
+     indicator lies on the bar's own lower edge (--nav-lift keeps the labels above it), not in a strip below it. */
   --nav-height: 64px;
-  --nav-gap: max(8px, calc(env(safe-area-inset-bottom) - 12px));
+  --nav-gap: clamp(4px, env(safe-area-inset-bottom), 8px);
+  --nav-lift: min(4px, env(safe-area-inset-bottom));
   --nav-space: calc(var(--nav-height) + var(--nav-gap));
   --footer-height: 60px;
   --content-max: 640px;
@@ -173,14 +175,6 @@ html[data-color-scheme='dark'] {
   --slice-6: #0aac23;
   --slice-7: #9887ef;
   --slice-8: #eb6263;
-  --slice-ink-1: #04140d;
-  --slice-ink-2: #04140d;
-  --slice-ink-3: #04140d;
-  --slice-ink-4: #04140d;
-  --slice-ink-5: #04140d;
-  --slice-ink-6: #04140d;
-  --slice-ink-7: #04140d;
-  --slice-ink-8: #04140d;
   --series-ink-1: #04140d;
   --series-ink-2: #ffffff;
   --series-ink-3: var(--color-brand-ink);
@@ -251,14 +245,6 @@ html[data-color-scheme='light'] {
   --slice-6: #008a17;
   --slice-7: #6a4ce2;
   --slice-8: #ec4647;
-  --slice-ink-1: #04140d;
-  --slice-ink-2: #04140d;
-  --slice-ink-3: #04140d;
-  --slice-ink-4: #04140d;
-  --slice-ink-5: #04140d;
-  --slice-ink-6: #ffffff;
-  --slice-ink-7: #ffffff;
-  --slice-ink-8: #04140d;
   --series-ink-1: #04140d;
   --series-ink-2: #ffffff;
   --series-ink-3: var(--color-brand-ink);

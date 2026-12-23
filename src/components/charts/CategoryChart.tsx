@@ -6,7 +6,7 @@ import { toggleId } from '../../domain/uiPreferences';
 import { updateUiPreferences, useUiPreferences } from '../../store/uiPreferencesStore';
 import { useFinance } from '../../store/financeStore';
 import { formatMoney } from '../../utils/money';
-import { byAge, greenSlices, SLICE_COLORS, sliceColors, sliceInk } from '../../utils/sliceColors';
+import { byAge, greenSlices, SLICE_COLORS, sliceColors } from '../../utils/sliceColors';
 import { CategoryBadge } from '../finance/icons';
 import { Segmented } from '../motion/PillBar';
 import { amountLength } from './BarChart';
@@ -23,7 +23,8 @@ const CHART_KINDS = [
 /**
  * Totals by category, largest first. Bars are the default: the amount runs up the bar when it fits
  * and stands on top of it when it doesn't. Many categories scroll sideways instead of shrinking.
- * Income is always green: one green for every bar, shades of it for the slices of a pie.
+ * All bars share one colour: green for income, red for expense. A pie gives each expense its own colour
+ * and income shades of green.
  */
 export function CategoryChart({ id, title, items, currency, emptyText, noun, green = false }: { /** Its card, which remembers bars or pie. */ id: string; green?: boolean; title: string; items: BreakdownItem[]; currency: string; emptyText: string; /** "spending" or "income", for the share of the bar touched. */ noun: string }) {
   const kind = useUiPreferences((p) => p.pieCharts.includes(id)) ? 'pie' : 'bar';
@@ -32,6 +33,7 @@ export function CategoryChart({ id, title, items, currency, emptyText, noun, gre
   const order = useMemo(() => byAge(categories), [categories]);
   const slices = topSlices(items, SLICE_COLORS - 1);
   const colors = green ? greenSlices(slices.map((slice) => slice.key)) : sliceColors(slices.map((slice) => slice.key), order);
+  const bar = green ? 1 : 2;
   const largest = items[0]?.totalMinor ?? 0;
   const chosen = items.find((item) => item.key === picked);
   return (
@@ -60,15 +62,13 @@ export function CategoryChart({ id, title, items, currency, emptyText, noun, gre
             {items.map((item, index) => {
               const amount = formatMoney(item.totalMinor, currency);
               const height = Math.max(4, (item.totalMinor / largest) * PLOT);
-              // Bars and pie share their colours; what the pie calls Other is grey in both.
-              const color = green ? '--series-1' : colors[slices.findIndex((slice) => slice.key === item.key)] ?? '--series-other';
               const inside = height >= amountLength(amount, 7);
               return (
                 <div key={item.key} role="listitem" className="category-bars__slot">
                   <button type="button" className={`category-bars__column${picked === item.key ? ' is-picked' : ''}`} onClick={() => setPicked((current) => (current === item.key ? null : item.key))} aria-pressed={picked === item.key} aria-label={`${item.label}: ${amount}, ${formatPercent(item.shareBasisPoints)}`} data-testid="category-bar">
                     <span className="category-bars__plot" style={{ height: PLOT }}>
                       {!inside && <span className="category-bars__amount">{amount}</span>}
-                      <span className="category-bars__bar" style={{ height, ['--bar' as string]: `var(${color})`, ['--bar-ink' as string]: `var(${sliceInk(color)})`, animationDelay: `${Math.min(index * 30, 240)}ms` }}>
+                      <span className="category-bars__bar" style={{ height, ['--bar' as string]: `var(--series-${bar})`, ['--bar-ink' as string]: `var(--series-ink-${bar})`, animationDelay: `${Math.min(index * 30, 240)}ms` }}>
                         {inside && <span className="category-bars__amount">{amount}</span>}
                       </span>
                     </span>

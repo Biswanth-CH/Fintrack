@@ -29,11 +29,6 @@ export function greenSlices(slices: readonly string[]): string[] {
   return slices.map((key, index) => (key === 'other' ? '--series-other' : `--green-${named === 1 ? 4 : first + Math.round((index * (SLICE_COLORS - 1 - first)) / (named - 1))}`));
 }
 
-/** Colour of an amount written on that colour. */
-export function sliceInk(color: string): string {
-  return color.startsWith('--slice-') ? color.replace('--slice-', '--slice-ink-') : '--series-ink-1';
-}
-
 /** Oldest first: the order colours are given out in, so a new category or account never changes the others. */
 export function byAge(items: readonly { id: string; createdAt: string }[]): string[] {
   return [...items].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).map((item) => item.id);

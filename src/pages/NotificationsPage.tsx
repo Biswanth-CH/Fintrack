@@ -8,6 +8,7 @@ import { PageHeader } from '../components/finance/PageHeader';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { deleteNotification, markNotificationsRead, refreshFinance, useFinance } from '../store/financeStore';
 import { useNotifications } from '../hooks/useNotifications';
+import { clearAllNotifications } from '../store/clearingStore';
 import { showToast } from '../store/toastStore';
 import type { AppNotification } from '../types/finance';
 import type { Route } from '../types/routes';
@@ -58,10 +59,17 @@ export function NotificationsPage({ navigate, goBack }: PageProps) {
         title="Notifications"
         onBack={goBack}
         action={
-          unread > 0 ? (
-            <button type="button" className="link-button" onClick={() => markNotificationsRead(notifications.map((n) => n.id)).catch(fail)} data-testid="mark-all-read">
-              <CheckCheck size={18} aria-hidden="true" /> Mark all read
-            </button>
+          notifications[0] ? (
+            <>
+              {unread > 0 && (
+                <button type="button" className="link-button" onClick={() => markNotificationsRead(notifications.map((n) => n.id)).catch(fail)} aria-label="Mark all as read" data-testid="mark-all-read">
+                  <CheckCheck size={18} aria-hidden="true" /> Read all
+                </button>
+              )}
+              <button type="button" className="link-button" onClick={() => clearAllNotifications(notifications[0]!.createdAt)} aria-label="Clear all notifications" data-testid="clear-notifications">
+                <Trash2 size={18} aria-hidden="true" /> Clear all
+              </button>
+            </>
           ) : undefined
         }
       />

@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { moveItem, rubberBand, swipeRest } from '../utils/motion';
 import { accountsInTotal, arrangeCards, changedPreferences, DEFAULT_UI_PREFERENCES, mergePreferences, normalizeUiPreferences, orderIds, rankCategories, reorderWithin, suggestDescriptions, withAccountStyle, withBudgetGroup } from './uiPreferences';
 
+it('shows three budgets on Home until a number or all is chosen', () => {
+  const rows = (homeBudgetRows?: unknown) => normalizeUiPreferences({ homeBudgetRows }).homeBudgetRows;
+  expect([rows(), rows(0), rows('5'), rows(99), rows(2.5)]).toEqual([3, 3, 3, 3, 3]);
+  expect([rows(1), rows(10), rows('all')]).toEqual([1, 10, 'all']);
+});
+
 describe('preferences on several devices', () => {
   const local = { ...DEFAULT_UI_PREFERENCES, pieCharts: ['income.source'], excludedAccountIds: ['a'] };
 

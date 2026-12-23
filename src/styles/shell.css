@@ -20,6 +20,23 @@ html:has(.app-scroll) body {
   overscroll-behavior: none;
 }
 
+/* Icons added with a see-through status bar (before 23 December 2026) start the app short by that bar and leave
+   an empty strip at the bottom. A document as tall as the screen makes iOS give the app its full height. With a
+   solid status bar the inset is 0, so nothing is added. Holds from the first paint on, not only once signed in. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html,
+    html:has(.app-scroll),
+    html:has(.app-scroll) body {
+      height: min(100vh, calc(100% + env(safe-area-inset-top)));
+    }
+
+    body {
+      min-height: min(100vh, calc(100% + env(safe-area-inset-top)));
+    }
+  }
+}
+
 /* A short (still loading) page keeps the full height, so its background and bottom space match. */
 .app-scroll > .app {
   min-height: 100%;

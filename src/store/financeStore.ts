@@ -615,6 +615,10 @@ export async function deleteNotification(id: string): Promise<void> {
   await mutate('notification.delete', { id }, crypto.randomUUID());
 }
 
+export async function clearNotifications(until: string): Promise<void> {
+  await mutate('notification.clear', { until }, crypto.randomUUID());
+}
+
 /* ---------- Feedback ---------- */
 
 /** False when it waits on this device for a connection (which has been said already). */

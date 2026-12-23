@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { EyeOff, Plus } from 'lucide-react';
 import { EmptyNote } from '../EmptyNote';
 import { arrangeCards, orderIds, reorderWithin, toggleId, type CardScreen } from '../../domain/uiPreferences';
@@ -12,10 +13,12 @@ interface CustomCardsProps {
   cards: readonly CustomCard[];
   editing: boolean;
   onDone: () => void;
+  /** More choices about the cards, shown in the edit mode. */
+  settings?: ReactNode;
 }
 
 /** A screen's cards in the person's own order, with an edit mode to move, hide and restore them. */
-export function CustomCards({ screen, cards, editing, onDone }: CustomCardsProps) {
+export function CustomCards({ screen, cards, editing, onDone, settings }: CustomCardsProps) {
   const layout = useUiPreferences((p) => p[screen]);
   const ids = cards.map((card) => card.id);
   const { visible, hidden } = arrangeCards(ids, layout);
@@ -45,6 +48,7 @@ export function CustomCards({ screen, cards, editing, onDone }: CustomCardsProps
           </button>
         </div>
       )}
+      {editing && settings}
       <EditableCards cards={pick(visible)} editing={editing} onReorder={reorder} onHide={(id) => setHidden(id, true)} />
       {visible.length === 0 && !editing && <section className="card"><EmptyNote icon={EyeOff} text="All cards are hidden. Tap Edit to bring one back." /></section>}
       {editing && hidden.length > 0 && (

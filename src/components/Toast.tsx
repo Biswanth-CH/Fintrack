@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import type { ToastMessage } from '../hooks/useToast';
+import { dismissToast } from '../store/toastStore';
 
 const ICONS = { success: CheckCircle2, error: AlertCircle, info: Info } as const;
 
@@ -12,6 +13,19 @@ export function Toast({ toast }: { toast: ToastMessage | null }) {
         <div key={toast.id} className={`toast toast--${toast.tone}`}>
           <Icon size={18} aria-hidden="true" />
           <span>{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              className="link-button toast__action"
+              onClick={() => {
+                toast.action?.onPress();
+                dismissToast(toast.action?.label ?? '');
+              }}
+              data-testid="toast-action"
+            >
+              {toast.action.label}
+            </button>
+          )}
         </div>
       )}
     </div>

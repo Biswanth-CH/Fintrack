@@ -41,7 +41,8 @@ const LONG_NAME = 26;
 /** What is written on an account's card. Phrasing content only, so it can sit inside a button. */
 export function BankCardFace({ account, look, label, value, picked = false }: { account: CardIdentity; look: AccountStyle; label: string; value: ReactNode; picked?: boolean }) {
   const isCash = account.kind === 'cash';
-  const bank = isCash ? null : bankMark(look.bank);
+  const typed = look.bank.trim();
+  const bank = isCash || typed.toLowerCase() === account.name.trim().toLowerCase() ? '' : typed;
   const check = (
     <span className="bank-card__mark bank-card__mark--picked">
       <Check size={15} aria-hidden="true" />
@@ -51,19 +52,17 @@ export function BankCardFace({ account, look, label, value, picked = false }: { 
     <>
       {isCash && <NotePrint symbol={currencySymbol(account.currency)} />}
       <span className="bank-card__row">
-        <span className="bank-card__title">
-          <span className={`bank-card__name${account.name.length > LONG_NAME ? ' bank-card__name--long' : ''}`}>{account.name}</span>
-          {bank && !(look.bank.trim().toLowerCase() === account.name.trim().toLowerCase()) && <span className="bank-card__bank">{look.bank}</span>}
+        <span className={`bank-card__name${account.name.length > LONG_NAME ? ' bank-card__name--long' : ''}`}>{account.name}</span>
+        <span className="bank-card__corner">
+          {bank && <span className="bank-card__bank">{bank}</span>}
+          {picked ? (
+            check
+          ) : isCash ? null : (
+            <span className="bank-card__mark">
+              <AccountIcon kind={account.kind} size={20} />
+            </span>
+          )}
         </span>
-        {picked ? check : isCash ? null : bank ? (
-          <span className="bank-card__brand" aria-hidden="true">
-            {bank.short}
-          </span>
-        ) : (
-          <span className="bank-card__mark">
-            <AccountIcon kind={account.kind} size={20} />
-          </span>
-        )}
       </span>
       {!isCash && (look.last4 || look.owner) && (
         <span className="bank-card__details">

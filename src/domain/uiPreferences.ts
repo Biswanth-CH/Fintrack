@@ -39,6 +39,10 @@ export const MAX_OWNER_LENGTH = 60;
 export const MAX_BANK_LENGTH = 30;
 export const MAX_GROUP_NAME = 40;
 
+/** Budgets listed on Home's card before "Show all". */
+export const MAX_BUDGET_ROWS = 10;
+export type BudgetRows = number | 'all';
+
 export type CategorySort = 'smart' | 'manual';
 
 /** Screens whose cards can be moved and hidden. A detail screen has one layout for all its items. */
@@ -64,6 +68,7 @@ export interface UiPreferences extends Record<CardScreen, CardLayout> {
   mutedTopics: NotificationTopic[];
   /** Shows dots instead of what accounts, cards and goals hold. */
   hideBalances: boolean;
+  homeBudgetRows: BudgetRows;
 }
 
 function layouts(read: (screen: CardScreen) => CardLayout): Record<CardScreen, CardLayout> {
@@ -82,6 +87,7 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   budgetGroups: [],
   mutedTopics: [],
   hideBalances: false,
+  homeBudgetRows: 3,
 };
 
 export type PreferenceKey = keyof UiPreferences;
@@ -148,6 +154,11 @@ export function withBudgetGroup(groups: readonly BudgetGroup[], group: BudgetGro
   return normalizeBudgetGroups(groups.some((each) => each.id === group.id) ? others : [...others, group]);
 }
 
+function budgetRows(value: unknown): BudgetRows {
+  if (value === 'all') return value;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_BUDGET_ROWS ? value : DEFAULT_UI_PREFERENCES.homeBudgetRows;
+}
+
 /** Reads saved preferences of any age: unknown or damaged parts fall back to the default. */
 export function normalizeUiPreferences(value: unknown): UiPreferences {
   const source = (typeof value === 'object' && value !== null ? value : {}) as Partial<Record<keyof UiPreferences, unknown>>;
@@ -163,6 +174,7 @@ export function normalizeUiPreferences(value: unknown): UiPreferences {
     budgetGroups: normalizeBudgetGroups(source.budgetGroups),
     mutedTopics: NOTIFICATION_TOPICS.filter((topic) => ids(source.mutedTopics).includes(topic)),
     hideBalances: source.hideBalances === true,
+    homeBudgetRows: budgetRows(source.homeBudgetRows),
   };
 }
 

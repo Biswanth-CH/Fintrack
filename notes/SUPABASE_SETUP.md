@@ -37,8 +37,9 @@ In the SQL Editor, run each file in `supabase/migrations/` in file-name order. A
 | `20261222100000_phase10_categories_preferences.sql` | `user_preferences`, `save_user_preferences`, `category_usage`, `delete_category` (move or permanently delete) |
 | `20261222110000_phase11_performance.sql` | indexes (replaces one older index), `recent_account_transactions`, faster card reminders |
 | `20261223100000_phase12_feedback.sql` | `feedback`, `submit_feedback`; emails it once the two secrets are set (`FEEDBACK_EMAIL.md`) |
+| `20261223110000_phase13_clear_notifications.sql` | cleared or deleted notifications stay cleared, the same alert is not written again |
 
-Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs`, `supabase/tests/phase8to9.check.mjs`, `supabase/tests/phase10.check.mjs`, `supabase/tests/phase11.check.mjs` and `supabase/tests/phase12.check.mjs` (headers explain how; they use PGlite, never a live database).
+Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs`, `supabase/tests/phase8to9.check.mjs`, `supabase/tests/phase10.check.mjs`, `supabase/tests/phase11.check.mjs`, `supabase/tests/phase12.check.mjs` and `supabase/tests/phase13.check.mjs` (headers explain how; they use PGlite, never a live database).
 
 Check: sign up in the app, then Table Editor → `profiles` shows your row with your full name, `INR`, `system`.
 

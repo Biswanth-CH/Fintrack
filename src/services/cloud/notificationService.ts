@@ -36,6 +36,11 @@ export async function markRead(ids: readonly string[]): Promise<void> {
   ensureOk(await getSupabase().from('notifications').update({ read_at: new Date().toISOString() }).in('id', [...ids]).is('read_at', null), 'Could not update notifications.');
 }
 
+/** Everything up to and including the newest one that was on screen. What arrives later stays. */
+export async function clearNotifications(until: string): Promise<void> {
+  ensureOk(await getSupabase().from('notifications').delete().lte('created_at', until), 'Could not clear the notifications.');
+}
+
 export async function deleteNotification(id: string): Promise<void> {
   ensureOk(await getSupabase().from('notifications').delete().eq('id', id), 'Could not delete the notification.');
 }

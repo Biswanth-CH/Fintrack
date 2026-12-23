@@ -1,5 +1,5 @@
-/** The same mark as the app icon (public/favicon.svg). */
-const MARK = `${import.meta.env.BASE_URL}favicon.svg`;
+/** The same mark as the app icon (public/logo-graph.svg). */
+const MARK = `${import.meta.env.BASE_URL}logo-graph.svg`;
 
 export function Brand() {
   return (

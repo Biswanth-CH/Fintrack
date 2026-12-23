@@ -40,7 +40,10 @@ Does not apply, just list it with the reason: Redis, connection pool and load ba
 
 ## 2. Bottom bar
 
-- Fixed at the bottom at all times, 64 px high, icons 24 px, 8 px from the edges, a soft fade behind it so content doesn't show through.
+- Fixed at the bottom at all times, 64 px high, icons 24 px, a soft fade behind it (16 px above the bar) so content doesn't show through.
+- As low as possible, so the screen is used for content: `--nav-gap: clamp(4px, env(safe-area-inset-bottom), 8px)` below the bar. Don't add the whole safe area under it. The iPhone home indicator lies on the bar's own lower edge, and the icons and labels move up by `min(4px, env(safe-area-inset-bottom))` to stay clear of it.
+- Keep the bar's height and gap in one variable (`--nav-space`). Pages end with `--nav-space` plus 12 px. Pop-up messages and fixed form buttons use the same variable instead of the loose `5.25rem`, `6rem`, `6.25rem` and `92px`.
+- Installed on an iPhone, `apple-mobile-web-app-status-bar-style` = `black-translucent` can make iOS lay the app out too short by the status bar (WebKit bug 313800). That leaves an empty strip under the bar that no element can fill. Set it to `default`. iOS reads it only when the icon is added, so I have to remove the app from the home screen and add it again once. For icons added before, and only if the document itself does not scroll, give `html` and `body` `height: min(100vh, calc(100% + env(safe-area-inset-top)))` inside `@supports (-webkit-touch-callout: none)` and `@media (display-mode: standalone)`. This can not be tested on a computer, so say so.
 - It shrinks to 82% while scrolling down (after 24 px) and grows back when scrolling up (after 12 px), at the top, at the end of the page, on a new page, and as soon as it is touched (snippet B). No shrinking with reduced motion.
 - Keep the draggable pill. Place it by its left and right edges, so it stretches as it glides.
 - The most solid way to keep it fixed on phones: the document doesn't scroll, an inner element does. These places read `window.scrollY` or react to window scrolling, so they must move with it: PullToRefresh, useHashRoute, ProfileDashboard, BottomNav, useLiquidInteractions. If that is too risky, keep window scrolling and say so.

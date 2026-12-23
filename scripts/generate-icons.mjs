@@ -1,21 +1,23 @@
-// Renders FinTrack's PWA PNG icons (same artwork as public/favicon.svg) with no dependencies:
+// Renders FinTrack's PWA PNG icons (same artwork as public/logo-graph.svg) with no dependencies:
 // a tiny anti-aliased rasteriser + Node's zlib for the PNG encoder. Run: npm run icons
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-// Two colours only: a green stack of cash on black.
+// Two colours only: the rising graph the app uses for income, green on black.
 const BLACK = [0, 0, 0];
 const GREEN = [0x34, 0xd3, 0x99];
-const NOTES = [
-  { x: 10, y: 13, w: 44, h: 26, r: 5.5 },
-  { x: 14, y: 42.5, w: 36, h: 3.6, r: 1.8 },
-  { x: 19, y: 49.5, w: 26, h: 3.6, r: 1.8 },
+const LINES = [
+  [[11, 42.5], [24.65, 28.85], [35.15, 39.35], [53, 21.5]],
+  [[40.4, 21.5], [53, 21.5], [53, 34.1]],
 ];
-const HOLES = [
-  { x: 32, y: 26, r: 6.6 },
-  { x: 17.6, y: 26, r: 2.2 },
-  { x: 46.4, y: 26, r: 2.2 },
-];
+const STROKE = 5.6;
+
+/** Within half a stroke of a line, which also makes its ends and corners round. */
+const onGraph = (u, v) => LINES.some((line) => line.slice(1).some(([bx, by], i) => {
+  const [ax, ay] = line[i], dx = bx - ax, dy = by - ay;
+  const t = Math.min(1, Math.max(0, ((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(u - ax - t * dx, v - ay - t * dy) <= STROKE / 2;
+}));
 
 function crc32(buf) {
   let c, crc = 0xffffffff;
@@ -66,17 +68,17 @@ function render(size, { inset = 1, rounded = true } = {}) {
       if (rounded && !inRounded(u0, v0, 0, 0, 64, 64, 15)) continue;
       inside += 1;
       const u = (u0 - 32) / inset + 32, v = (v0 - 32) / inset + 32;
-      const printed = NOTES.some((n) => inRounded(u, v, n.x, n.y, n.w, n.h, n.r)) && !HOLES.some((c) => Math.hypot(u - c.x, v - c.y) <= c.r);
-      const color = printed ? GREEN : BLACK;
+      const color = onGraph(u, v) ? GREEN : BLACK;
       color.forEach((c, i) => (sum[i] += c));
     }
     return [...sum.map((c) => (inside ? Math.round(c / inside) : 0)), Math.round((inside / (SS * SS)) * 255)];
   });
 }
 
+// New artwork needs new file names: phones and browsers keep an icon for as long as its address stays the same.
 mkdirSync('public/icons', { recursive: true });
-writeFileSync('public/icons/icon-192.png', render(192));
-writeFileSync('public/icons/icon-512.png', render(512));
-writeFileSync('public/icons/icon-maskable-512.png', render(512, { inset: 0.72, rounded: false }));
-writeFileSync('public/icons/apple-touch-icon.png', render(180, { rounded: false }));
+writeFileSync('public/icons/graph-192.png', render(192));
+writeFileSync('public/icons/graph-512.png', render(512));
+writeFileSync('public/icons/graph-maskable-512.png', render(512, { inset: 0.85, rounded: false }));
+writeFileSync('public/icons/graph-apple-180.png', render(180, { rounded: false }));
 console.log('Icons written to public/icons/');

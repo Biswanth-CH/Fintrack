@@ -15,10 +15,11 @@ import { ProgressBar } from '../components/finance/ProgressBar';
 import { startNewAs } from '../components/finance/TransactionForm';
 import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow, type SwipeAction } from '../components/motion/SwipeRow';
+import { Select } from '../components/ui/Select';
 import { SkeletonScreen } from '../components/ui/Skeleton';
 import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
 import { todayKey, totalInBase } from '../domain/ledger';
-import { toggleId } from '../domain/uiPreferences';
+import { MAX_BUDGET_ROWS, toggleId } from '../domain/uiPreferences';
 import { formatPercent, goalsOverview, recurringOverview, shareBasisPoints, sumInCurrency } from '../domain/plans';
 import { useBudgets } from '../hooks/useBudgets';
 import { useCardBills } from '../hooks/useCardBills';
@@ -202,15 +203,29 @@ function RecurringSummary({ onOpen, onAdd }: { onOpen: () => void; onAdd: () => 
   );
 }
 
-/** Budgets listed on Home before "Show all". */
-const BUDGET_PREVIEW = 2;
+const ROW_CHOICES = [{ value: 'all', label: 'All' }, ...Array.from({ length: MAX_BUDGET_ROWS }, (_, index) => ({ value: String(index + 1), label: String(index + 1) }))];
+
+/** How many budgets the card lists, in the edit mode of Home. */
+function BudgetRowsSetting() {
+  const rows = useUiPreferences((p) => p.homeBudgetRows);
+  const hidden = useUiPreferences((p) => p.home.hidden.includes('budget'));
+  if (hidden) return null;
+  return (
+    <div className="card setting-row">
+      <span>Budgets shown</span>
+      <Select compact value={String(rows)} options={ROW_CHOICES} onChange={(value) => updateUiPreferences(() => ({ homeBudgetRows: value === 'all' ? value : Number(value) }))} ariaLabel="Budgets shown on Home" testId="budget-rows" />
+    </div>
+  );
+}
 
 function BudgetSummary({ onOpen, onCategories }: { onOpen: () => void; onCategories: () => void }) {
   const { lines, overview, base } = useBudgets();
   const [all, setAll] = useState(false);
+  const rows = useUiPreferences((p) => p.homeBudgetRows);
   // Closest to the limit first: those are the ones worth a look.
   const budgeted = lines.filter((line) => line.limitMinor !== null).sort((a, b) => b.usedBasisPoints - a.usedBasisPoints);
-  const shown = all ? budgeted : budgeted.slice(0, BUDGET_PREVIEW);
+  const preview = rows === 'all' ? budgeted.length : rows;
+  const shown = all ? budgeted : budgeted.slice(0, preview);
   const used = shareBasisPoints(overview.spentMinor, overview.allocatedMinor);
   const left = overview.remainingMinor;
   const ref = useCardMorph<HTMLElement>('section:budgets');
@@ -244,7 +259,7 @@ function BudgetSummary({ onOpen, onCategories }: { onOpen: () => void; onCategor
                 </li>
               ))}
             </ul>
-            {budgeted.length > BUDGET_PREVIEW && (
+            {budgeted.length > preview && (
               <button type="button" className="link-button card__more" onClick={() => setAll((v) => !v)} aria-expanded={all} data-testid="home-budget-more">
                 {all ? 'Show fewer' : `Show all ${budgeted.length}`} <ChevronDown size={16} aria-hidden="true" className={`chevron${all ? ' is-open' : ''}`} />
               </button>
@@ -348,7 +363,7 @@ function HomeContent({ navigate }: PageProps) {
         )}
       </div>
       {!editing && <SwipeHint on="card" />}
-      <CustomCards screen="home" cards={cards} editing={editing} onDone={() => setEditing(false)} />
+      <CustomCards screen="home" cards={cards} editing={editing} onDone={() => setEditing(false)} settings={<BudgetRowsSetting />} />
     </div>
   );
 }

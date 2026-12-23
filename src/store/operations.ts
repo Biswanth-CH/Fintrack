@@ -452,6 +452,15 @@ export const OPERATIONS = {
     run: ({ id }) => notificationsApi.deleteNotification(id),
   }),
 
+  'notification.clear': define<{ until: string }>({
+    entityType: 'notification',
+    entityId: () => '',
+    ledger: false,
+    quiet: true,
+    apply: (view, { until }) => ({ notifications: view.notifications.filter((n) => Date.parse(n.createdAt) > Date.parse(until)) }),
+    run: ({ until }) => notificationsApi.clearNotifications(until),
+  }),
+
   'feedback.send': define<{ input: feedbackApi.NewFeedback }>({
     entityType: 'feedback',
     entityId: (p) => p.input.id,
@@ -661,6 +670,7 @@ export const OPERATION_LABEL: Record<OpType, string> = {
   'category.archive': 'Deleted category',
   'notification.read': 'Notifications read',
   'notification.delete': 'Deleted notification',
+  'notification.clear': 'Cleared notifications',
   'feedback.send': 'Feedback',
   'budget.set': 'Budget',
   'budget.delete': 'Removed budget',

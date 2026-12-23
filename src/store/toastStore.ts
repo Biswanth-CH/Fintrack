@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { ToastMessage, ToastTone } from '../hooks/useToast';
+import type { ToastAction, ToastMessage, ToastTone } from '../hooks/useToast';
 
 /** One app-wide toast, so a page can confirm an action even after navigating away. */
 let current: ToastMessage | null = null;
@@ -10,14 +10,22 @@ function emit() {
   for (const listener of listeners) listener();
 }
 
-export function showToast(message: string, tone: ToastTone = 'success'): void {
+export function showToast(message: string, tone: ToastTone = 'success', action?: ToastAction): void {
   window.clearTimeout(timer);
-  current = { id: Date.now(), message, tone };
+  current = { id: Date.now(), message, tone, action };
   emit();
   timer = window.setTimeout(() => {
     current = null;
     emit();
-  }, tone === 'error' ? 4200 : 2600);
+  }, action?.lasts ?? (tone === 'error' ? 4200 : 2600));
+}
+
+/** Takes the message away early, if it is still the one with this action. */
+export function dismissToast(actionLabel: string): void {
+  if (current?.action?.label !== actionLabel) return;
+  window.clearTimeout(timer);
+  current = null;
+  emit();
 }
 
 export function useAppToast(): ToastMessage | null {

@@ -36,8 +36,8 @@
 .bottom-nav::before {
   position: absolute;
   z-index: -1;
-  inset: -28px 0 0;
-  background: linear-gradient(180deg, transparent 0, var(--color-bg) 30px, var(--color-bg) 100%);
+  inset: -16px 0 0;
+  background: linear-gradient(180deg, transparent 0, var(--color-bg) 24px, var(--color-bg) 100%);
   content: '';
   pointer-events: none;
 }
@@ -120,7 +120,7 @@ body:has(.form-footer) .bottom-nav::before {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  padding: 0;
+  padding: 0 0 var(--nav-lift);
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;

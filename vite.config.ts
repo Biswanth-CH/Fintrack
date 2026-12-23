@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { buildVersion, precacheList, serviceWorkerSource } from './pwa/serviceWorker';
 
 /** Public files that belong to the installable app shell (not part of the JS bundle). */
-const STATIC_SHELL_FILES = ['./manifest.webmanifest', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+const STATIC_SHELL_FILES = ['./manifest.webmanifest', './logo-graph.svg', './icons/graph-192.png', './icons/graph-512.png', './icons/graph-apple-180.png'];
 
 /**
  * Emits dist/sw.js with the exact list of built files and a version derived from them (reused

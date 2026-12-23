@@ -2,10 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type ToastTone = 'success' | 'error' | 'info';
 
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+  /** How long it is offered, in ms. */
+  lasts: number;
+}
+
 export interface ToastMessage {
   id: number;
   message: string;
   tone: ToastTone;
+  action?: ToastAction;
 }
 
 const TOAST_DURATION_MS = 2600;

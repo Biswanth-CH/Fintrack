@@ -296,7 +296,6 @@
 }
 
 .bank-card__mark {
-  align-self: flex-start;
   display: inline-grid;
   width: 24px;
   height: 24px;
@@ -349,20 +348,29 @@
   overflow-wrap: anywhere;
 }
 
-.bank-card__title {
+/* Top right: the bank's name as plain text, then the icon. */
+.bank-card__corner {
   display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0;
+  max-width: 52%;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+}
+
+.bank-card__corner:empty {
+  display: none;
 }
 
 .bank-card__bank {
+  min-width: 0;
   font-size: 0.8rem;
-  font-weight: 550;
+  font-weight: 600;
+  line-height: 1.2;
   overflow-wrap: anywhere;
+  text-align: right;
 }
 
-.bank-card__brand,
 /* ---------- Cash: a banknote ---------- */
 /* Long and flat like paper money, square-cornered, printed on pale paper, lying on a small pile of notes. */
 .bank-card--note {
@@ -768,6 +776,11 @@
   line-height: 1.25;
   text-align: right;
   white-space: nowrap;
+}
+
+/* A small note there doesn't push the title down: titles of cards side by side stay on one line. */
+.card-head__value:has(> .card-head__small) {
+  font-size: 0.8rem;
 }
 
 .card-head__small {

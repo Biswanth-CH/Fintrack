@@ -445,6 +445,15 @@ body:has(.form-footer) .toast-region {
   font-weight: 700;
 }
 
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 8px 8px 8px 16px;
+  font-weight: 600;
+}
+
 /* ---------- Rings ---------- */
 .ring {
   position: relative;
