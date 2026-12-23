@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Archive, Pencil, Scale, Trash2, WalletCards } from 'lucide-react';
+import { Archive, Pencil, ReceiptText, Scale, Trash2, WalletCards } from 'lucide-react';
+import { EmptyNote } from '../components/EmptyNote';
 import { EmptyState } from '../components/EmptyState';
 import { AdjustBalanceModal, EditAccountModal, removalBlock, RemoveAccountDialog } from '../components/finance/AccountModals';
 import { BankCard } from '../components/finance/BankCard';
@@ -17,7 +18,7 @@ import { useRecentForAccount } from '../hooks/useRecentForAccount';
 import { useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
 import { useUiPreferences } from '../store/uiPreferencesStore';
-import { formatMoney } from '../utils/money';
+import { useBalanceText } from '../hooks/useBalanceText';
 import type { PageProps } from './pageProps';
 
 export function AccountDetailPage({ id, navigate, goBack }: PageProps & { id: string }) {
@@ -27,6 +28,7 @@ export function AccountDetailPage({ id, navigate, goBack }: PageProps & { id: st
   const { items, error } = useRecentForAccount(id);
   const [open, setOpen] = useState<'edit' | 'adjust' | 'remove' | null>(null);
   const [editing, setEditing] = useState(false);
+  const { balance } = useBalanceText();
   const heroRef = useCardMorph<HTMLElement>(`account:${id}`);
 
   if (!account) {
@@ -56,7 +58,7 @@ export function AccountDetailPage({ id, navigate, goBack }: PageProps & { id: st
             title: 'Balance',
             content: (
               <section ref={heroRef} className="card account-hero">
-                <BankCard account={account} label="Balance" value={<AnimatedNumber value={formatMoney(account.balanceMinor, account.currency)} data-testid="account-balance" />} large />
+                <BankCard account={account} label="Balance" value={<AnimatedNumber value={balance(account.balanceMinor, account.currency)} data-testid="account-balance" />} large />
                 <Facts
                   row
                   items={[
@@ -89,7 +91,7 @@ export function AccountDetailPage({ id, navigate, goBack }: PageProps & { id: st
                 </h2>
                 {error && <p className="inline-alert">{error}</p>}
                 <SkeletonHandoff loading={!items && !error} skeleton={<SkeletonRows rows={3} />}>
-                  {items && items.length === 0 && <p className="card__text">No activity yet.</p>}
+                  {items && items.length === 0 && <EmptyNote icon={ReceiptText} text="No activity yet" />}
                   {items && items.length > 0 && (
                     <div className="list cascade">
                       {items.map((item) => (

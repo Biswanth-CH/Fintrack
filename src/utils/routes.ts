@@ -9,6 +9,7 @@ import type { AnalyticsView, Route, TabRoute } from '../types/routes';
  *   #/transactions/<id>        Transaction detail          (stacked)
  *   #/transactions/<id>/edit   Edit transaction            (stacked)
  *   #/profile                  Profile settings (bottom tab AND the top-right avatar)
+ *   #/profile/<page>           sync | notifications | theme | security | feedback (stacked)
  *   #/accounts                 Manage accounts             (stacked)
  *   #/accounts/new             Add account                 (stacked)
  *   #/accounts/<id>            Account detail              (stacked)
@@ -40,7 +41,8 @@ export function parseHash(hash: string): Route {
       if (second && UUID.test(second)) return third === 'edit' ? { name: 'transaction-edit', id: second.toLowerCase() } : { name: 'transaction', id: second.toLowerCase() };
       return { name: 'transactions' };
     case 'profile':
-      return { name: 'profile' };
+      if (second === 'notifications') return { name: 'notification-settings' };
+      return second === 'sync' || second === 'theme' || second === 'security' || second === 'feedback' ? { name: second } : { name: 'profile' };
     case 'accounts':
       if (second === 'new') return { name: 'account-new' };
       if (second && UUID.test(second)) return { name: 'account', id: second.toLowerCase() };
@@ -71,6 +73,13 @@ export function routeToHash(route: Route): string {
       return '#/';
     case 'analytics':
       return route.view === DEFAULT_ANALYTICS_VIEW ? '#/analytics' : `#/analytics/${route.view}`;
+    case 'sync':
+    case 'theme':
+    case 'security':
+    case 'feedback':
+      return `#/profile/${route.name}`;
+    case 'notification-settings':
+      return '#/profile/notifications';
     case 'account-new':
       return '#/accounts/new';
     case 'account':
@@ -104,7 +113,12 @@ export function isTabRoot(route: Route): route is TabRoute {
 function defaultChain(route: Route): string[] {
   switch (route.name) {
     case 'accounts':
-      return ['#/', '#/profile', '#/accounts'];
+    case 'sync':
+    case 'theme':
+    case 'security':
+    case 'feedback':
+    case 'notification-settings':
+      return ['#/', '#/profile', routeToHash(route)];
     case 'account-new':
     case 'account':
       return ['#/', '#/profile', '#/accounts', routeToHash(route)];

@@ -12,8 +12,7 @@ import {
   validateEntry,
   validateTransfer,
   type AccountWithBalance,
-  type EntryDraft,
-} from './ledger';
+  type EntryDraft, PAYMENT_METHODS, paymentChoice, paymentLabel } from './ledger';
 import { DEFAULT_FILTERS, PAGE_SIZE, planListQuery, sanitizeSearch } from './transactionQuery';
 
 const base = { userId: 'u', version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', archivedAt: null, entryCount: 0 };
@@ -43,6 +42,13 @@ describe('payment methods choose eligible accounts', () => {
   it('Cash auto-selects the default Cash account', () => {
     expect(defaultAccountFor('cash', accounts, 'bank')?.id).toBe('cash');
   });
+  it('Bank and UPI are one choice, and older entries of either kind read the same', () => {
+    expect(PAYMENT_METHODS.map((each) => each.value)).toEqual(['cash', 'upi', 'credit_card']);
+    expect(paymentLabel('bank')).toBe(paymentLabel('upi'));
+    expect(paymentChoice('bank')).toBe('upi');
+    expect(paymentChoice(null)).toBeNull();
+  });
+
   it('UPI offers bank and wallet accounts, never cash or archived ones', () => {
     expect(eligibleAccounts('upi', accounts).map((a) => a.id)).toEqual(['bank', 'wallet', 'usd']);
     expect(defaultAccountFor('upi', accounts, 'wallet')?.id).toBe('wallet');
@@ -82,7 +88,7 @@ describe('income / expense validation (spec 1–3)', () => {
     expect(validateEntry(draft({ paymentMethod: 'upi', accountId: 'old' }), accounts, categories)).toMatchObject({ ok: false, errors: { accountId: expect.stringContaining('removed') } });
     expect(validateEntry(draft({ categoryId: 'salary' }), accounts, categories)).toMatchObject({ ok: false, errors: { categoryId: expect.any(String) } });
     expect(validateEntry(draft({ paymentMethod: 'credit_card' }), accounts, categories)).toMatchObject({ ok: false, errors: { accountId: 'Choose one of your credit cards.' } });
-    expect(validateEntry(draft({ kind: 'income', paymentMethod: 'credit_card' }), accounts, categories)).toMatchObject({ ok: false, errors: { paymentMethod: expect.stringMatching(/refunds/) } });
+    expect(validateEntry(draft({ kind: 'income', paymentMethod: 'credit_card' }), accounts, categories)).toMatchObject({ ok: false, errors: { paymentMethod: expect.stringMatching(/for income/) } });
   });
   it('uses the account currency precision', () => {
     const yen: AccountWithBalance = { ...bank, id: 'jpy', currency: 'JPY' };

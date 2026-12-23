@@ -11,7 +11,9 @@ export function tabRoute(tab: NavTabId): Route {
 
 /** Which tab is lit for a route (stacked pages keep the tab they were opened from). */
 export function activeNavTab(route: Route, previousTab: NavTabId = 'home'): NavTabId {
-  return isTabRoot(route) ? route.name : previousTab;
+  if (isTabRoot(route)) return route.name;
+  // Settings pages only ever open from Profile, also from a link or after a reload.
+  return route.name === 'sync' || route.name === 'theme' || route.name === 'security' || route.name === 'feedback' || route.name === 'notification-settings' ? 'profile' : previousTab;
 }
 
 /* Reused verbatim from GymTrack's navTabs.ts (pill dragging maths). */

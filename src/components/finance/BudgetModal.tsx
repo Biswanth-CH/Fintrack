@@ -9,6 +9,8 @@ import type { MinorUnits } from '../../types/money';
 import { formatMoney, parseAmount, parsePercentToBasisPoints, toDecimalString } from '../../utils/money';
 import { Segmented } from '../motion/PillBar';
 import { Modal } from '../Modal';
+import { refuse } from '../../utils/shake';
+import { AmountInput } from '../ui/AmountInput';
 
 export type BudgetDraftResult = { ok: true; rule: CategoryBudget['rule'] } | { ok: false; error: string };
 
@@ -29,9 +31,9 @@ export function describeRule(rule: CategoryBudget['rule'], currency: string, mon
   if (rule.mode === 'fixed') {
     if (monthIncomeMinor <= 0) return `${limit} fixed`;
     const share = Number((BigInt(rule.amountMinor) * 10000n) / BigInt(monthIncomeMinor)) / 100;
-    return `${limit} – ${share.toFixed(share < 10 ? 1 : 0).replace(/\.0$/, '')}% of monthly income`;
+    return `${limit}, ${share.toFixed(share < 10 ? 1 : 0).replace(/\.0$/, '')}% of monthly income`;
   }
-  return `${limit} – ${rule.basisPoints / 100}% of monthly income (calculated, changes with income)`;
+  return `${limit}, ${rule.basisPoints / 100}% of monthly income`;
 }
 
 interface BudgetModalProps {
@@ -65,7 +67,7 @@ export function BudgetModal({ isOpen, category, budget, currency: defaultCurrenc
 
   const save = async () => {
     const parsed = parseBudgetDraft(mode, text, currency);
-    if (!parsed.ok) return setError(parsed.error);
+    if (!parsed.ok) return setError(refuse(parsed.error));
     const key = JSON.stringify(parsed.rule);
     if (op.current.key !== key) op.current = { id: newId(), key };
     setBusy(true);
@@ -75,7 +77,7 @@ export function BudgetModal({ isOpen, category, budget, currency: defaultCurrenc
       showToast(`${category.name} budget saved`);
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(refuse(errorMessage(cause)));
     } finally {
       setBusy(false);
     }
@@ -88,14 +90,14 @@ export function BudgetModal({ isOpen, category, budget, currency: defaultCurrenc
       showToast(`${category.name} budget removed`);
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(refuse(errorMessage(cause)));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`${category.name} budget`} description="A monthly limit for this category across all your accounts." placement="top">
+    <Modal isOpen={isOpen} onClose={onClose} title={`${category.name} budget`} placement="top">
       <form
         className="form"
         onSubmit={(event) => {
@@ -109,9 +111,9 @@ export function BudgetModal({ isOpen, category, budget, currency: defaultCurrenc
           <label htmlFor={inputId} className="field__label">
             {mode === 'fixed' ? `Monthly limit (${currency})` : 'Percentage of monthly income'}
           </label>
-          <input id={inputId} className="field__input" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} placeholder={mode === 'fixed' ? '10000' : '10'} data-autofocus data-testid="budget-input" />
+          <AmountInput id={inputId} className="field__input" value={text} onValue={(text) => setText(text)} placeholder={mode === 'fixed' ? '10000' : '10'} data-autofocus data-testid="budget-input" />
           {preview?.ok && <span className="field__hint" data-testid="budget-preview">{describeRule(preview.rule, currency, monthIncomeMinor)}</span>}
-          {mode === 'percent' && <span className="field__hint">Uses this month’s income ({formatMoney(monthIncomeMinor, currency)}); transfers and card payments never count.</span>}
+          {mode === 'percent' && <span className="field__hint">Income this month: {formatMoney(monthIncomeMinor, currency)}</span>}
         </div>
         {error && (
           <p className="inline-alert" role="alert">

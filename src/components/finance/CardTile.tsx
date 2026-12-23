@@ -3,6 +3,7 @@ import { formatPercent, type CardStatus } from '../../domain/plans';
 import { useCardMorph } from '../../hooks/useCardMorph';
 import type { CardDue } from '../../hooks/useCardBills';
 import type { CardView } from '../../hooks/useCards';
+import { useBalanceText } from '../../hooks/useBalanceText';
 import { formatMoney } from '../../utils/money';
 import { BankCard } from './BankCard';
 import { CardDuePanel } from './CardDuePanel';
@@ -35,11 +36,12 @@ export function limitTone(card: CardView): 'over' | 'near' | 'ok' {
 /** The card itself (name, digits, available credit), under it what it needs this month, then the rest: owed, spent, limit used. */
 export function CardTile({ card, due, loading, spentMinor, onOpen }: { card: CardView; due?: CardDue; loading: boolean; spentMinor: number; onOpen: () => void }) {
   const { account, summary } = card;
+  const { balance } = useBalanceText();
   const c = account.currency;
   const ref = useCardMorph<HTMLButtonElement>(`card:${account.id}`);
   return (
     <button type="button" ref={ref} className="card-tile" onClick={onOpen} data-testid="card-tile">
-      <BankCard account={account} label="Available credit" value={formatMoney(summary.availableMinor, c)} />
+      <BankCard account={account} label="Available credit" value={balance(summary.availableMinor, c)} />
       <CardDuePanel card={card} due={due} loading={loading} />
       <Facts
         inline

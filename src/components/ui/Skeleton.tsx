@@ -17,21 +17,21 @@ export function SkeletonScreen({ variant = 'page', label = 'Loading…' }: { var
       {variant === 'dashboard' && (
         <>
           <div className="card skeleton-card">
-            <SkeletonBlock height={14} width="40%" />
-            <SkeletonBlock height={34} width="70%" />
+            <SkeletonBlock height={12} width="40%" />
+            <SkeletonBlock height={32} width="70%" />
           </div>
           <div className="metric-grid">
-            <div className="card skeleton-card"><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={22} width="80%" /></div>
-            <div className="card skeleton-card"><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={22} width="80%" /></div>
+            <div className="card skeleton-card"><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={20} width="80%" /></div>
+            <div className="card skeleton-card"><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={20} width="80%" /></div>
           </div>
         </>
       )}
       {(variant === 'dashboard' || variant === 'list') &&
         [0, 1, 2, 3].map((row) => (
           <div key={row} className="card skeleton-row">
-            <SkeletonBlock height={40} width={40} radius={12} />
+            <SkeletonBlock height={40} width={40} radius={8} />
             <div className="skeleton-row__text">
-              <SkeletonBlock height={14} width="55%" />
+              <SkeletonBlock height={12} width="55%" />
               <SkeletonBlock height={12} width="35%" />
             </div>
             <SkeletonBlock height={16} width={64} />
@@ -47,7 +47,7 @@ export function SkeletonRows({ rows = 4 }: { rows?: number }) {
     <div className="list" role="status" aria-label="Loading">
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="tx-row">
-          <SkeletonBlock height={40} width={40} radius={14} />
+          <SkeletonBlock height={40} width={40} radius={8} />
           <div className="skeleton-row__text">
             <SkeletonBlock height={16} width="60%" />
             <SkeletonBlock height={12} width="40%" />

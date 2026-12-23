@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, LogIn, MailCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { Brand } from '../components/Brand';
+import { SavedLogins } from '../components/SavedLogins';
 import { GoogleSignIn } from '../components/GoogleButton';
 import {
   MIN_PASSWORD_LENGTH,
@@ -14,6 +15,7 @@ import {
   validateCredentials,
 } from '../services/cloud/authService';
 import { errorMessage } from '../services/cloud/cloudErrors';
+import { refuse } from '../utils/shake';
 
 type Mode = 'sign-in' | 'sign-up' | 'forgot';
 
@@ -98,17 +100,17 @@ export function AuthPage() {
     setInfo(null);
     if (mode === 'forgot') {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-        setError('Please enter a valid email address.');
+        setError(refuse('Please enter a valid email address.'));
         return;
       }
     } else {
       const problem = validateCredentials(email, password);
       if (problem) {
-        setError(problem);
+        setError(refuse(problem));
         return;
       }
       if (mode === 'sign-up' && password !== confirm) {
-        setError('The passwords don’t match.');
+        setError(refuse('The passwords don’t match.'));
         return;
       }
     }
@@ -120,17 +122,17 @@ export function AuthPage() {
       } else if (mode === 'sign-up') {
         const { needsConfirmation } = await signUp(email, password, fullName);
         if (needsConfirmation) {
-          setInfo('Account created! Check your email and click the confirmation link, then sign in here.');
+          setInfo('Account created. Confirm it from your email, then sign in.');
           setMode('sign-in');
           setPassword('');
           setConfirm('');
         }
       } else {
         await requestPasswordReset(email);
-        setInfo('If an account exists for that email, a password reset link is on its way. Open it in this browser on this device.');
+        setInfo('If that account exists, a reset link is on its way. Open it in this browser.');
       }
     } catch (submitError) {
-      setError(errorMessage(submitError, 'Something went wrong. Please try again.'));
+      setError(refuse(errorMessage(submitError, 'Something went wrong. Please try again.')));
     } finally {
       setBusy(false);
     }
@@ -142,6 +144,14 @@ export function AuthPage() {
     <div className="page auth-page">
       <Brand />
       <p className="hero__subtitle">Every rupee, every account, one place.</p>
+
+      <SavedLogins
+        onPick={(saved) => {
+          switchMode('sign-in');
+          setEmail(saved);
+          document.querySelector<HTMLInputElement>('[data-testid="auth-password"]')?.focus();
+        }}
+      />
 
       <section className="card auth-card" aria-labelledby="auth-heading">
         {mode !== 'forgot' && (
@@ -157,7 +167,7 @@ export function AuthPage() {
         <h2 id="auth-heading" className="auth-card__title">
           {title}
         </h2>
-        {mode === 'forgot' && <p className="card__text">Enter your email and we’ll send you a link to choose a new password.</p>}
+        {mode === 'forgot' && <p className="card__text">We’ll email you a reset link.</p>}
 
         {notice?.tone === 'error' && (
           <p className="inline-alert" role="alert" data-testid="auth-notice">
@@ -228,7 +238,6 @@ export function AuthPage() {
           )}
         </div>
       </section>
-      <p className="auth-page__privacy">Your financial data is private to your account, protected by row-level security, and syncs across your devices.</p>
     </div>
   );
 }
@@ -247,8 +256,8 @@ export function ResetPasswordPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
-    if (password.length < MIN_PASSWORD_LENGTH) return setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
-    if (password !== confirm) return setError('The passwords don’t match.');
+    if (password.length < MIN_PASSWORD_LENGTH) return setError(refuse(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`));
+    if (password !== confirm) return setError(refuse('The passwords don’t match.'));
     setBusy(true);
     setError(null);
     try {
@@ -260,7 +269,7 @@ export function ResetPasswordPage() {
     } catch (submitError) {
       const message = errorMessage(submitError, 'Could not update the password.');
       setSessionExpired(message === RECOVERY_SESSION_EXPIRED_MESSAGE);
-      setError(message);
+      setError(refuse(message));
       setBusy(false);
     }
   };

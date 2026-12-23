@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { useFinance } from '../store/financeStore';
-import { cachedQuery } from '../store/history';
+import { cachedQuery, peekQuery } from '../store/history';
 
 /**
  * Runs a read against the cloud services and re-runs it when `key` changes or after any ledger
- * change (store revision). Stale answers from an earlier key are ignored. Offline, the last answer
+ * change (store revision). An answer already seen this visit shows at once while it is read again. Stale answers from an earlier key are ignored. Offline, the last answer
  * this device saw for the same key is shown instead (`fromCache`).
  */
 export function useCloudQuery<T>(key: string | null, load: () => Promise<T>): { data: T | null; error: string | null; loading: boolean; fromCache: boolean } {
@@ -24,6 +24,7 @@ export function useCloudQuery<T>(key: string | null, load: () => Promise<T>): { 
       live = false;
     };
   }, [key, revision, userId]);
-  const current = result && result.key === key ? result : null;
+  const seen = key !== null && result?.key !== key ? peekQuery<T>(key) : undefined;
+  const current = result && result.key === key ? result : seen !== undefined ? { data: seen, error: null, fromCache: false } : null;
   return { data: current?.data ?? null, error: current?.error ?? null, loading: key !== null && current === null, fromCache: current?.fromCache ?? false };
 }

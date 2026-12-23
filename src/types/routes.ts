@@ -1,4 +1,4 @@
-/** Sections of Analytics, in the order of the section bar. Expense is the default. */
+/** Sections of the Reports tab (called analytics in code, links and saved preferences), in the order of the section bar. Expense is the default. */
 export type AnalyticsView = 'expense' | 'overview' | 'income' | 'budgets' | 'savings';
 
 /** The five bottom-tab roots. */
@@ -12,6 +12,11 @@ export type TabRoute =
 /** Pages opened on top of the current page (Back returns to whatever opened them). */
 export type StackedRoute =
   | { name: 'notifications' }
+  | { name: 'sync' }
+  | { name: 'notification-settings' }
+  | { name: 'theme' }
+  | { name: 'security' }
+  | { name: 'feedback' }
   | { name: 'accounts' }
   | { name: 'account-new' }
   | { name: 'account'; id: string }

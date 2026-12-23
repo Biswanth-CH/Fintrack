@@ -1,4 +1,5 @@
 import type { DateKey } from '../../types/finance';
+import { formatDate } from '../../utils/intl';
 
 /** "20 Dec 2026"; "Today" / "Yesterday" for recent days (device time zone). */
 export function formatDay(day: DateKey, today: DateKey): string {
@@ -7,13 +8,13 @@ export function formatDay(day: DateKey, today: DateKey): string {
   const yesterday = new Date(`${today}T00:00:00`);
   yesterday.setDate(yesterday.getDate() - 1);
   if (date.getTime() === yesterday.getTime()) return 'Yesterday';
-  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: date.getFullYear() === yesterday.getFullYear() ? undefined : 'numeric' });
+  return formatDate(date, { day: 'numeric', month: 'short', year: date.getFullYear() === yesterday.getFullYear() ? undefined : 'numeric' });
 }
 
 export function formatTimestamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return formatDate(date, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
 /** "5 min ago", "3 h ago", else the date. */

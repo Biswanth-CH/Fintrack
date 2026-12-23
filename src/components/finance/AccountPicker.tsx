@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { SwipeHint } from '../SwipeHint';
 import { Check } from 'lucide-react';
 import type { AccountWithBalance } from '../../domain/ledger';
 import { NO_ACCOUNT_STYLE } from '../../domain/uiPreferences';
 import { useCards } from '../../hooks/useCards';
 import { useUiPreferences } from '../../store/uiPreferencesStore';
-import { formatMoney } from '../../utils/money';
+import { useBalanceText } from '../../hooks/useBalanceText';
 import { prefersReducedMotion } from '../../utils/motion';
-import { BankCardFace, cardVars } from './BankCard';
+import { BankCardFace, accountColor, cardClass, cardVars } from './BankCard';
 
 interface AccountCarouselProps {
   accounts: readonly AccountWithBalance[];
@@ -27,6 +28,7 @@ export function AccountCarousel({ accounts, selectedId, onSelect, labelledBy, no
   const swiped = useRef(false);
   const timer = useRef(0);
   const placed = useRef(false);
+  const { balance } = useBalanceText();
   const looks = useUiPreferences((p) => p.accountStyles);
   const creditCards = useCards(true);
   const available = useMemo(() => new Map(creditCards.map((card) => [card.account.id, card.summary.availableMinor])), [creditCards]);
@@ -57,6 +59,7 @@ export function AccountCarousel({ accounts, selectedId, onSelect, labelledBy, no
 
   const none = !selectedId;
   return (
+    <>
     <div
       ref={track}
       className="carousel"
@@ -92,15 +95,17 @@ export function AccountCarousel({ accounts, selectedId, onSelect, labelledBy, no
             role="radio"
             aria-checked={selected}
             data-card={account.id}
-            className={`bank-card${selected ? ' is-selected' : ''}`}
-            style={cardVars(account.id, account.kind, look.color)}
+            className={`${cardClass(account.kind)}${selected ? ' is-selected' : ''}`}
+            style={cardVars(account.kind, accountColor(account, look))}
             onClick={() => onSelect(account.id)}
             data-testid="account-option"
           >
-            <BankCardFace account={account} look={look} picked={selected} label={isCard ? 'Available credit' : 'Balance'} value={formatMoney(isCard ? (available.get(account.id) ?? 0) : account.balanceMinor, account.currency)} />
+            <BankCardFace account={account} look={look} picked={selected} label={isCard ? 'Available credit' : 'Balance'} value={balance(isCard ? (available.get(account.id) ?? 0) : account.balanceMinor, account.currency)} />
           </button>
         );
       })}
     </div>
+    {accounts.length + (noneLabel ? 1 : 0) > 1 && <SwipeHint>Swipe to choose an account</SwipeHint>}
+    </>
   );
 }

@@ -9,6 +9,7 @@ import type { Category } from '../../types/finance';
 import { Modal } from '../Modal';
 import { Select } from '../ui/Select';
 import { SkeletonBlock } from '../ui/Skeleton';
+import { refuse } from '../../utils/shake';
 
 type Choice = 'keep' | 'move' | 'purge';
 
@@ -82,7 +83,7 @@ export function DeleteCategoryDialog({ category, isOpen, onClose }: { category: 
     try {
       if (choice === 'keep' || !usage) {
         await archiveCategory(category.id);
-        showToast(empty ? `${category.name} deleted` : `${category.name} deleted. Past transactions keep its name.`);
+        showToast(empty ? `${category.name} deleted` : `${category.name} deleted`);
       } else {
         // One id per distinct request, so tapping again after a lost connection can't run it twice.
         const key = `${choice}:${targetId}:${usage.transactions}`;
@@ -97,7 +98,7 @@ export function DeleteCategoryDialog({ category, isOpen, onClose }: { category: 
       }
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(refuse(errorMessage(cause)));
       setAttempt((n) => n + 1);
     } finally {
       setBusy(false);
@@ -105,27 +106,27 @@ export function DeleteCategoryDialog({ category, isOpen, onClose }: { category: 
   };
 
   const canChange = usage?.canChange === true;
-  const later = 'Not available yet. It needs a database update.';
+  const later = 'Needs a database update.';
   const options: { value: Choice; title: string; text: string; available: boolean }[] = [
     {
       value: 'keep',
       title: 'Keep them in the history',
-      text: `History and reports still show them under “${category.name}”. The category leaves your forms and budgets.${usage && usage.schedules > 0 ? ' Its recurring schedules stop working until you give them another category.' : ''}`,
+      text: `Only the category goes.${usage && usage.schedules > 0 ? ' Its recurring payments stop.' : ''}`,
       available: true,
     },
-    { value: 'move', title: 'Move them to another category', text: canChange ? 'History, budgets and reports count them there. Balances stay the same.' : later, available: canChange && targets.length > 0 },
-    { value: 'purge', title: 'Delete them permanently', text: canChange ? 'They leave your history, reports and account balances for good.' : later, available: canChange },
+    { value: 'move', title: 'Move them to another category', text: canChange ? 'Balances stay the same.' : later, available: canChange && targets.length > 0 },
+    { value: 'purge', title: 'Delete them permanently', text: canChange ? 'Removed from history and balances for good.' : later, available: canChange },
   ];
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`Delete ${category.name}?`}>
       <div className="form">
         {usageFailed ? (
-          <p className="inline-note">Couldn’t check its transactions right now. If you delete it, whatever it holds is kept.</p>
+          <p className="inline-note">Couldn’t check its transactions. They are kept if you delete it.</p>
         ) : !usage ? (
-          <SkeletonBlock height={72} radius={14} />
+          <SkeletonBlock height={72} radius={8} />
         ) : empty ? (
-          <p className="modal__description">It has no transactions. It disappears from your forms and budgets.</p>
+          <p className="modal__description">It has no transactions.</p>
         ) : (
           <fieldset className="choices" disabled={busy}>
             <legend className="modal__description">
@@ -156,7 +157,7 @@ export function DeleteCategoryDialog({ category, isOpen, onClose }: { category: 
             <span className="choice__text">
               <span className="choice__title">I want to permanently delete {countText}</span>
               <span className="choice__hint">
-                This can’t be undone. Account balances{category.kind === 'income' ? ', savings goals' : ''} and past reports change as if {usage.transactions === 1 ? 'it' : 'they'} never happened.
+                This can’t be undone. Balances{category.kind === 'income' ? ', savings goals' : ''} and reports will change.
                 {usage.schedules > 0 ? ` ${plural(usage.schedules, 'recurring schedule')} will be paused.` : ''}
               </span>
             </span>

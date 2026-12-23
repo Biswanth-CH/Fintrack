@@ -18,23 +18,6 @@
   margin: 0;
 }
 
-/* The one card per screen filled with the accent. Everything in it is written in the accent's own ink. */
-.card--hero {
-  --color-text: var(--color-brand-ink);
-  --color-text-muted: color-mix(in srgb, var(--color-brand-ink) 86%, transparent);
-  --color-text-subtle: color-mix(in srgb, var(--color-brand-ink) 80%, transparent);
-  --color-income: var(--color-brand-ink);
-  --color-expense: var(--color-brand-ink);
-  --color-warning: var(--color-brand-ink);
-  --color-brand: var(--color-brand-ink);
-  --color-border: color-mix(in srgb, var(--color-brand-ink) 16%, transparent);
-  --color-border-strong: color-mix(in srgb, var(--color-brand-ink) 24%, transparent);
-  border-color: transparent;
-  background: var(--hero-fill);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 10px 28px rgba(var(--color-brand-rgb), 0.24);
-  color: var(--color-text);
-}
-
 .greeting {
   margin: 0;
   color: var(--color-text-muted);
@@ -54,7 +37,7 @@
 /* Secondary actions (Manage, Edit, Add…) are plain text; the tap area stays 44px tall. */
 .button.button--small {
   min-height: 44px;
-  gap: 5px;
+  gap: 4px;
   padding: 0 var(--space-1);
   border: 0;
   background: none;
@@ -64,10 +47,9 @@
   font-weight: 600;
 }
 
-.card--hero .button--small,
 .card__header > .button--small,
 .card__header > .link-button {
-  margin: -10px calc(-1 * var(--space-1)) -10px 0;
+  margin: -8px calc(-1 * var(--space-1)) -8px 0;
 }
 
 .page-nav__actions {
@@ -84,7 +66,7 @@
 .button--expense,
 .button--transfer {
   background-color: var(--fill);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 16px color-mix(in srgb, var(--fill) 30%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 16px color-mix(in srgb, var(--fill) 16%, transparent), 0 4px 8px color-mix(in srgb, var(--fill) 16%, transparent), 0 1px 2px rgba(0, 0, 0, 0.2);
   color: #fff;
 }
 
@@ -194,25 +176,19 @@ button.choice-row:hover {
   background: linear-gradient(90deg, transparent, var(--color-surface-raised), transparent);
 }
 
-.tx-row__icon,
-.account-row__icon {
+/* Just the icon, in its own tint or the accent. The tint is lifted or deepened until it reads on a card. */
+.tx-row__icon {
   display: inline-flex;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   flex: none;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  background: var(--icon-fill, #2f6fed);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  color: #fff;
+  color: var(--color-brand);
 }
 
-.tx-row__icon--income { --icon-fill: #12905f; }
-.tx-row__icon--expense { --icon-fill: #d1334a; }
-.account-row__icon--cash { --icon-fill: #12905f; }
-.account-row__icon--wallet { --icon-fill: #8b46e8; }
+.tx-row__icon--income { color: var(--color-income); }
+.tx-row__icon--expense { color: var(--color-expense); }
 
 .tx-row__text,
 .account-row__text {
@@ -220,7 +196,7 @@ button.choice-row:hover {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 
 .tx-row__title,
@@ -292,7 +268,7 @@ button.choice-row:hover {
 .balance-summary__note {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: 4px;
   margin: var(--space-2) 0 0;
   color: var(--color-warning);
   font-size: 0.82rem;
@@ -401,7 +377,7 @@ button.choice-row:hover {
 /* ---------- Settings rows (Profile additions) ---------- */
 .settings-row__hint {
   display: block;
-  margin-top: 2px;
+  margin-top: 4px;
   color: var(--color-text-muted);
   font-size: 0.8rem;
   font-weight: 450;
@@ -415,7 +391,7 @@ button.choice-row:hover {
 .settings-row__control .field__input {
   min-width: 92px;
   min-height: 40px;
-  padding: 0 30px 0 var(--space-3);
+  padding: 0 32px 0 var(--space-3);
   font-size: 0.9rem;
 }
 
@@ -440,11 +416,11 @@ button.choice-row:hover {
 
 .profile-card__photo-badge {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
+  right: -4px;
+  bottom: -4px;
   display: inline-flex;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   align-items: center;
   justify-content: center;
   border: 2px solid var(--color-surface-solid);
@@ -457,7 +433,7 @@ button.choice-row:hover {
   display: inline-flex;
   max-width: 100%;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -489,7 +465,7 @@ button.choice-row:hover {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
   padding: var(--space-3) 0 var(--space-3) var(--space-4);
   border: 0;
   background: transparent;
@@ -501,8 +477,8 @@ button.choice-row:hover {
 
 .notification__dot {
   position: absolute;
-  top: calc(var(--space-3) + 6px);
-  left: 2px;
+  top: calc(var(--space-3) + 4px);
+  left: 4px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -542,7 +518,7 @@ button.choice-row:hover {
 }
 
 .amount-field__input {
-  min-height: 54px;
+  min-height: 52px;
   font-family: var(--font-display);
   font-size: 1.75rem;
   font-weight: 700;
@@ -570,9 +546,9 @@ button.choice-row:hover {
 .chip {
   position: relative;
   display: inline-flex;
-  min-height: 34px;
+  min-height: 32px;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
@@ -591,13 +567,39 @@ button.choice-row:hover {
   color: var(--color-brand-ink);
 }
 
+.chip.is-selected .tx-row__icon {
+  color: inherit;
+}
+
+.chip .tx-row__icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* One line that scrolls sideways instead of taking several. */
+.chips--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips--scroll > .chip {
+  flex: none;
+}
+
+.check-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .chip:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
 .chip__soon {
-  padding: 1px 6px;
+  padding: 1px 4px;
   border-radius: var(--radius-full);
   background: var(--color-surface-raised);
   font-size: 0.7rem;
@@ -615,7 +617,7 @@ button.choice-row:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   padding: var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
@@ -658,7 +660,7 @@ button.choice-row:hover {
 .icon-picker__grid {
   display: grid;
   max-height: 176px;
-  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   margin-top: var(--space-2);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -676,9 +678,8 @@ button.choice-row:hover {
   cursor: pointer;
 }
 
-.icon-picker__option.is-selected .tx-row__icon {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
+.icon-picker__option.is-selected {
+  box-shadow: inset 0 0 0 2px var(--color-brand);
 }
 
 .icon-picker__none {
@@ -766,6 +767,37 @@ button.choice-row:hover {
   font-size: 0.85rem;
 }
 
+.hinted {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.swipe-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 calc(var(--space-1) * -1);
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.field__hint:empty,
+.metric__note:empty {
+  display: none;
+}
+
+.chart-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chart-hint svg {
+  flex: none;
+}
+
 .inline-note {
   margin: 0;
   padding: var(--space-3);
@@ -797,7 +829,7 @@ button.choice-row:hover {
 .progress {
   position: relative;
   width: 100%;
-  height: 6px;
+  height: 4px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--color-border);
@@ -808,7 +840,7 @@ button.choice-row:hover {
   inset: 0 auto 0 0;
   border-radius: 999px;
   background: var(--color-brand);
-  transition: width 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: width 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .progress--near .progress__fill {
@@ -840,7 +872,7 @@ button.choice-row:hover {
 .budget-overview__item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 
 .budget-overview__value {
@@ -897,6 +929,11 @@ button.choice-row:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.budget-card__members {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
 .budget-card__percent {
   font-size: 0.9rem;
   font-weight: 650;
@@ -913,7 +950,7 @@ button.choice-row:hover {
 
 .budget-card__chevron {
   color: var(--color-text-subtle);
-  transition: transform 200ms ease;
+  transition: transform 200ms var(--ease);
 }
 
 .budget-card__chevron.is-open {
@@ -924,7 +961,7 @@ button.choice-row:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  animation: fade-in 200ms ease;
+  animation: fade-in 200ms var(--ease);
 }
 
 .budget-card__subtitle {
@@ -949,8 +986,8 @@ button.choice-row:hover {
   text-align: left;
   cursor: pointer;
   transition:
-    transform 160ms ease,
-    border-color 160ms ease;
+    transform 160ms var(--ease),
+    border-color 160ms var(--ease);
 }
 
 .goal-card:hover,
@@ -971,7 +1008,7 @@ button.choice-row:hover {
 .card-tile__name {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
   font-weight: 650;
 }
@@ -1013,7 +1050,7 @@ button.choice-row:hover {
 
 .status-pill {
   display: inline-flex;
-  padding: 2px 8px;
+  padding: 4px 8px;
   border-radius: 999px;
   background: var(--color-surface-raised);
   color: var(--color-text-muted);
@@ -1024,7 +1061,7 @@ button.choice-row:hover {
 
 .status-pill--due_soon {
   background: var(--color-danger-soft);
-  color: var(--color-warning);
+  color: var(--color-expense);
 }
 
 .status-pill--over_limit {
@@ -1036,10 +1073,6 @@ button.choice-row:hover {
 .status-pill--credit {
   background: var(--color-success-soft);
   color: var(--color-income);
-}
-
-.account-row__icon--credit_card {
-  --icon-fill: #e0692b;
 }
 
 /* Add Account plan steps */
@@ -1100,7 +1133,7 @@ button.choice-row:hover {
 }
 
 .date-list li {
-  padding: 4px 10px;
+  padding: 4px 8px;
   border-radius: 999px;
   background: var(--color-surface-raised);
   font-size: 0.82rem;
@@ -1109,8 +1142,8 @@ button.choice-row:hover {
 
 .status-dot {
   flex: 0 0 auto;
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--color-income);
 }
@@ -1124,7 +1157,7 @@ button.choice-row:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  animation: fade-in 240ms ease;
+  animation: fade-in 240ms var(--ease);
 }
 
 .stat-grid {
@@ -1221,7 +1254,7 @@ button.choice-row:hover {
 
 .sync-panel__facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
   gap: var(--space-2);
   margin: 0;
 }
@@ -1263,7 +1296,7 @@ button.choice-row:hover {
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .sync-panel__item-text {
@@ -1304,13 +1337,13 @@ button.choice-row:hover {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border: 2px solid var(--color-border-strong);
   border-radius: 50%;
   color: #fff;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 200ms var(--ease), box-shadow 200ms var(--ease);
 }
 
 .accent-swatch svg {
@@ -1416,7 +1449,7 @@ button.choice-row:hover {
 
 .color-wheel__brightness input[type='range'] {
   width: 100%;
-  height: 14px;
+  height: 12px;
   border-radius: 999px;
   background: linear-gradient(90deg, #000, var(--hue-full, #fff));
   appearance: none;

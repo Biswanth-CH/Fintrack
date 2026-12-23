@@ -20,16 +20,15 @@ export function InstallRow() {
   };
   const steps = isIosSafari()
     ? ['Tap the Share button in Safari.', 'Choose “Add to Home Screen”.', 'Tap Add.']
-    : ['Open your browser’s menu.', 'Choose “Install app” or “Add to Home screen”.', 'Confirm. If the option is missing, open FinTrack in Chrome, Edge or Safari.'];
+    : ['Open your browser’s menu.', 'Choose “Install app” or “Add to Home screen”.', 'Confirm. Not there? Use Chrome, Edge or Safari.'];
   return (
     <>
       <button type="button" className="settings-row" onClick={() => void install()} data-testid="install-app">
-        <span className="tx-row__icon" style={{ ['--icon-fill' as string]: '#8b46e8' }}>
-          <Download size={18} aria-hidden="true" />
+        <span className="tx-row__icon">
+          <Download size={20} aria-hidden="true" />
         </span>
         <span className="settings-row__label">
           Install app
-          <span className="settings-row__hint">Opens from your home screen</span>
         </span>
         <ChevronRight size={18} aria-hidden="true" className="settings-row__chevron" />
       </button>

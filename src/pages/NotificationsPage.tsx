@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { BellOff, CheckCheck, Trash2 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { formatRelative } from '../components/finance/format';
+import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow } from '../components/motion/SwipeRow';
 import { PageHeader } from '../components/finance/PageHeader';
 import { errorMessage } from '../services/cloud/cloudErrors';
-import { deleteNotification, markNotificationsRead, refreshFinance, unreadCount, useFinance } from '../store/financeStore';
+import { deleteNotification, markNotificationsRead, refreshFinance, useFinance } from '../store/financeStore';
+import { useNotifications } from '../hooks/useNotifications';
 import { showToast } from '../store/toastStore';
 import type { AppNotification } from '../types/finance';
 import type { Route } from '../types/routes';
@@ -35,8 +37,7 @@ export function targetOf(notification: AppNotification, accounts: readonly { id:
 }
 
 export function NotificationsPage({ navigate, goBack }: PageProps) {
-  const notifications = useFinance((s) => s.notifications);
-  const unread = useFinance(unreadCount);
+  const { notifications, unread } = useNotifications();
   const accounts = useFinance((s) => s.accounts);
   const [, setTick] = useState(0);
   const goals = useFinance((s) => s.goals);
@@ -66,9 +67,11 @@ export function NotificationsPage({ navigate, goBack }: PageProps) {
       />
       {notifications.length === 0 ? (
         <section className="card">
-          <EmptyState icon={<BellOff size={28} aria-hidden="true" />} title="You’re all caught up" message="Account changes, budget alerts, autopay results and goal milestones will appear here." />
+          <EmptyState icon={<BellOff size={28} aria-hidden="true" />} title="You’re all caught up" message="Nothing new right now." />
         </section>
       ) : (
+        <div className="hinted">
+        <SwipeHint>Swipe left on the notification to delete it</SwipeHint>
         <ul className="card list--swipe cascade" aria-label={`${notifications.length} notifications, ${unread} unread`}>
           {notifications.map((notification) => {
             const target = targetOf(notification, accounts, ids);
@@ -96,6 +99,7 @@ export function NotificationsPage({ navigate, goBack }: PageProps) {
             );
           })}
         </ul>
+        </div>
       )}
     </div>
   );

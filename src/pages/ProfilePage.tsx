@@ -1,14 +1,16 @@
-import { useId, useRef, useState } from 'react';
-import { Camera, ChevronRight, Landmark, LogOut, Monitor, Moon, Pencil, Sun, Trash2, WalletCards } from 'lucide-react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Bell, Camera, Landmark, LockKeyhole, LogOut, Monitor, Moon, Palette, Pencil, Plus, RefreshCw, Sun, Tags, Trash2, Star } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
-import { AccentPicker } from '../components/AccentPicker';
+import { LoginSwitcher } from '../components/LoginSwitcher';
+import { SettingsLink } from '../components/SettingsRow';
 import { GoogleConnection } from '../components/GoogleConnection';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { changesText } from '../components/StatusBanners';
 import { InstallRow } from '../components/InstallRow';
 import { CustomCards } from '../components/finance/CustomCards';
 import { RearrangeButton } from '../components/finance/PageHeader';
-import { SyncPanel } from '../components/SyncPanel';
+import { AccountRow } from '../components/finance/AccountRow';
+import { Facts } from '../components/finance/Facts';
 import { CurrencySelect } from '../components/finance/CurrencySelect';
 import { Segmented } from '../components/motion/PillBar';
 import { ImageCropper } from '../components/ImageCropper';
@@ -16,30 +18,59 @@ import { Modal } from '../components/Modal';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { useThemePreference } from '../hooks/useTheme';
 import { errorMessage } from '../services/cloud/cloudErrors';
-import { setAccentColor } from '../services/accent';
+import { countTransactions } from '../services/cloud/transactionService';
+import { totalInBase } from '../domain/ledger';
+import { accountsInTotal, NOTIFICATION_TOPICS } from '../domain/uiPreferences';
+import { useBalanceText } from '../hooks/useBalanceText';
+import { useCloudQuery } from '../hooks/useCloudQuery';
+import { useLock } from '../store/lockStore';
+import { useUiPreferences } from '../store/uiPreferencesStore';
 import { clearAvatar, forgetThisDevice, saveProfile, setAvatar, useFinance } from '../store/financeStore';
 import { useSyncStatus } from '../store/syncEngine';
 import { showToast } from '../store/toastStore';
 import type { ThemePreference } from '../types/finance';
 import { THEME_PREFERENCES } from '../utils/theme';
 import type { PageProps } from './pageProps';
+import { formatDate } from '../utils/intl';
+import { refuse } from '../utils/shake';
 
 const THEME_ICON: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
 function formatJoined(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  return Number.isNaN(date.getTime()) ? '—' : formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="card settings-section" aria-label={title}>
+      <h2 className="card__title">{title}</h2>
+      {children}
+    </section>
+  );
 }
 
 /**
  * The ONE Profile Settings screen: opened by the Profile tab and by the top-right avatar.
- * Picture, name, email, joined date, theme, accounts, base currency and logout.
+ * An overview, then one card per subject; anything longer opens on its own page.
  */
 export function ProfilePage({ navigate }: PageProps) {
   const { user, signOut } = useAuth();
   const profile = useFinance((s) => s.profile);
   const avatarUrl = useFinance((s) => s.avatarUrl);
-  const accountCount = useFinance((s) => s.accounts.filter((a) => a.archivedAt === null).length);
+  const allAccounts = useFinance((s) => s.accounts);
+  const accounts = useMemo(() => allAccounts.filter((a) => a.archivedAt === null), [allAccounts]);
+  const categoryCount = useFinance((s) => s.categories.filter((c) => c.archivedAt === null).length);
+  const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
+  const rates = useFinance((s) => s.rates);
+  const excluded = useUiPreferences((p) => p.excludedAccountIds);
+  const mutedCount = useUiPreferences((p) => p.mutedTopics.length);
+  const hidesBalances = useUiPreferences((p) => p.hideBalances);
+  const { lock } = useLock();
+  const { balance } = useBalanceText();
+  const transactions = useCloudQuery('transaction-count', countTransactions);
+  const counted = accountsInTotal(accounts, excluded);
+  const total = totalInBase(counted.map((a) => ({ amountMinor: a.balanceMinor, currency: a.currency })), base, rates.quotes);
   const [theme, setTheme] = useThemePreference();
   const sync = useSyncStatus();
   const unsynced = sync.pending + sync.failed.length;
@@ -62,15 +93,6 @@ export function ProfilePage({ navigate }: PageProps) {
     setTheme(next);
     if (profile && profile.themePreference !== next) {
       saveProfile({ themePreference: next }).catch((error: unknown) => showToast(errorMessage(error), 'error'));
-    }
-  };
-
-  const changeAccent = (hex: string | null) => {
-    setAccentColor(hex);
-    if (profile && profile.accentColor !== hex) {
-      saveProfile({ accentColor: hex })
-        .then(() => showToast(hex ? 'Accent colour updated' : 'Back to FinTrack green'))
-        .catch((error: unknown) => showToast(errorMessage(error), 'error'));
     }
   };
 
@@ -98,15 +120,15 @@ export function ProfilePage({ navigate }: PageProps) {
 
   const saveName = async () => {
     const next = nameDraft.trim();
-    if (!next) return setNameError('Enter your name.');
-    if (next.length > 120) return setNameError('Keep it under 120 characters.');
+    if (!next) return setNameError(refuse('Enter your name.'));
+    if (next.length > 120) return setNameError(refuse('Keep it under 120 characters.'));
     setBusy('name');
     try {
       await saveProfile({ fullName: next });
       setNameOpen(false);
       showToast('Name updated');
     } catch (error) {
-      setNameError(errorMessage(error));
+      setNameError(refuse(errorMessage(error)));
     } finally {
       setBusy(null);
     }
@@ -140,7 +162,8 @@ export function ProfilePage({ navigate }: PageProps) {
             id: 'person',
             title: 'Your details',
             content: (
-              <section className="card profile-card">
+              <section className="card">
+                <div className="profile-card">
                 <button
                   type="button"
                   className="profile-card__photo"
@@ -172,19 +195,52 @@ export function ProfilePage({ navigate }: PageProps) {
                   <p className="profile-card__email">{email}</p>
                   <p className="profile-card__meta">Joined {formatJoined(profile?.joinedAt ?? user?.createdAt ?? '')}</p>
                 </div>
+                </div>
+                <div className="profile-overview">
+                  <Facts
+                    row
+                    testId="profile-overview"
+                    items={[
+                      { label: 'Accounts', value: accounts.length },
+                      { label: 'Transactions', value: transactions.data === null ? '…' : transactions.data.toLocaleString('en-IN') },
+                      { label: 'Balance', value: total.hasValue && counted.length > 0 ? balance(total.totalMinor, base) : '—' },
+                    ]}
+                  />
+                </div>
               </section>
+            ),
+          },
+          {
+            id: 'general',
+            title: 'General',
+            content: (
+              <SettingsSection title="General">
+                <div className="settings-row">
+                  <span className="tx-row__icon">
+                    <Landmark size={20} aria-hidden="true" />
+                  </span>
+                  <label className="settings-row__label" htmlFor={currencyId}>
+                    Base currency
+                  </label>
+                  <div className="settings-row__control">
+                    <CurrencySelect id={currencyId} value={base} onChange={(code) => void changeCurrency(code)} disabled={!profile || busy === 'currency'} compact ariaLabel="Base currency" testId="base-currency" />
+                  </div>
+                </div>
+                <SettingsLink icon={Tags} label="Categories" value={categoryCount || undefined} onOpen={() => navigate({ name: 'categories' })} testId="open-categories" />
+                <SettingsLink icon={Bell} label="Notifications" value={mutedCount === 0 ? 'On' : mutedCount === NOTIFICATION_TOPICS.length ? 'Off' : 'Some'} onOpen={() => navigate({ name: 'notification-settings' })} testId="open-notification-settings" />
+                <SettingsLink icon={RefreshCw} label="Sync" value={sync.failed.length > 0 ? 'Failed' : sync.pending > 0 ? `${sync.pending} waiting` : 'Up to date'} onOpen={() => navigate({ name: 'sync' })} testId="open-sync" />
+                <GoogleConnection />
+                <InstallRow />
+              </SettingsSection>
             ),
           },
           {
             id: 'appearance',
             title: 'Appearance',
             content: (
-              <section className="card" aria-labelledby="theme-heading">
-                <h2 id="theme-heading" className="card__title">
-                  Appearance
-                </h2>
+              <SettingsSection title="Appearance">
                 <Segmented
-                  labelledBy="theme-heading"
+                  label="Light or dark"
                   testPrefix="theme-"
                   value={theme}
                   onChange={changeTheme}
@@ -200,46 +256,64 @@ export function ProfilePage({ navigate }: PageProps) {
                     };
                   })}
                 />
-                <h3 className="card__subtitle">Accent colour</h3>
-                <AccentPicker onSave={changeAccent} disabled={!profile} />
+                <SettingsLink
+                  icon={Palette}
+                  label="Custom theme"
+                  value={
+                    <span className="theme-dots" aria-hidden="true">
+                      <i />
+                      <i />
+                    </span>
+                  }
+                  onOpen={() => navigate({ name: 'theme' })}
+                  testId="open-theme"
+                />
+              </SettingsSection>
+            ),
+          },
+          {
+            id: 'accounts',
+            title: 'Manage accounts',
+            content: (
+              <section className="card settings-section" aria-label="Manage accounts">
+                <div className="card__header">
+                  <h2 className="card__title">Manage accounts</h2>
+                  <button type="button" className="link-button" onClick={() => navigate({ name: 'accounts' })} data-testid="manage-accounts">
+                    Manage
+                  </button>
+                </div>
+                <div className="list">
+                  {accounts.map((account) => (
+                    <AccountRow key={account.id} account={account} onOpen={() => navigate({ name: account.kind === 'credit_card' ? 'card' : 'account', id: account.id })} />
+                  ))}
+                </div>
+                <SettingsLink icon={Plus} label="Add account" onOpen={() => navigate({ name: 'account-new' })} testId="profile-add-account" />
               </section>
             ),
           },
-          { id: 'sync', title: 'Sync', content: <SyncPanel /> },
           {
-            id: 'settings',
-            title: 'Settings',
+            id: 'security',
+            title: 'Security',
             content: (
-              <section className="card settings-list">
-                <button type="button" className="settings-row" onClick={() => navigate({ name: 'accounts' })} data-testid="manage-accounts">
-                  <span className="tx-row__icon">
-                    <WalletCards size={18} aria-hidden="true" />
-                  </span>
-                  <span className="settings-row__label">Accounts</span>
-                  <span className="settings-row__value">{accountCount || ''}</span>
-                  <ChevronRight size={18} aria-hidden="true" className="settings-row__chevron" />
-                </button>
-                <div className="settings-row">
-                  <span className="tx-row__icon tx-row__icon--income">
-                    <Landmark size={18} aria-hidden="true" />
-                  </span>
-                  <label className="settings-row__label" htmlFor={currencyId}>
-                    Base currency
-                    <span className="settings-row__hint">Totals are shown in this currency</span>
-                  </label>
-                  <div className="settings-row__control">
-                    <CurrencySelect id={currencyId} value={profile?.baseCurrency ?? 'INR'} onChange={(code) => void changeCurrency(code)} disabled={!profile || busy === 'currency'} compact ariaLabel="Base currency" testId="base-currency" />
-                  </div>
-                </div>
-                <GoogleConnection />
-                <InstallRow />
-              </section>
+              <SettingsSection title="Security">
+                <SettingsLink icon={LockKeyhole} label="PIN and privacy" value={lock?.app || (lock && lock.tabs.length > 0) || hidesBalances ? 'On' : 'Off'} onOpen={() => navigate({ name: 'security' })} testId="open-security" />
+              </SettingsSection>
+            ),
+          },
+          {
+            id: 'feedback',
+            title: 'Feedback',
+            content: (
+              <SettingsSection title="Feedback">
+                <SettingsLink icon={Star} label="Rate and suggest" onOpen={() => navigate({ name: 'feedback' })} testId="open-feedback" />
+              </SettingsSection>
             ),
           },
         ]}
       />
 
-      <section className="card settings-list">
+      <section className="card settings-list" aria-label="Logins">
+        <LoginSwitcher />
         <button type="button" className="settings-row settings-row--danger" onClick={() => setLogoutOpen(true)} data-testid="sign-out">
           <LogOut size={18} aria-hidden="true" />
           <span className="settings-row__label">Log out</span>
@@ -310,8 +384,8 @@ export function ProfilePage({ navigate }: PageProps) {
         title="Log out of FinTrack?"
         description={
           unsynced > 0
-            ? `${changesText(unsynced)} on this device haven’t synced yet. They stay saved here and sync the next time you sign in on this device.`
-            : 'You’ll be signed out on this device. Your data stays saved in your account; the offline copy on this device is removed.'
+            ? `${changesText(unsynced)} not synced yet. They stay here and sync when you sign in again.`
+            : 'Your data stays saved in your account.'
         }
         confirmLabel="Log out"
         icon={<LogOut size={24} aria-hidden="true" />}

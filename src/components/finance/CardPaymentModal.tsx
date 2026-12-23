@@ -11,6 +11,10 @@ import { addMinor, formatMoney, parseAmount, toDecimalString } from '../../utils
 import { Modal } from '../Modal';
 import { DateField } from '../ui/DateField';
 import { AccountCarousel } from './AccountPicker';
+import { refuse } from '../../utils/shake';
+import { WalletCards } from 'lucide-react';
+import { EmptyNote } from '../EmptyNote';
+import { AmountInput } from '../ui/AmountInput';
 
 /**
  * Record (or edit) a card payment: choose the source account, enter the amount, confirm.
@@ -59,7 +63,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
 
   const save = async () => {
     const problem = check();
-    if (problem || !source || !parsed.ok) return setError(problem);
+    if (problem || !source || !parsed.ok) return setError(refuse(problem));
     if (!confirming) return setConfirming(true);
     const payment = { cardId: card.account.id, fromAccountId: source.id, amountMinor: parsed.amountMinor, fromAmountMinor: parsedFrom?.ok ? parsedFrom.amountMinor : null, occurredOn: date, notes };
     const key = JSON.stringify(payment);
@@ -71,7 +75,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
       showToast(previous ? 'Payment updated' : 'Payment recorded');
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(refuse(errorMessage(cause)));
       setConfirming(false);
     } finally {
       setBusy(false);
@@ -80,7 +84,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
 
   const id = (n: string) => `${fid}-${n}`;
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={previous ? 'Edit card payment' : `Pay ${card.account.name}`} description={`Outstanding: ${formatMoney(Math.max(0, owed), c)}. Partial or full payments; not more than what is owed.`} placement="top">
+    <Modal isOpen={isOpen} onClose={onClose} title={previous ? 'Edit card payment' : `Pay ${card.account.name}`} description={`Outstanding: ${formatMoney(Math.max(0, owed), c)}`} placement="top">
       <form
         className="form"
         onSubmit={(event) => {
@@ -94,7 +98,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
             Pay from
           </span>
           {sources.length === 0 ? (
-            <p className="inline-note">No cash or bank account yet. Add one from Home, Total balance.</p>
+            <EmptyNote row icon={WalletCards} text="No cash or bank account yet. Add one first." />
           ) : (
             <AccountCarousel accounts={sources} selectedId={fromId || null} onSelect={(next) => (setFromId(next), setConfirming(false))} labelledBy={id('from')} testId="pay-from" />
           )}
@@ -103,7 +107,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
           <label htmlFor={id('amount')} className="field__label">
             Amount ({c})
           </label>
-          <input id={id('amount')} className="field__input" inputMode="decimal" value={amount} onChange={(e) => (setAmount(e.target.value), setConfirming(false))} data-autofocus data-testid="pay-amount" />
+          <AmountInput id={id('amount')} className="field__input" value={amount} onValue={(text) => (setAmount(text), setConfirming(false))} data-autofocus data-testid="pay-amount" />
           {owed > 0 && (
             <button type="button" className="link-button" onClick={() => (setAmount(toDecimalString(owed, c)), setConfirming(false))}>
               Pay full {formatMoney(owed, c)}
@@ -115,7 +119,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
             <label htmlFor={id('fromAmount')} className="field__label">
               Amount taken from {source.name} ({source.currency})
             </label>
-            <input id={id('fromAmount')} className="field__input" inputMode="decimal" value={fromAmount} onChange={(e) => (setFromAmount(e.target.value), setConfirming(false))} />
+            <AmountInput id={id('fromAmount')} className="field__input" value={fromAmount} onValue={(text) => (setFromAmount(text), setConfirming(false))} />
           </div>
         )}
         <div className="field">
@@ -126,7 +130,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
         </div>
         {confirming && source && parsed.ok && (
           <p className="inline-note" role="status" data-testid="pay-confirm-text">
-            {formatMoney(parsedFrom?.ok ? parsedFrom.amountMinor : parsed.amountMinor, source.currency)} leaves {source.name}; {card.account.name} owes {formatMoney(Math.max(0, owed - parsed.amountMinor), c)} after this. Not counted as spending.
+            {formatMoney(parsedFrom?.ok ? parsedFrom.amountMinor : parsed.amountMinor, source.currency)} from {source.name}. {card.account.name} will owe {formatMoney(Math.max(0, owed - parsed.amountMinor), c)}.
           </p>
         )}
         {error && (

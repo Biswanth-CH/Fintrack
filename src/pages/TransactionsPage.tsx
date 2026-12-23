@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Filter, Pencil, ReceiptText, Trash2, X } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { SearchExpand } from '../components/motion/SearchExpand';
+import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow } from '../components/motion/SwipeRow';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { formatDay } from '../components/finance/format';
@@ -13,9 +14,10 @@ import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
 import { todayKey } from '../domain/ledger';
 import { DEFAULT_FILTERS, hasActiveFilters, SORT_LABELS, type SortOrder, type TransactionFilters, type TypeFilter } from '../domain/transactionQuery';
 import { errorMessage } from '../services/cloud/cloudErrors';
-import { mergePending } from '../domain/localQuery';
+import { mergePending, queryLocal } from '../domain/localQuery';
 import { newId } from '../lib/ids';
-import { deleteTransaction, useFinance } from '../store/financeStore';
+import { deleteTransaction, getFinanceState, useFinance } from '../store/financeStore';
+import { lastSeen } from '../store/freshness';
 import { loadHistoryPage } from '../store/history';
 import { showToast } from '../store/toastStore';
 import type { TransactionListItem } from '../types/finance';
@@ -38,6 +40,14 @@ const EDITABLE: ReadonlySet<string> = new Set(['income', 'expense', 'transfer', 
 /** Filters survive moving to a transaction and back (module state, not persisted). */
 let rememberedFilters: TransactionFilters = DEFAULT_FILTERS;
 
+const listKey = (userId: string | null, filters: TransactionFilters) => `history:${userId ?? ''}:${JSON.stringify(filters)}`;
+
+/** What the list can show before the server answers: the page seen last, else the latest rows the app holds. */
+function firstRows(): TransactionListItem[] {
+  const { userId, recent } = getFinanceState();
+  return lastSeen.get<TransactionListItem[]>(listKey(userId, rememberedFilters)) ?? queryLocal(recent, rememberedFilters, 0).items;
+}
+
 export function TransactionsPage({ navigate }: PageProps) {
   const revision = useFinance((s) => s.revision);
   const userId = useFinance((s) => s.userId);
@@ -45,7 +55,7 @@ export function TransactionsPage({ navigate }: PageProps) {
   const [filters, setFilters] = useState<TransactionFilters>(rememberedFilters);
   const [searchText, setSearchText] = useState(rememberedFilters.search);
   const [showFilters, setShowFilters] = useState(rememberedFilters.from !== null || rememberedFilters.to !== null || rememberedFilters.categoryId !== null);
-  const [items, setItems] = useState<TransactionListItem[]>([]);
+  const [items, setItems] = useState<TransactionListItem[]>(firstRows);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -76,6 +86,7 @@ export function TransactionsPage({ navigate }: PageProps) {
       .then(({ items: rows, hasMore: more, fromCache: cached }) => {
         setFromCache(cached);
         if (mine !== request.current) return;
+        lastSeen.set(listKey(userId, filters), rows);
         setItems(rows);
         setHasMore(more);
         setPage(0);
@@ -194,7 +205,7 @@ export function TransactionsPage({ navigate }: PageProps) {
 
       {fromCache && (
         <p className="inline-note" role="status" data-testid="tx-offline-note">
-          Offline: showing transactions saved on this device. Older ones appear when you’re back online.
+          Offline. Older transactions show when you’re back online.
         </p>
       )}
 
@@ -204,7 +215,7 @@ export function TransactionsPage({ navigate }: PageProps) {
           <EmptyState
             icon={<ReceiptText size={28} aria-hidden="true" />}
             title={hasActiveFilters(filters) ? 'No matches' : 'No transactions yet'}
-            message={hasActiveFilters(filters) ? 'Try a different search or filter.' : 'Everything you add appears here, newest first.'}
+            message={hasActiveFilters(filters) ? 'Try a different search or filter.' : 'Add your first one.'}
             action={
               hasActiveFilters(filters) ? undefined : (
                 <button type="button" className="button button--primary" onClick={() => navigate({ name: 'add' })} aria-label="Add transaction">
@@ -215,6 +226,8 @@ export function TransactionsPage({ navigate }: PageProps) {
           />
         </section>
       ) : (
+        <div className="hinted">
+        <SwipeHint on="transaction" />
         <section className="card list--swipe cascade" aria-busy={loading} data-testid="tx-list">
           {shown.map((item, index) => {
             const previous = shown[index - 1];
@@ -236,6 +249,7 @@ export function TransactionsPage({ navigate }: PageProps) {
             );
           })}
         </section>
+        </div>
       )}
       </SkeletonHandoff>
 
@@ -247,7 +261,7 @@ export function TransactionsPage({ navigate }: PageProps) {
       <ConfirmDialog
         isOpen={deleting !== null}
         title="Delete this transaction?"
-        description="Balances and totals update right away. The record is kept in the audit history."
+        description="Balances and totals will change."
         confirmLabel="Delete"
         destructive
         onCancel={cancelDelete}

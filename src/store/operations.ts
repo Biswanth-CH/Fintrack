@@ -2,6 +2,7 @@ import { entryEffect, monthRange, todayKey, type AccountWithBalance, type ValidE
 import * as accountsApi from '../services/cloud/accountService';
 import * as cardsApi from '../services/cloud/cardService';
 import * as categoriesApi from '../services/cloud/categoryService';
+import * as feedbackApi from '../services/cloud/feedbackService';
 import * as notificationsApi from '../services/cloud/notificationService';
 import * as plansApi from '../services/cloud/planService';
 import * as profileApi from '../services/cloud/profileService';
@@ -451,6 +452,14 @@ export const OPERATIONS = {
     run: ({ id }) => notificationsApi.deleteNotification(id),
   }),
 
+  'feedback.send': define<{ input: feedbackApi.NewFeedback }>({
+    entityType: 'feedback',
+    entityId: (p) => p.input.id,
+    ledger: false,
+    apply: () => ({}),
+    run: ({ input }) => feedbackApi.sendFeedback(input),
+  }),
+
   'budget.set': define<{ input: plansApi.BudgetInput; expectedVersion: number | null }>({
     entityType: 'budget',
     entityId: (p) => p.input.categoryId,
@@ -652,6 +661,7 @@ export const OPERATION_LABEL: Record<OpType, string> = {
   'category.archive': 'Deleted category',
   'notification.read': 'Notifications read',
   'notification.delete': 'Deleted notification',
+  'feedback.send': 'Feedback',
   'budget.set': 'Budget',
   'budget.delete': 'Removed budget',
   'goal.save': 'Savings goal',

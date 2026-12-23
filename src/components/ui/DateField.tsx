@@ -5,6 +5,7 @@ import { addDays } from '../../domain/plans';
 import { dayKey, firstDayOfWeek, monthCells, monthOf, shiftMonth } from '../../utils/calendar';
 import { formatDay } from '../finance/format';
 import { Popover } from './Popover';
+import { formatDate } from '../../utils/intl';
 
 interface DateFieldProps {
   id?: string;
@@ -71,9 +72,9 @@ export function DateField({ id, value, onChange, min, max, optional = false, inv
     setShown(monthOf(next));
   };
 
-  const title = new Date(shown.year, shown.month - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const title = formatDate(new Date(shown.year, shown.month - 1, 1), { month: 'long', year: 'numeric' });
   // 1 January 2023 was a Sunday.
-  const weekdays = Array.from({ length: 7 }, (_, index) => new Date(2023, 0, 1 + ((weekStart + index) % 7)).toLocaleDateString(undefined, { weekday: 'narrow' }));
+  const weekdays = Array.from({ length: 7 }, (_, index) => formatDate(new Date(2023, 0, 1 + ((weekStart + index) % 7)), { weekday: 'narrow' }));
   const text = valid ? formatDay(value, today) : '';
 
   return (
@@ -128,7 +129,7 @@ export function DateField({ id, value, onChange, min, max, optional = false, inv
                       tabIndex={day === cursor ? 0 : -1}
                       aria-pressed={day === value}
                       aria-current={day === today ? 'date' : undefined}
-                      aria-label={new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                      aria-label={formatDate(new Date(`${day}T00:00:00`), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                       data-day={day}
                     >
                       {Number(day.slice(8))}
@@ -153,7 +154,7 @@ export function DateField({ id, value, onChange, min, max, optional = false, inv
                       }}
                       data-month={index + 1}
                     >
-                      {new Date(shown.year, index, 1).toLocaleDateString(undefined, { month: 'short' })}
+                      {formatDate(new Date(shown.year, index, 1), { month: 'short' })}
                     </button>
                   );
                 })}

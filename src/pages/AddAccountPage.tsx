@@ -20,6 +20,8 @@ import { showToast } from '../store/toastStore';
 import { CURRENCIES, DEFAULT_CURRENCY } from '../utils/currencies';
 import { formatMoney, parseAmount, toDecimalString } from '../utils/money';
 import type { PageProps } from './pageProps';
+import { refuse } from '../utils/shake';
+import { AmountInput } from '../components/ui/AmountInput';
 
 type NewKind = 'bank' | 'wallet' | 'cash';
 const KINDS: { value: NewKind; label: string }[] = [
@@ -72,7 +74,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
   const nameId = useId();
   const openingId = useId();
   const formId = useId();
-  const budgetLinesActive = lines.filter((line) => line.category.archivedAt === null);
+  const budgetLinesActive = lines.filter((line) => line.category.archivedAt === null && !line.members);
   const monthIncome = incomeIn(baseCurrency);
 
   const rowFor = (categoryId: string): BudgetRow => {
@@ -91,7 +93,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
     else if (existingNames.includes(trimmed.toLowerCase())) next.name = 'You already have an account with this name.';
     const amount = opening.trim() === '' ? ({ ok: true, amountMinor: 0 } as const) : parseAmount(opening, currency, { allowZero: true });
     if (!amount.ok) next.opening = amount.error;
-    setErrors(next);
+    setErrors(refuse(next));
     return Object.keys(next).length === 0 && amount.ok ? { ok: true, trimmed, openingMinor: amount.amountMinor } : { ok: false };
   };
 
@@ -112,7 +114,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
       if (!budgetIds.current.has(categoryId)) budgetIds.current.set(categoryId, newId());
       result.push({ id: budgetIds.current.get(categoryId) ?? newId(), categoryId, currency: budgetCurrency, rule: parsed.rule });
     }
-    setErrors(next);
+    setErrors(refuse(next));
     return Object.keys(next).length === 0 ? result : null;
   };
 
@@ -129,7 +131,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
       if (goal.dueOn && !isValidDateKey(goal.dueOn)) next[`goal:${goal.key}:due`] = 'Choose a valid date.';
       if (target.ok && saved.ok && goal.name.trim()) result.push({ id: goal.key, name: goal.name.trim(), targetMinor: target.amountMinor, dueOn: goal.dueOn || null, startingMinor: saved.amountMinor });
     }
-    setErrors(next);
+    setErrors(refuse(next));
     return Object.keys(next).length === 0 ? result : null;
   };
 
@@ -151,7 +153,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
       showToast(`${details.trimmed} added`);
       navigate({ name: 'account', id: ids.current.account }, { replace: true });
     } catch (error) {
-      setErrors({ form: errorMessage(error) });
+      setErrors(refuse({ form: errorMessage(error) }));
     } finally {
       setSaving(false);
     }
@@ -217,7 +219,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
           }}
           noValidate
         >
-          <CardLook account={{ id: ids.current.account, kind, name: name.trim() || 'New account' }} look={look} onChange={setLook} label="Balance" value={openingPreview.ok ? formatMoney(openingPreview.amountMinor, currency) : formatMoney(0, currency)} />
+          <CardLook account={{ id: ids.current.account, kind, name: name.trim() || 'New account', currency }} look={look} onChange={setLook} label="Balance" value={openingPreview.ok ? formatMoney(openingPreview.amountMinor, currency) : formatMoney(0, currency)} />
           <div className="field">
             <span className="field__label">Type</span>
             <Segmented
@@ -234,7 +236,6 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
                 ),
               }))}
             />
-            <span className="field__hint">Credit cards are added from the Credit cards section.</span>
           </div>
           <div className="field">
             <label htmlFor={nameId} className="field__label">
@@ -247,8 +248,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
             <label htmlFor={openingId} className="field__label">
               Opening balance ({currency})
             </label>
-            <input id={openingId} className="field__input" inputMode="decimal" placeholder={formatMoney(0, currency)} value={opening} onChange={(e) => setOpening(e.target.value)} aria-invalid={Boolean(errors.opening)} data-testid="account-opening" />
-            <span className="field__hint">What the account holds today. It is recorded as an opening-balance entry, not income.</span>
+            <AmountInput id={openingId} className="field__input" placeholder={formatMoney(0, currency)} value={opening} onValue={(text) => setOpening(text)} aria-invalid={Boolean(errors.opening)} data-testid="account-opening" />
             {errors.opening && <span className="field__error">{errors.opening}</span>}
           </div>
           <FormFooter>
@@ -267,7 +267,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
           <section className="card">
             <h2 className="card__title">Monthly budgets</h2>
             <p className="card__text">
-              Optional. Set a fixed {baseCurrency} limit or a percentage of monthly income per category. Budgets cover all your accounts. This month’s income so far: {formatMoney(monthIncome, baseCurrency)}.
+              Optional. Income this month: {formatMoney(monthIncome, baseCurrency)}
             </p>
             <div className="list">
               {budgetLinesActive.map((line) => {
@@ -280,13 +280,12 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
                       <CategoryBadge icon={line.category.icon} size={16} /> {line.category.name}
                     </span>
                     <div className="plan-row__inputs">
-                      <input
+                      <AmountInput
                         className="field__input"
-                        inputMode="decimal"
                         aria-label={`${line.category.name} budget`}
                         placeholder={row.mode === 'fixed' ? 'Amount' : 'Percent'}
                         value={row.text}
-                        onChange={(e) => setBudgetRows((all) => ({ ...all, [line.category.id]: { ...row, text: e.target.value } }))}
+                        onValue={(text) => setBudgetRows((all) => ({ ...all, [line.category.id]: { ...row, text } }))}
                       />
                       <Segmented
                         className="segmented--compact"
@@ -329,7 +328,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
         <>
           <section className="card">
             <h2 className="card__title">Savings goals</h2>
-            <p className="card__text">Optional. Goals are saved in {name.trim() || 'this account'} ({currency}). Add as many as you like.</p>
+            <p className="card__text">Optional. Saved in {name.trim() || 'this account'} ({currency})</p>
             {goals.map((goal, index) => {
               const err = (field: string) => errors[`goal:${goal.key}:${field}`];
               const update = (patch: Partial<GoalRow>) => setGoals((all) => all.map((g) => (g.key === goal.key ? { ...g, ...patch } : g)));
@@ -339,8 +338,8 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
                   <input className="field__input" aria-label="Goal name" placeholder="Goal name" maxLength={60} value={goal.name} onChange={(e) => update({ name: e.target.value })} />
                   {err('name') && <span className="field__error">{err('name')}</span>}
                   <div className="field-pair">
-                    <input className="field__input" aria-label="Target amount" inputMode="decimal" placeholder={`Target (${currency})`} value={goal.target} onChange={(e) => update({ target: e.target.value })} />
-                    <input className="field__input" aria-label="Already saved" inputMode="decimal" placeholder="Already saved" value={goal.saved} onChange={(e) => update({ saved: e.target.value })} />
+                    <AmountInput className="field__input" aria-label="Target amount" placeholder={`Target (${currency})`} value={goal.target} onValue={(text) => update({ target: text })} />
+                    <AmountInput className="field__input" aria-label="Already saved" placeholder="Already saved" value={goal.saved} onValue={(text) => update({ saved: text })} />
                   </div>
                   {(err('target') || err('saved')) && <span className="field__error">{err('target') ?? err('saved')}</span>}
                   <label className="field__label" htmlFor={`${goal.key}-due`}>

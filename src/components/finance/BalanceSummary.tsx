@@ -4,14 +4,16 @@ import { totalInBase, type AccountWithBalance } from '../../domain/ledger';
 import { accountsInTotal } from '../../domain/uiPreferences';
 import type { RateSnapshot } from '../../services/cloud/exchangeRateService';
 import { useUiPreferences } from '../../store/uiPreferencesStore';
-import { formatMoney } from '../../utils/money';
+import { useBalanceText } from '../../hooks/useBalanceText';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
+import { formatDate } from '../../utils/intl';
 
 /**
  * Total of the accounts the person chose to count, in the base currency; honest about left-out
  * accounts and missing or stale rates. Every screen that shows a total uses this, so they agree.
  */
-export function BalanceSummary({ accounts, baseCurrency, rates, label = 'Total balance' }: { accounts: readonly AccountWithBalance[]; baseCurrency: string; rates: RateSnapshot; label?: ReactNode }) {
+export function BalanceSummary({ accounts, baseCurrency, rates, label = 'Total balance', action }: { action?: ReactNode; accounts: readonly AccountWithBalance[]; baseCurrency: string; rates: RateSnapshot; label?: ReactNode }) {
+  const { balance } = useBalanceText();
   const excluded = useUiPreferences((p) => p.excludedAccountIds);
   const all = accountsInTotal(accounts, []);
   const counted = accountsInTotal(accounts, excluded);
@@ -25,9 +27,10 @@ export function BalanceSummary({ accounts, baseCurrency, rates, label = 'Total b
             {counted.length === 0 ? 'None counted' : counted.length === all.length ? `${all.length} account${all.length === 1 ? '' : 's'}` : `${counted.length} of ${all.length} accounts`}
           </p>
         )}
+        {action}
       </div>
       {total.hasValue && counted.length > 0 ? (
-        <AnimatedNumber className="balance-summary__value" value={formatMoney(total.totalMinor, baseCurrency)} data-testid="total-balance" />
+        <AnimatedNumber className="balance-summary__value" value={balance(total.totalMinor, baseCurrency)} data-testid="total-balance" />
       ) : (
         <span className="balance-summary__value" data-testid="total-balance">
           —
@@ -40,7 +43,7 @@ export function BalanceSummary({ accounts, baseCurrency, rates, label = 'Total b
       )}
       {total.oldestRateDate && (
         <p className="balance-summary__note balance-summary__note--muted">
-          Converted with rates from {new Date(`${total.oldestRateDate}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+          Converted with rates from {formatDate(new Date(`${total.oldestRateDate}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' })}
           {rates.fromCache ? ' (saved on this device)' : ''}.
         </p>
       )}

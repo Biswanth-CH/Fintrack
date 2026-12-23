@@ -5,7 +5,7 @@ import { getTransaction, listTransactions } from '../services/cloud/transactionS
 import { cachedTransaction, cachedTransactions, cacheTransactions, kvGet, kvSet } from '../services/local/localDb';
 import type { TransactionListItem } from '../types/finance';
 import { getFinanceState } from './financeStore';
-import { AnswerCache, REPORT_FRESH_MS } from './freshness';
+import { AnswerCache, lastSeen, REPORT_FRESH_MS } from './freshness';
 
 const answers = new AnswerCache(REPORT_FRESH_MS);
 
@@ -57,13 +57,20 @@ export async function loadHistoryItem(id: string): Promise<{ item: TransactionLi
  * Generic offline fallback for read-only server queries (analytics, card activity, goal history):
  * the last successful answer for the same key is kept on this device and returned when offline.
  */
+const queryKey = (key: string) => `query:${getFinanceState().userId ?? 'anonymous'}:${key}`;
+
+/** The answer this visit already saw for a key, without waiting. */
+export function peekQuery<T>(key: string): T | undefined {
+  return lastSeen.get<T>(queryKey(key));
+}
+
 export async function cachedQuery<T>(key: string, load: () => Promise<T>): Promise<{ data: T; fromCache: boolean; savedAt: string | null }> {
-  const userId = getFinanceState().userId ?? 'anonymous';
-  const storageKey = `query:${userId}:${key}`;
+  const storageKey = queryKey(key);
   try {
     if (knownOffline()) throw offlineError();
     const { revision, loadedAt } = getFinanceState();
     const data = await answers.get(`${revision}|${loadedAt ?? ''}`, storageKey, load);
+    lastSeen.set(storageKey, data);
     void kvSet(storageKey, { savedAt: new Date().toISOString(), data });
     return { data, fromCache: false, savedAt: null };
   } catch (error) {

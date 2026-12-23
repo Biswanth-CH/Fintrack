@@ -12,7 +12,7 @@ import { PageHeader } from '../components/finance/PageHeader';
 import { TransactionForm } from '../components/finance/TransactionForm';
 import { rowAmount, rowTitle } from '../components/finance/TransactionRow';
 import { SkeletonBlock } from '../components/ui/Skeleton';
-import { PAYMENT_METHODS } from '../domain/ledger';
+import { paymentLabel } from '../domain/ledger';
 import { useTransaction } from '../hooks/useTransaction';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
@@ -20,6 +20,7 @@ import { deleteTransaction, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
+import { formatDate } from '../utils/intl';
 
 const KIND_NAME: Record<string, string> = {
   income: 'Income',
@@ -57,7 +58,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
   const goalChoices = arrived ? goals.filter((g) => g.currency === arrived.currency) : [];
   const chosenGoal = goals.find((g) => g.id === goalId) ?? null;
   const rows: [string, string][] = [
-    ['Date', new Date(`${item.occurredOn}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })],
+    ['Date', formatDate(new Date(`${item.occurredOn}T00:00:00`), { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })],
   ];
   if (item.kind === 'transfer' || item.kind === 'card_payment') {
     if (item.primary) rows.push(['From', item.primary.accountName], ['Sent', formatMoney(Math.abs(item.primary.amountMinor), item.primary.currency)]);
@@ -66,7 +67,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
   } else {
     if (item.primary) rows.push(['Account', item.primary.accountName]);
     if (item.categoryName) rows.push(['Category', item.categoryName]);
-    if (item.paymentMethod) rows.push(['Payment method', PAYMENT_METHODS.find((m) => m.value === item.paymentMethod)?.label ?? item.paymentMethod]);
+    if (item.paymentMethod) rows.push(['Payment method', paymentLabel(item.paymentMethod)]);
   }
   if (item.notes) rows.push(['Notes', item.notes]);
   rows.push(['Recorded', formatTimestamp(item.createdAt)]);
@@ -104,7 +105,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
           </button>
         </div>
       ) : (
-        <p className="card__text">{item.kind === 'opening_balance' || item.kind === 'adjustment' ? 'Balance entries are corrected with a new balance adjustment from the account page.' : ''}</p>
+        <p className="card__text">{item.kind === 'opening_balance' || item.kind === 'adjustment' ? 'To correct this, adjust the balance in the account.' : ''}</p>
       )}
       {goalChoices.length > 0 && (
         <section className="card" aria-labelledby="goal-link-heading">
@@ -124,7 +125,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
       <ConfirmDialog
         isOpen={confirmOpen}
         title="Delete this transaction?"
-        description="Balances and totals update right away. The record is kept in the audit history."
+        description="Balances and totals will change."
         confirmLabel="Delete"
         destructive
         onCancel={() => setConfirmOpen(false)}

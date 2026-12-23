@@ -37,7 +37,7 @@ export function TransactionRow({ item, onOpen, showDate = true }: { item: Transa
   const content = (
     <>
       {isMove || item.kind === 'adjustment' || item.kind === 'opening_balance' ? (
-        <span className="tx-row__icon">{isMove ? <ArrowLeftRight size={18} aria-hidden="true" /> : <Scale size={18} aria-hidden="true" />}</span>
+        <span className="tx-row__icon">{isMove ? <ArrowLeftRight size={20} aria-hidden="true" /> : <Scale size={20} aria-hidden="true" />}</span>
       ) : (
         <CategoryBadge icon={item.categoryIcon} />
       )}

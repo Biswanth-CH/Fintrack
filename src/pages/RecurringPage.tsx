@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Pause, Pencil, Play, Plus, Repeat, Trash2 } from 'lucide-react';
+import { CalendarClock, Pause, Pencil, Play, Plus, Repeat, Trash2, TrendingUp } from 'lucide-react';
+import { EmptyNote } from '../components/EmptyNote';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
 import { CardHead } from '../components/finance/CardHead';
@@ -8,6 +9,7 @@ import { formatDay } from '../components/finance/format';
 import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
 import { ScheduleRow } from '../components/finance/ScheduleRow';
+import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow } from '../components/motion/SwipeRow';
 import { todayKey } from '../domain/ledger';
 import { recurringOverview } from '../domain/plans';
@@ -46,7 +48,9 @@ export function RecurringPage({ navigate, goBack }: PageProps) {
           </button>
         </div>
         {list.length === 0 ? (
-          <p className="inline-note">{empty}</p>
+          <div className="card">
+            <EmptyNote row icon={kind === 'income' ? TrendingUp : CalendarClock} text={empty} />
+          </div>
         ) : (
           <div className="card list--swipe cascade">
             {list.map((s) => (
@@ -71,6 +75,7 @@ export function RecurringPage({ navigate, goBack }: PageProps) {
   return (
     <div className="page">
       <PageHeader title="Recurring" onBack={goBack} onRearrange={editing ? undefined : () => setEditing(true)} />
+      {!editing && schedules.length > 0 && <SwipeHint on="schedule" />}
       <CustomCards
         screen="recurring"
         editing={editing}
@@ -79,7 +84,7 @@ export function RecurringPage({ navigate, goBack }: PageProps) {
           {
             id: 'summary', title: 'Summary', content: schedules.length === 0 ? (
               <section className="card">
-                <EmptyState icon={<Repeat size={28} aria-hidden="true" />} title="Nothing recurring yet" message="Add a salary or a monthly bill. Each run records a transaction in FinTrack; it does not move money at your bank." />
+                <EmptyState icon={<Repeat size={28} aria-hidden="true" />} title="Nothing recurring yet" message="Add a salary or a monthly bill." />
               </section>
             ) : (
               <section ref={overviewRef} className="card summary" aria-label="Summary">
@@ -96,13 +101,13 @@ export function RecurringPage({ navigate, goBack }: PageProps) {
             ),
           },
           { id: 'income', title: 'Recurring income', content: group('Recurring income', 'income', 'Salary, rent received, interest…') },
-          { id: 'payments', title: 'Automatic payments', content: group('Automatic payments', 'expense', 'Rent, subscriptions, EMIs… A payment is skipped, and you are told, if the account cannot cover it.') },
+          { id: 'payments', title: 'Automatic payments', content: group('Automatic payments', 'expense', 'Rent, subscriptions, EMIs…') },
         ]}
       />
       <ConfirmDialog
         isOpen={deleting !== null}
         title={`Delete ${deleting?.name ?? 'schedule'}?`}
-        description="No more runs will happen. Transactions it already recorded stay in your history."
+        description="Past transactions stay in your history."
         confirmLabel="Delete schedule"
         destructive
         onCancel={() => setDeleting(null)}

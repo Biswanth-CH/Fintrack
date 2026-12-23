@@ -6,7 +6,8 @@
  *  - Only GET requests to this site's own origin are handled. Supabase (data, signed image URLs,
  *    auth) and other sites are never touched or cached by it, so private data stays out.
  *  - Built files (hashed names) are cached at install and served cache-first.
- *  - Page loads are network-first with the cached app shell as the offline fallback.
+ *  - Page loads open the installed app shell, so the page and its files are always the same version
+ *    and start without waiting for the network.
  *  - A new version waits until the app sends SKIP_WAITING (after the user taps Update).
  */
 
@@ -34,7 +35,7 @@ const RUNTIME_CACHE = 'fintrack-runtime-v1';
 const RUNTIME_MAX_ENTRIES = 120;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE)));
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE.map((file) => new Request(file, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (event) => {
@@ -63,19 +64,9 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return; // Supabase and other origins: never cached here (private data)
   if (url.pathname.endsWith('/sw.js')) return;
 
-  // Page loads: fresh when online, the cached shell when offline.
+  // Page loads: this version's own shell. A newer version is offered by the app itself.
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            void caches.open(SHELL_CACHE).then((cache) => cache.put('./', copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('./', { cacheName: SHELL_CACHE }).then((cached) => cached || caches.match(request))),
-    );
+    event.respondWith(caches.match('./', { cacheName: SHELL_CACHE }).then((cached) => cached || fetch(request)));
     return;
   }
 

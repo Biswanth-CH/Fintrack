@@ -46,9 +46,9 @@ export function validateSupabaseConfig(rawUrl: string | undefined, rawKey: strin
 
   if (!publishableKey) problems.push('VITE_SUPABASE_PUBLISHABLE_KEY is not set.');
   else if (publishableKey.startsWith('sb_secret_')) {
-    problems.push('VITE_SUPABASE_PUBLISHABLE_KEY contains a SECRET key. Use the publishable key (sb_publishable_…) — never ship a secret key.');
+    problems.push('VITE_SUPABASE_PUBLISHABLE_KEY contains a SECRET key. Use the publishable key (sb_publishable_…). Never ship a secret key.');
   } else if (decodeJwtRole(publishableKey) === 'service_role') {
-    problems.push('VITE_SUPABASE_PUBLISHABLE_KEY contains a service-role key. Use the publishable key — never ship a service-role key.');
+    problems.push('VITE_SUPABASE_PUBLISHABLE_KEY contains a service-role key. Use the publishable key. Never ship a service-role key.');
   }
 
   return problems.length > 0 ? { ok: false, problems } : { ok: true, config: { url, publishableKey } };

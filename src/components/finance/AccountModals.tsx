@@ -6,12 +6,15 @@ import { errorMessage } from '../../services/cloud/cloudErrors';
 import { adjustBalance, removeAccount, updateAccount } from '../../store/financeStore';
 import { showToast } from '../../store/toastStore';
 import { updateUiPreferences } from '../../store/uiPreferencesStore';
+import { useBalanceText } from '../../hooks/useBalanceText';
 import { formatMoney, parseAmount, subtractMinor, toDecimalString } from '../../utils/money';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Modal } from '../Modal';
 import { useAccountStyle } from './BankCard';
 import { CardLook } from './CardLook';
 import { CurrencySelect } from './CurrencySelect';
+import { refuse } from '../../utils/shake';
+import { AmountInput } from '../ui/AmountInput';
 
 /** Account actions, shared by the account's own page and the swipe actions in Accounts. */
 interface AccountModalProps {
@@ -40,6 +43,7 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
   const [busy, setBusy] = useState(false);
   const fid = useId();
   const savedLook = useAccountStyle(account.id);
+  const { balance } = useBalanceText();
   const [look, setLook] = useState(savedLook);
   const latest = useRef({ account, savedLook });
   latest.current = { account, savedLook };
@@ -52,7 +56,7 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
   }, [isOpen]);
 
   const save = async () => {
-    if (!name.trim()) return setError('Give the account a name.');
+    if (!name.trim()) return setError(refuse('Give the account a name.'));
     setBusy(true);
     try {
       if (name.trim() !== account.name || currency !== account.currency) await updateAccount({ id: account.id, name, currency, expectedVersion: account.version }, newId());
@@ -60,7 +64,7 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
       onClose();
       showToast('Account updated');
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(refuse(errorMessage(cause)));
     } finally {
       setBusy(false);
     }
@@ -75,7 +79,7 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
           void save();
         }}
       >
-        <CardLook account={{ ...account, name: name.trim() || account.name }} look={look} onChange={setLook} label="Balance" value={formatMoney(account.balanceMinor, account.currency)} />
+        <CardLook account={{ ...account, name: name.trim() || account.name }} look={look} onChange={setLook} label="Balance" value={balance(account.balanceMinor, account.currency)} />
         <div className="field">
           <label htmlFor={`${fid}-name`} className="field__label">
             Name
@@ -89,8 +93,8 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
           <CurrencySelect id={`${fid}-currency`} value={currency} onChange={setCurrency} disabled={!canChangeCurrency(account)} />
           <span className="field__hint">
             {canChangeCurrency(account)
-              ? 'You can change the currency until the account has its first transaction.'
-              : 'This account already has transactions recorded in its currency, so the currency is locked. To use another currency, add a new account and transfer the money.'}
+              ? ''
+              : 'Locked, because this account has transactions.'}
           </span>
         </div>
         {error && (
@@ -130,8 +134,8 @@ export function AdjustBalanceModal({ account, isOpen, onClose }: AccountModalPro
 
   const save = async () => {
     const next = parseSignedAmount(balance, account.currency);
-    if (!next.ok) return setError(next.error);
-    if (next.amountMinor === account.balanceMinor) return setError('That is already the balance.');
+    if (!next.ok) return setError(refuse(next.error));
+    if (next.amountMinor === account.balanceMinor) return setError(refuse('That is already the balance.'));
     const key = `${next.amountMinor}|${note}`;
     if (operation.current.key !== key) operation.current = { id: newId(), key };
     setBusy(true);
@@ -141,14 +145,14 @@ export function AdjustBalanceModal({ account, isOpen, onClose }: AccountModalPro
       onClose();
       showToast('Balance adjusted');
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(refuse(errorMessage(cause)));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Adjust balance" description="Enter what the account actually holds. FinTrack records the difference as a balance adjustment, so your history stays complete." placement="top">
+    <Modal isOpen={isOpen} onClose={onClose} title="Adjust balance" description="Enter what it holds today." placement="top">
       <form
         className="form"
         onSubmit={(event) => {
@@ -160,7 +164,7 @@ export function AdjustBalanceModal({ account, isOpen, onClose }: AccountModalPro
           <label htmlFor={`${fid}-balance`} className="field__label">
             Actual balance ({account.currency})
           </label>
-          <input id={`${fid}-balance`} className="field__input" inputMode="decimal" value={balance} onChange={(e) => setBalance(e.target.value)} data-autofocus data-testid="adjust-input" />
+          <AmountInput id={`${fid}-balance`} className="field__input" value={balance} onValue={(text) => setBalance(text)} data-autofocus signed data-testid="adjust-input" />
           {parsed?.ok && parsed.amountMinor !== account.balanceMinor && (
             <span className="field__hint">
               Adjustment: {parsed.amountMinor > account.balanceMinor ? '+' : '−'}
@@ -201,12 +205,11 @@ export function removalBlock(account: AccountWithBalance): string | null {
 
 export function RemoveAccountDialog({ account, isOpen, onClose, onRemoved }: AccountModalProps & { onRemoved?: () => void }) {
   const removal = canRemoveAccount(account);
-  const isCard = account.kind === 'credit_card';
   const confirm = async () => {
     onClose();
     try {
       const outcome = await removeAccount(account.id, newId());
-      showToast(outcome === 'archived' ? `${account.name} removed. Its history is kept.` : `${account.name} deleted`);
+      showToast(outcome === 'archived' ? `${account.name} removed` : `${account.name} deleted`);
       onRemoved?.();
     } catch (cause) {
       showToast(errorMessage(cause), 'error');
@@ -218,8 +221,8 @@ export function RemoveAccountDialog({ account, isOpen, onClose, onRemoved }: Acc
       title={`Remove ${account.name}?`}
       description={
         removal.allowed && removal.outcome === 'archive'
-          ? `It disappears from your ${isCard ? 'cards' : 'accounts'} and forms. Its past transactions stay in your history and reports.`
-          : `This ${isCard ? 'card' : 'account'} has no activity, so it will be deleted.`
+          ? `Its past transactions stay in your history.`
+          : `It has no activity, so it will be deleted.`
       }
       confirmLabel="Remove"
       destructive

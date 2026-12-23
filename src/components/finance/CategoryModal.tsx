@@ -8,6 +8,8 @@ import { Modal } from '../Modal';
 import { iconFromName } from '../../utils/categoryLetter';
 import { IconPicker } from './IconPicker';
 import { CategoryBadge } from './icons';
+import { refuse } from '../../utils/shake';
+import { AmountInput } from '../ui/AmountInput';
 
 interface CategoryModalProps {
   isOpen: boolean;
@@ -53,12 +55,12 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
   const submit = async () => {
     if (saving) return;
     const trimmed = name.trim();
-    if (!trimmed) return setError('Give the category a name.');
-    if (trimmed.length > 40) return setError('Keep the name under 40 characters.');
+    if (!trimmed) return setError(refuse('Give the category a name.'));
+    if (trimmed.length > 40) return setError(refuse('Keep the name under 40 characters.'));
     const own = category?.id ?? created.current?.id;
-    if (existing.some((c) => c.id !== own && c.kind === kind && c.archivedAt === null && c.name.toLowerCase() === trimmed.toLowerCase())) return setError('You already have a category with this name.');
+    if (existing.some((c) => c.id !== own && c.kind === kind && c.archivedAt === null && c.name.toLowerCase() === trimmed.toLowerCase())) return setError(refuse('You already have a category with this name.'));
     const parsed = limit.trim() ? parseAmount(limit, currency) : null;
-    if (parsed && !parsed.ok) return setError(parsed.error);
+    if (parsed && !parsed.ok) return setError(refuse(parsed.error));
     setSaving(true);
     setError(null);
     try {
@@ -77,7 +79,7 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
       }
       onSaved(saved);
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(refuse(errorMessage(cause)));
     } finally {
       setSaving(false);
     }
@@ -109,9 +111,9 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
               Monthly limit in {currency} (optional)
             </label>
             {percentRule ? (
-              <p className="inline-note">This limit is {percentRule.basisPoints / 100}% of your income. Change it from Budgets.</p>
+              <p className="inline-note">{percentRule.basisPoints / 100}% of income. Change it in Budgets.</p>
             ) : (
-              <input id={`${fid}-limit`} className="field__input" inputMode="decimal" placeholder="No limit" value={limit} onChange={(e) => setLimit(e.target.value)} data-testid="category-limit" />
+              <AmountInput id={`${fid}-limit`} className="field__input" placeholder="No limit" value={limit} onValue={(text) => setLimit(text)} data-testid="category-limit" />
             )}
           </div>
         )}

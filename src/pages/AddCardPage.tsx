@@ -12,6 +12,8 @@ import { createCard, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
 import { formatMoney, parseAmount, subtractMinor } from '../utils/money';
 import type { PageProps } from './pageProps';
+import { refuse } from '../utils/shake';
+import { AmountInput } from '../components/ui/AmountInput';
 
 /** Add credit card: name, currency, limit, current outstanding, statement and due days, notes. */
 export function AddCardPage({ navigate, goBack }: PageProps) {
@@ -45,7 +47,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
     if (!statement.ok) next.statementDay = statement.error;
     const due = parseDay(dueDay);
     if (!due.ok) next.dueDay = due.error;
-    setErrors(next);
+    setErrors(refuse(next));
     if (Object.keys(next).length > 0 || !parsedLimit.ok || !parsedOwed.ok || !statement.ok || !due.ok) return;
     const input = { id: ids.current.card, name: trimmed, currency, creditLimitMinor: parsedLimit.amountMinor, outstandingMinor: parsedOwed.amountMinor, statementDay: statement.day, dueDay: due.day, notes };
     const key = JSON.stringify(input);
@@ -58,7 +60,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
       showToast(`${trimmed} added`);
       navigate({ name: 'card', id: ids.current.card }, { replace: true });
     } catch (cause) {
-      setErrors({ form: errorMessage(cause) });
+      setErrors(refuse({ form: errorMessage(cause) }));
     } finally {
       setSaving(false);
     }
@@ -80,7 +82,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
         }}
         noValidate
       >
-        <CardLook account={{ id: ids.current.card, kind: 'credit_card', name: name.trim() || 'New card' }} look={look} onChange={setLook} label="Available credit" value={formatMoney(available, currency)} />
+        <CardLook account={{ id: ids.current.card, kind: 'credit_card', name: name.trim() || 'New card', currency }} look={look} onChange={setLook} label="Available credit" value={formatMoney(available, currency)} />
         <div className="field">
           <label htmlFor={id('name')} className="field__label">
             Card name
@@ -99,14 +101,14 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
             <label htmlFor={id('limit')} className="field__label">
               Credit limit
             </label>
-            <input id={id('limit')} className="field__input" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} data-testid="card-limit" />
+            <AmountInput id={id('limit')} className="field__input" value={limit} onValue={(text) => setLimit(text)} data-testid="card-limit" />
             {errors.limit && <span className="field__error">{errors.limit}</span>}
           </div>
           <div className="field">
             <label htmlFor={id('owed')} className="field__label">
               Outstanding now
             </label>
-            <input id={id('owed')} className="field__input" inputMode="decimal" placeholder="0" value={outstanding} onChange={(e) => setOutstanding(e.target.value)} data-testid="card-outstanding" />
+            <AmountInput id={id('owed')} className="field__input" placeholder="0" value={outstanding} onValue={(text) => setOutstanding(text)} data-testid="card-outstanding" />
             {errors.outstanding && <span className="field__error">{errors.outstanding}</span>}
           </div>
         </div>
@@ -115,14 +117,14 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
             <label htmlFor={id('statement')} className="field__label">
               Statement day (optional)
             </label>
-            <input id={id('statement')} className="field__input" inputMode="numeric" placeholder="1–31" value={statementDay} onChange={(e) => setStatementDay(e.target.value)} />
+            <input id={id('statement')} className="field__input" inputMode="numeric" placeholder="1–31" value={statementDay} onChange={(e) => setStatementDay(e.target.value.replace(/\D/g, ''))} />
             {errors.statementDay && <span className="field__error">{errors.statementDay}</span>}
           </div>
           <div className="field">
             <label htmlFor={id('due')} className="field__label">
               Payment due day (optional)
             </label>
-            <input id={id('due')} className="field__input" inputMode="numeric" placeholder="1–31" value={dueDay} onChange={(e) => setDueDay(e.target.value)} data-testid="card-due" />
+            <input id={id('due')} className="field__input" inputMode="numeric" placeholder="1–31" value={dueDay} onChange={(e) => setDueDay(e.target.value.replace(/\D/g, ''))} data-testid="card-due" />
             {errors.dueDay && <span className="field__error">{errors.dueDay}</span>}
           </div>
         </div>
@@ -132,7 +134,6 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
           </label>
           <textarea id={id('notes')} className="field__input field__textarea" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        <span className="field__hint">The outstanding amount is recorded as an opening balance, not as spending.</span>
         {errors.form && (
           <p className="inline-alert" role="alert">
             {errors.form}

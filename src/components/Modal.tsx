@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { BackButton } from './BackButton';
+import { lastTap } from '../utils/press';
 
 interface ModalProps {
   isOpen: boolean;
@@ -21,7 +22,7 @@ interface ModalProps {
   backLabel?: string;
 }
 
-/** How long the glass sheet takes to sink away after closing (matches `modal-out` in liquid-glass.css). */
+/** How long closing takes (matches `lg-close` in glass.css). */
 const EXIT_MS = 220;
 
 function prefersInstantMotion(): boolean {
@@ -88,6 +89,21 @@ function ModalDialog({ isOpen, title, description, onClose, children, icon, plac
   // which would otherwise steal focus on every parent render.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  // It grows out of what was tapped, and shrinks back into it. offsetTop ignores the animation itself.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    const tap = lastTap();
+    if (!isOpen || !dialog) return;
+    delete dialog.dataset.dragged;
+    if (!tap) {
+      dialog.style.removeProperty('--from');
+      return;
+    }
+    const top = backdropRef.current?.getBoundingClientRect().top ?? 0;
+    dialog.style.setProperty('--from', `${Math.round(tap.x - dialog.offsetLeft)}px ${Math.round(tap.y - top - dialog.offsetTop)}px`);
+    dialog.style.setProperty('--from-scale', '0.4');
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -199,16 +215,17 @@ function ModalDialog({ isOpen, title, description, onClose, children, icon, plac
     const velocity = drag.dy / Math.max(1, event.timeStamp - drag.t);
     dialog.style.transition = '';
     if (drag.dy > 110 || (drag.dy > 30 && velocity > 0.6)) {
+      dialog.dataset.dragged = '';
       onClose();
       window.setTimeout(() => {
         dialog.style.transform = '';
       }, EXIT_MS + 20);
     } else {
-      dialog.style.transition = 'transform 420ms cubic-bezier(0.32, 1.25, 0.5, 1)';
+      dialog.style.transition = 'transform 300ms cubic-bezier(0.32, 1.25, 0.5, 1)';
       dialog.style.transform = '';
       window.setTimeout(() => {
         dialog.style.transition = '';
-      }, 440);
+      }, 320);
     }
   };
 

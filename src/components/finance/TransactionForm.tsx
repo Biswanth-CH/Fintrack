@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from 'lucide-react';
+import { ArrowLeftRight, CreditCard, type LucideIcon, TrendingDown, TrendingUp, WalletCards } from 'lucide-react';
+import { EmptyAction, EmptyNote } from '../EmptyNote';
 import {
   defaultAccountFor,
   eligibleAccounts,
   impliedRate,
   isPaymentMethodAvailable,
+  paymentChoice,
   PAYMENT_METHODS,
   todayKey,
   validateEntry,
@@ -21,19 +23,29 @@ import { saveEntry, saveTransfer, useFinance } from '../../store/financeStore';
 import { useUiPreferences } from '../../store/uiPreferencesStore';
 import type { PaymentMethod, TransactionListItem } from '../../types/finance';
 import { formatMoney, parseAmount, toDecimalString } from '../../utils/money';
+import { celebrate } from '../../utils/celebrate';
 import { prefersReducedMotion } from '../../utils/motion';
+import { showToast } from '../../store/toastStore';
 import { Segmented } from '../motion/PillBar';
+import { SaveButton, type SaveState } from '../motion/SaveButton';
 import { FormFooter } from '../FormFooter';
 import { DateField } from '../ui/DateField';
 import { AccountCarousel } from './AccountPicker';
 import { CategoryField } from './CategoryField';
 import { DescriptionInput } from './DescriptionInput';
+import { refuse } from '../../utils/shake';
+import { AmountInput } from '../ui/AmountInput';
+
+/** Long enough to see the button close into its spinner, and then the check. */
+const SPIN_MS = 480;
+const CHECK_MS = 560;
+const pause = (ms: number) => new Promise<void>((done) => window.setTimeout(done, prefersReducedMotion() ? 0 : ms));
 
 type Mode = 'expense' | 'income' | 'transfer';
 
-const MODES: { value: Mode; label: string; icon: typeof ArrowUpRight }[] = [
-  { value: 'expense', label: 'Expense', icon: ArrowUpRight },
-  { value: 'income', label: 'Income', icon: ArrowDownLeft },
+const MODES: { value: Mode; label: string; icon: LucideIcon }[] = [
+  { value: 'expense', label: 'Expense', icon: TrendingDown },
+  { value: 'income', label: 'Income', icon: TrendingUp },
   { value: 'transfer', label: 'Transfer', icon: ArrowLeftRight },
 ];
 
@@ -82,15 +94,23 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
   const [receivedText, setReceivedText] = useState(item?.counter ? toDecimalString(item.counter.amountMinor, item.counter.currency) : '');
   const [description, setDescription] = useState(item ? item.description : (draft?.description ?? ''));
   const [occurredOn, setOccurredOn] = useState(item?.occurredOn ?? draft?.occurredOn ?? todayKey());
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(item ? item.paymentMethod : (draft?.paymentMethod ?? 'cash'));
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(item ? paymentChoice(item.paymentMethod) : (draft?.paymentMethod ?? 'cash'));
   const [accountId, setAccountId] = useState<string | null>(item?.primary?.accountId ?? draft?.accountId ?? defaultAccountFor('cash', accounts, null)?.id ?? null);
   const [toAccountId, setToAccountId] = useState<string | null>(item?.counter?.accountId ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(item?.categoryId ?? draft?.categoryId ?? null);
   // No longer asked for (the description says it). Notes saved earlier are kept as they are.
   const notes = item?.notes ?? '';
   const [errors, setErrors] = useState<AllErrors>({});
-  const [saving, setSaving] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>('idle');
+  const saveButton = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   const ids = useRef({ transaction: item?.id ?? newId(), operation: newId(), key: '' });
   const fieldId = useId();
 
@@ -140,7 +160,7 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
       setAccountId(from?.id ?? null);
       setToAccountId(transferAccounts.find((a) => a.id !== from?.id)?.id ?? null);
     } else if (next === 'income' && (!paymentMethod || paymentMethod === 'credit_card')) {
-      choosePayment('bank');
+      choosePayment('upi');
     } else if (paymentMethod) {
       setAccountId(defaultAccountFor(paymentMethod, accounts, accountId)?.id ?? null);
     }
@@ -154,14 +174,14 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
     if (mode === 'transfer') {
       const draft: TransferDraft = { fromAccountId: accountId, toAccountId, amountText, receivedText, description, occurredOn, notes };
       const result = validateTransfer(draft, accounts);
-      if (!result.ok) return setErrors(result.errors);
+      if (!result.ok) return setErrors(refuse(result.errors));
       key = JSON.stringify(result.value);
       run = () => saveTransfer(ids.current.transaction, result.value, item, ids.current.operation);
       message = editing ? 'Transfer updated' : 'Transfer saved';
     } else {
       const draft: EntryDraft = { kind: mode, amountText, description, occurredOn, paymentMethod, accountId, categoryId, notes };
       const result = validateEntry(draft, accounts, categories);
-      if (!result.ok) return setErrors(result.errors);
+      if (!result.ok) return setErrors(refuse(result.errors));
       key = JSON.stringify(result.value);
       run = () => saveEntry(ids.current.transaction, result.value, item, ids.current.operation);
       message = editing ? 'Transaction updated' : mode === 'income' ? 'Income saved' : 'Expense saved';
@@ -169,17 +189,23 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
     // A changed draft is a new request; an identical retry reuses the operation id.
     if (ids.current.key !== key) ids.current = { ...ids.current, operation: newId(), key };
     inFlight.current = true;
-    setSaving(true);
+    setSaveState('saving');
     setErrors({});
     try {
-      await run();
+      await Promise.all([run(), pause(SPIN_MS)]);
       if (!editing) ids.current = { transaction: newId(), operation: newId(), key: '' };
-      onSaved(message);
+      // Left for another screen meanwhile: say it is saved, and stay there.
+      if (!open.current) return showToast(message);
+      setSaveState('saved');
+      if (!editing) celebrate(mode === 'expense' ? 'petals' : 'party', saveButton.current);
+      await pause(CHECK_MS);
+      if (open.current) onSaved(message);
+      else showToast(message);
     } catch (error) {
-      setErrors({ form: errorMessage(error) });
+      setErrors(refuse({ form: errorMessage(error) }));
     } finally {
       inFlight.current = false;
-      setSaving(false);
+      setSaveState('idle');
     }
   };
 
@@ -191,7 +217,7 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
     if (mode !== 'expense' || account?.kind !== 'credit_card' || !cardDetails || !amount.ok) return null;
     const previousOnCard = item?.primary?.accountId === account.id ? Math.abs(item.primary.amountMinor) : 0;
     const available = cardDetails.creditLimitMinor + account.balanceMinor + previousOnCard;
-    return amount.amountMinor > available ? `This takes ${account.name} over its limit (${formatMoney(Math.max(0, available), account.currency)} available). It will still be recorded.` : null;
+    return amount.amountMinor > available ? `Over the limit. ${formatMoney(Math.max(0, available), account.currency)} available on ${account.name}.` : null;
   })();
   const received = crossCurrency && toAccount ? parseAmount(receivedText, toAccount.currency) : null;
 
@@ -229,14 +255,12 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
           </label>
           {amount.ok && <span className="field__hint">{formatMoney(amount.amountMinor, amountCurrency)}</span>}
         </div>
-        <input
+        <AmountInput
           id={id('amount')}
           className={`field__input amount-field__input amount-field__input--${mode}`}
-          inputMode="decimal"
-          autoComplete="off"
           placeholder="0"
           value={amountText}
-          onChange={(e) => setAmountText(e.target.value)}
+          onValue={(text) => setAmountText(text)}
           aria-invalid={Boolean(errors.amountText)}
           data-testid="tx-amount"
         />
@@ -274,12 +298,17 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
       {mode !== 'transfer' && (
         <div className="field" key={paymentMethod ?? 'none'}>
           <span className="field__label" id={id('account-label')}>
-            {paymentMethod === 'credit_card' ? 'Credit card' : paymentMethod === 'upi' ? 'UPI account' : paymentMethod === 'bank' ? 'Bank account' : 'Account'}
+            {paymentMethod === 'credit_card' ? 'Credit card' : 'Account'}
           </span>
           {accountOptions.length === 0 ? (
-            <p className="inline-note" data-testid="no-account">
-              {paymentMethod === 'credit_card' ? 'No credit cards yet. Add one from Home, Credit cards.' : 'No account for this yet. Add one from Home, Total balance.'}
-            </p>
+            <EmptyNote
+              row
+              testId="no-account"
+              icon={paymentMethod === 'credit_card' ? CreditCard : WalletCards}
+              text={paymentMethod === 'credit_card' ? 'No credit cards yet' : 'No account for this yet'}
+              // What is typed so far is kept as a draft, but only for a new transaction.
+              action={!item && <EmptyAction label="Add" name={paymentMethod === 'credit_card' ? 'Add a credit card' : 'Add an account'} onPress={() => (window.location.hash = paymentMethod === 'credit_card' ? '#/cards/new' : '#/accounts/new')} />}
+            />
           ) : (
             <AccountCarousel accounts={accountOptions} selectedId={accountId} onSelect={chooseAccount} labelledBy={id('account-label')} />
           )}
@@ -316,14 +345,14 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
           <label htmlFor={id('received')} className="field__label">
             Amount received ({toAccount.currency})
           </label>
-          <input id={id('received')} className="field__input" inputMode="decimal" value={receivedText} onChange={(e) => setReceivedText(e.target.value)} aria-invalid={Boolean(errors.receivedText)} data-testid="tx-received" />
+          <AmountInput id={id('received')} className="field__input" value={receivedText} onValue={(text) => setReceivedText(text)} aria-invalid={Boolean(errors.receivedText)} data-testid="tx-received" />
           {errors.receivedText ? (
             <span className="field__error">{errors.receivedText}</span>
           ) : (
             <span className="field__hint">
               {amount.ok && received?.ok
-                ? `Rate recorded: 1 ${account.currency} = ${impliedRate(amount.amountMinor, account.currency, received.amountMinor, toAccount.currency).replace(/\.?0+$/, '')} ${toAccount.currency}`
-                : 'Enter what actually arrived; FinTrack records the rate from both amounts.'}
+                ? `1 ${account.currency} = ${impliedRate(amount.amountMinor, account.currency, received.amountMinor, toAccount.currency).replace(/\.?0+$/, '')} ${toAccount.currency}`
+                : 'What actually arrived'}
             </span>
           )}
         </div>
@@ -384,9 +413,7 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
         <button type="button" className="button button--ghost" onClick={onCancel} data-testid="tx-cancel">
           Cancel
         </button>
-        <button type="submit" form={id('form')} className={`button button--primary button--${mode}`} disabled={saving} aria-busy={saving} data-testid="tx-save">
-          {saving ? 'Saving…' : 'Save'}
-        </button>
+        <SaveButton state={saveState} form={id('form')} className={`button--${mode}`} testId="tx-save" buttonRef={saveButton} />
       </FormFooter>
     </form>
   );

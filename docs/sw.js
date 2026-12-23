@@ -1,11 +1,11 @@
-const VERSION = "333dc7e2";
-const PRECACHE = ["./","./manifest.webmanifest","./favicon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./assets/AccountDetailPage-D4axl6t9.js","./assets/AccountModals-A-NmV3VD.js","./assets/AccountsPage-swv9edQM.js","./assets/AddAccountPage-Cn-YvzF_.js","./assets/AddCardPage-DhUJPnw1.js","./assets/AnalyticsPage-DKlIBOx3.js","./assets/BudgetModal-CEC5T4jR.js","./assets/BudgetsPage-02oLHHgf.js","./assets/CardDetailPage-DPFP7Y3v.js","./assets/CardTile-CSlbWAwx.js","./assets/CardsPage-nHw13WRU.js","./assets/CategoriesPage-DptXyP5S.js","./assets/DeleteCategoryDialog-V3diQVLW.js","./assets/EditCardModal-tRL3NL10.js","./assets/GoalCard-CSuJnibS.js","./assets/GoalDetailPage-mJrd54nv.js","./assets/GoalsPage-BtvnsE7I.js","./assets/NotificationsPage-DPcHrfpd.js","./assets/RecurringPage-DpKn4Aky.js","./assets/Ring-B7XjUvL3.js","./assets/ScheduleDetailPage-3ZYpMk2_.js","./assets/ScheduleFormPage-CrdDtjeU.js","./assets/ScheduleRow-CAA3eZVd.js","./assets/analytics-BEOLqzS0.js","./assets/icons-6dv09Ag6.js","./assets/index-5EDFviq6.js","./assets/index-CMM2iYJH.css","./assets/manrope-latin-ext-wght-normal-C-cYlMBm.woff2","./assets/manrope-latin-wght-normal-B6Sd7_ZV.woff2","./assets/react-C58kSzQO.js","./assets/supabase-BrMsc3Or.js","./assets/useRecentForAccount-B9WK5_BM.js"];
+const VERSION = "0ec1afbd";
+const PRECACHE = ["./","./manifest.webmanifest","./favicon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./assets/AccountDetailPage-BTjYyXCO.js","./assets/AccountModals-Bcfnyf4W.js","./assets/AccountsPage-g9_LA6ej.js","./assets/AddAccountPage-CzFtGR0X.js","./assets/AddCardPage-CH9DitS3.js","./assets/AnalyticsPage-CPa0UhaT.js","./assets/AppShell-UaKmXymp.js","./assets/BudgetModal-qp4SZ2em.js","./assets/BudgetsPage-6sWJV60_.js","./assets/CardDetailPage-BtGV-tqr.js","./assets/CardTile-DgAyJcPP.js","./assets/CardsPage-Cm8Wuqhe.js","./assets/CategoriesPage-D89oMdqv.js","./assets/ColorWheel-Bk0oYuGw.js","./assets/DeleteCategoryDialog-9ZM47W4K.js","./assets/EditCardModal-DgwvGuDM.js","./assets/FeedbackPage-ClVlTtMW.js","./assets/GoalCard-gHM84IO6.js","./assets/GoalDetailPage-B7y7kjdx.js","./assets/GoalsPage-X-VZkyK7.js","./assets/NotificationSettingsPage-zVyB87o-.js","./assets/NotificationsPage-BIbR79yo.js","./assets/RecurringPage-BTK529N6.js","./assets/Ring-87Ehoj8F.js","./assets/ScheduleDetailPage-BUJBJuPC.js","./assets/ScheduleFormPage-BznFUrwP.js","./assets/ScheduleRow-BdGd1wuZ.js","./assets/SecurityPage-DPTc0IV1.js","./assets/SyncPage-DWWDok-E.js","./assets/ThemePage-DfzBgZOe.js","./assets/calendar-clock-CFQwddc-.js","./assets/index-D-NQfNw-.css","./assets/index-y3mjvjPJ.js","./assets/manrope-latin-ext-wght-normal-C-cYlMBm.woff2","./assets/manrope-latin-wght-normal-B6Sd7_ZV.woff2","./assets/react-C58kSzQO.js","./assets/supabase-B0cyXza_.js","./assets/useRecentForAccount-ClhSuHi4.js"];
 const SHELL_CACHE = `fintrack-shell-${VERSION}`;
 const RUNTIME_CACHE = 'fintrack-runtime-v1';
 const RUNTIME_MAX_ENTRIES = 120;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE)));
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE.map((file) => new Request(file, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (event) => {
@@ -34,19 +34,9 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return; // Supabase and other origins: never cached here (private data)
   if (url.pathname.endsWith('/sw.js')) return;
 
-  // Page loads: fresh when online, the cached shell when offline.
+  // Page loads: this version's own shell. A newer version is offered by the app itself.
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            void caches.open(SHELL_CACHE).then((cache) => cache.put('./', copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('./', { cacheName: SHELL_CACHE }).then((cached) => cached || caches.match(request))),
-    );
+    event.respondWith(caches.match('./', { cacheName: SHELL_CACHE }).then((cached) => cached || fetch(request)));
     return;
   }
 

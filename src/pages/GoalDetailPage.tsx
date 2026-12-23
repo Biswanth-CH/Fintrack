@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Eye, Pencil, Plus, Target, Trash2, Trophy } from 'lucide-react';
+import { Eye, HandCoins, Pencil, Plus, Target, Trash2, Trophy } from 'lucide-react';
+import { EmptyNote } from '../components/EmptyNote';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
 import { ContributionModal } from '../components/finance/ContributionModal';
@@ -9,6 +10,7 @@ import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
 import { Ring } from '../components/finance/Ring';
 import { Facts } from '../components/finance/Facts';
+import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow } from '../components/motion/SwipeRow';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { SkeletonBlock, SkeletonRows } from '../components/ui/Skeleton';
@@ -22,6 +24,7 @@ import { errorMessage } from '../services/cloud/cloudErrors';
 import { listContributions } from '../services/cloud/planService';
 import { deleteContribution, deleteGoal, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
+import { useBalanceText } from '../hooks/useBalanceText';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
 
@@ -33,6 +36,7 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
   const account = useFinance((s) => s.accounts.find((a) => a.id === goal?.accountId));
   const { data: contributions, error } = useCloudQuery(`goal:${id}`, () => listContributions(id));
   const [editing, setEditing] = useState(false);
+  const { balance } = useBalanceText();
   const heroRef = useCardMorph<HTMLElement>(`goal:${id}`);
   const [editOpen, setEditOpen] = useState(false);
   const [contributeOpen, setContributeOpen] = useState(false);
@@ -72,7 +76,7 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
                     'Saved so far'
                   )}
                 </span>
-                <AnimatedNumber className="account-hero__balance" value={formatMoney(goal.savedMinor, goal.currency)} data-testid="goal-saved" />
+                <AnimatedNumber className="account-hero__balance" value={balance(goal.savedMinor, goal.currency)} data-testid="goal-saved" />
                 <Facts
                   items={[
                     { label: 'Target', value: formatMoney(goal.targetMinor, goal.currency) },
@@ -103,8 +107,10 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
                 </h2>
                 {error && <p className="inline-alert">{error}</p>}
                 <SkeletonHandoff loading={!contributions && !error} skeleton={<SkeletonRows rows={3} />}>
-                  {contributions && contributions.length === 0 && <p className="card__text">No contributions yet. Add one, or open an income or transfer and choose “Count toward a goal”.</p>}
+                  {contributions && contributions.length === 0 && <EmptyNote icon={HandCoins} text="No contributions yet" />}
                   {contributions && contributions.length > 0 && (
+                    <div className="hinted">
+                    <SwipeHint on="contribution" />
                     <div className="list cascade" role="list" aria-label="Contributions">
                       {contributions.map((c) => (
                         <SwipeRow
@@ -128,6 +134,7 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
                         </SwipeRow>
                       ))}
                     </div>
+                    </div>
                   )}
                 </SkeletonHandoff>
               </section>
@@ -148,7 +155,7 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
       <ConfirmDialog
         isOpen={deleteOpen}
         title={`Delete ${goal.name}?`}
-        description="The goal disappears. Your transactions are not changed."
+        description="Your transactions stay."
         confirmLabel="Delete goal"
         destructive
         onCancel={() => setDeleteOpen(false)}

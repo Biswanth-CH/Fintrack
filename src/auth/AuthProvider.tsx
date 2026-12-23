@@ -12,6 +12,8 @@ import {
   signOut as signOutRequest,
   verifyRecoveryToken,
 } from '../services/cloud/authService';
+import { forgetLogin } from '../lib/logins';
+import { bindRequests, savedSessionUser, SESSION_KEY } from '../lib/sessionFetch';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { googleErrorMessage } from '../services/cloud/googleAuth';
 
@@ -33,6 +35,8 @@ export interface AuthNotice {
 interface AuthContextValue {
   status: AuthStatus;
   user: AuthUser | null;
+  /** False while a saved sign-in is waiting for a connection: the app shows what this device holds. */
+  connected: boolean;
   notice: AuthNotice | null;
   setNotice: (notice: AuthNotice | null) => void;
   /** Logout: signs out of Supabase (Phase 8 also stops sync and clears this user's local cache). */
@@ -44,6 +48,8 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+const RESTORE_PATIENCE_MS = 1200;
 
 /** token-hash links are single-use: verify at most once per page load (StrictMode runs effects twice). */
 let recoveryTokenVerification: Promise<void> | null = null;
@@ -68,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [notice, setNotice] = useState<AuthNotice | null>(initialNotice);
   const [verifyingRecoveryLink, setVerifyingRecoveryLink] = useState(() => INITIAL_AUTH_REDIRECT.recoveryTokenHash !== null);
+  const [connected, setConnected] = useState(true);
   const manualSignOut = useRef(false);
   const statusRef = useRef<AuthStatus>('loading');
   statusRef.current = status;
@@ -76,15 +83,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Never call Supabase from inside this callback (it can deadlock the client);
     // just record state — effects below react to it.
     const unsubscribe = onAuthChange((event, session) => {
+      bindRequests(session?.user.id ?? savedSessionUser()?.id ?? null);
       const nextUser = session?.user ? { id: session.user.id, email: session.user.email ?? '', createdAt: session.user.created_at } : null;
       if (event === 'PASSWORD_RECOVERY' && nextUser) {
         setRecoveryPending(true);
         setUser(nextUser);
         setStatus('recovery');
       } else if (nextUser) {
+        setConnected(true);
         setUser(nextUser);
         setNotice(null);
         setStatus((current) => (current === 'recovery' || isRecoveryPending() ? 'recovery' : 'signed-in'));
+      } else if (event !== 'SIGNED_OUT' && !INITIAL_AUTH_REDIRECT.hasAuthCode && !isRecoveryPending() && savedSessionUser()) {
+        // The saved session couldn't be renewed (no connection yet). Still signed in: supabase-js keeps
+        // trying, and only a clear refusal by the server ends it (SIGNED_OUT).
+        setConnected(false);
+        setUser(savedSessionUser());
+        setStatus('signed-in');
       } else {
         const wasRecovering = statusRef.current === 'recovery' || isRecoveryPending();
         if (event === 'SIGNED_OUT' && !manualSignOut.current) {
@@ -111,6 +126,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
+  // Another tab switched login or logged out: this one follows from a clean start.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return undefined;
+    const follow = (event: StorageEvent) => {
+      if (event.key === SESSION_KEY && savedSessionUser()?.id !== userId) window.location.reload();
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, [userId]);
+
+  // Renewing a saved session can take half a minute on a bad connection. Open the app meanwhile.
+  useEffect(() => {
+    if (INITIAL_AUTH_REDIRECT.hasAuthCode || INITIAL_AUTH_REDIRECT.recoveryTokenHash || isRecoveryPending()) return undefined;
+    const timer = window.setTimeout(() => {
+      const saved = savedSessionUser();
+      if (statusRef.current !== 'loading' || !saved) return;
+      setConnected(false);
+      setUser(saved);
+      setStatus('signed-in');
+    }, RESTORE_PATIENCE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // token-hash recovery links: verify once, outside the auth callback.
   useEffect(() => {
     const tokenHash = INITIAL_AUTH_REDIRECT.recoveryTokenHash;
@@ -130,11 +169,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const endSession = useCallback(async (nextNotice: AuthNotice | null) => {
+  const endSession = useCallback(async (nextNotice: AuthNotice | null, everywhere = false) => {
     manualSignOut.current = true;
     setRecoveryPending(false);
+    // Before the request: the sign-in screen lists the saved logins as soon as the session ends.
+    const leaving = savedSessionUser()?.id;
+    if (leaving) forgetLogin(leaving);
     try {
-      await signOutRequest();
+      await signOutRequest({ everywhere });
     } finally {
       setUser(null);
       setStatus('signed-out');
@@ -145,7 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => endSession(null), [endSession]);
 
   const completePasswordRecovery = useCallback(
-    () => endSession({ tone: 'success', message: PASSWORD_UPDATED_MESSAGE }).catch(() => undefined),
+    () => endSession({ tone: 'success', message: PASSWORD_UPDATED_MESSAGE }, true).catch(() => undefined),
     [endSession],
   );
 
@@ -158,8 +200,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const effectiveStatus: AuthStatus = verifyingRecoveryLink && status !== 'recovery' ? 'loading' : status;
 
   const value = useMemo(
-    () => ({ status: effectiveStatus, user, notice, setNotice, signOut, completePasswordRecovery, cancelPasswordRecovery }),
-    [effectiveStatus, user, notice, signOut, completePasswordRecovery, cancelPasswordRecovery],
+    () => ({ status: effectiveStatus, user, connected, notice, setNotice, signOut, completePasswordRecovery, cancelPasswordRecovery }),
+    [effectiveStatus, user, connected, notice, signOut, completePasswordRecovery, cancelPasswordRecovery],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

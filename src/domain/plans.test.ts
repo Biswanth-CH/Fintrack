@@ -74,6 +74,18 @@ describe('budgets', () => {
     const overview = budgetOverview(lines, rows, 'INR', rates);
     expect(overview).toMatchObject({ incomeMinor: 10_000_000, allocatedMinor: 1_500_000, spentMinor: 933_000, remainingMinor: 567_000 });
   });
+
+  it('joins grouped categories into one line with its own limit', () => {
+    const categories = [category('food', 'Food'), category('bills', 'Bills'), category('fun', 'Fun')];
+    const rows = [row('expense', 300_000), row('expense', 200_000, { categoryId: 'bills' }), row('expense', 1_000, { categoryId: 'fun' })];
+    const group = { id: 'g', name: 'Living', icon: '', categoryIds: ['food', 'bills'], currency: 'INR', limitMinor: 1_000_000 };
+    const lines = budgetLines(categories, [fixed('food', 100_000), fixed('fun', 5_000)], rows, 'INR', rates, [group]);
+    expect(lines.map((l) => l.category.name)).toEqual(['Living', 'Fun']);
+    expect(lines[0]).toMatchObject({ spentMinor: 500_000, limitMinor: 1_000_000, usedBasisPoints: 5_000, status: 'ok' });
+    expect(budgetOverview(lines, rows, 'INR', rates)).toMatchObject({ allocatedMinor: 1_005_000, spentMinor: 501_000 });
+    // Its categories are gone: the group shows nothing instead of an empty limit.
+    expect(budgetLines([category('fun', 'Fun')], [], rows, 'INR', rates, [group])).toHaveLength(1);
+  });
 });
 
 describe('goals', () => {

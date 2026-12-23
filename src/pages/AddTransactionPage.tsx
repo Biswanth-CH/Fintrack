@@ -13,7 +13,7 @@ export function AddTransactionPage({ navigate }: PageProps) {
   if (!hasAccounts) {
     return (
       <section className="card">
-        <EmptyState icon={<WalletCards size={28} aria-hidden="true" />} title="No accounts yet" message="Your Cash account is still being set up. Try again in a moment." />
+        <EmptyState icon={<WalletCards size={28} aria-hidden="true" />} title="No accounts yet" message="Still setting up. Try again in a moment." />
       </section>
     );
   }

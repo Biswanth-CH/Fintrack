@@ -1,11 +1,15 @@
 import { useId, useState, type ReactNode } from 'react';
+import { ChartColumn } from 'lucide-react';
+import { EmptyNote } from '../EmptyNote';
 
 interface ChartFrameProps {
   title: string;
   /** Between the title and the chart: a legend or a switch. */
   aside?: ReactNode;
-  /** Keep it when there is nothing to show, e.g. a switch to another period. */
-  asideWhenEmpty?: boolean;
+  /** In the top right corner, beside Table: how the chart is drawn. Gone while the table shows. */
+  corner?: ReactNode;
+  /** It chooses what is shown, not how (e.g. the period), so it stays with the table and when there is nothing to show. */
+  asideAlways?: boolean;
   hasData: boolean;
   emptyText: string;
   columns: string[];
@@ -14,7 +18,7 @@ interface ChartFrameProps {
 }
 
 /** Title, Chart/Table switch and empty state shared by every chart. The table holds each exact value. */
-export function ChartFrame({ title, aside, asideWhenEmpty = false, hasData, emptyText, columns, rows, children }: ChartFrameProps) {
+export function ChartFrame({ title, aside, corner, asideAlways = false, hasData, emptyText, columns, rows, children }: ChartFrameProps) {
   const [showTable, setShowTable] = useState(false);
   const titleId = useId();
   return (
@@ -24,14 +28,17 @@ export function ChartFrame({ title, aside, asideWhenEmpty = false, hasData, empt
           {title}
         </span>
         {hasData && (
-          <button type="button" className="link-button chart__toggle" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
-            {showTable ? 'Chart' : 'Table'}
-          </button>
+          <span className="chart__corner">
+            {!showTable && corner}
+            <button type="button" className="link-button chart__toggle" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
+              {showTable ? 'Chart' : 'Table'}
+            </button>
+          </span>
         )}
       </figcaption>
-      {(hasData || asideWhenEmpty) && aside}
+      {(asideAlways || (hasData && !showTable)) && aside}
       {!hasData ? (
-        <p className="chart__empty">{emptyText}</p>
+        <EmptyNote icon={ChartColumn} text={emptyText} />
       ) : showTable ? (
         <div className="chart__table-wrap">
           <table className="chart__table">

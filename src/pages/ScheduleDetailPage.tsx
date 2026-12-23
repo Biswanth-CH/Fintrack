@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CalendarClock, Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { CalendarClock, History, Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { EmptyNote } from '../components/EmptyNote';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
 import { Facts } from '../components/finance/Facts';
@@ -49,7 +50,7 @@ export function ScheduleDetailPage({ id, navigate, goBack }: PageProps & { id: s
     try {
       const next = schedule.status === 'paused' ? 'active' : 'paused';
       await setScheduleStatus(schedule, next, newId());
-      showToast(next === 'paused' ? 'Paused. No runs until you resume.' : 'Resumed. Missed dates while paused are skipped.');
+      showToast(next === 'paused' ? 'Paused' : 'Resumed');
     } catch (cause) {
       fail(cause);
     } finally {
@@ -110,7 +111,7 @@ export function ScheduleDetailPage({ id, navigate, goBack }: PageProps & { id: s
               <section className="card">
                 <h2 className="card__title">Upcoming runs</h2>
                 {upcoming.length === 0 ? (
-                  <p className="card__text">{schedule.status === 'paused' ? 'Paused. Resume to schedule more runs.' : 'No more runs.'}</p>
+                  <EmptyNote icon={schedule.status === 'paused' ? Pause : CalendarClock} text={schedule.status === 'paused' ? 'Paused' : 'No more runs'} />
                 ) : (
                   <ul className="date-list" data-testid="upcoming-runs">
                     {upcoming.map((d) => (
@@ -129,7 +130,7 @@ export function ScheduleDetailPage({ id, navigate, goBack }: PageProps & { id: s
                 <h2 className="card__title">Run history</h2>
                 <SkeletonHandoff loading={runs.loading} skeleton={<SkeletonRows rows={2} />}>
                   {runs.error && <p className="inline-alert">{runs.error}</p>}
-                  {runs.data?.length === 0 && <p className="card__text">No runs yet.</p>}
+                  {runs.data?.length === 0 && <EmptyNote icon={History} text="No runs yet" />}
                   {runs.data && runs.data.length > 0 && (
                     <ul className="list" aria-label="Run history">
                       {runs.data.map((run) => (
@@ -161,7 +162,7 @@ export function ScheduleDetailPage({ id, navigate, goBack }: PageProps & { id: s
       <ConfirmDialog
         isOpen={deleteOpen}
         title={`Delete ${schedule.name}?`}
-        description="No more runs will happen. Transactions it already recorded stay in your history."
+        description="Past transactions stay in your history."
         confirmLabel="Delete schedule"
         destructive
         onCancel={() => setDeleteOpen(false)}

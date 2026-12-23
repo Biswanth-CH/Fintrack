@@ -3,68 +3,107 @@ import { Check } from 'lucide-react';
 import { NO_ACCOUNT_STYLE, type AccountStyle } from '../../domain/uiPreferences';
 import { useUiPreferences } from '../../store/uiPreferencesStore';
 import type { AccountKind } from '../../types/finance';
-import { cardGradient, defaultCardColor } from '../../utils/cardColor';
+import { bankMark } from '../../utils/banks';
+import { cardGradient, defaultCardColor, noteColors } from '../../utils/cardColor';
+import { currencySymbol } from '../../utils/money';
 import { AccountIcon } from './icons';
+import { NotePrint } from './NotePrint';
 
 export interface CardIdentity {
   id: string;
   kind: AccountKind;
   name: string;
+  currency: string;
 }
 
 export function useAccountStyle(id: string): AccountStyle {
   return useUiPreferences((p) => p.accountStyles[id]) ?? NO_ACCOUNT_STYLE;
 }
 
-/** The card's gradient and text colour as CSS variables. */
-export function cardVars(id: string, kind: AccountKind, color: string | null): CSSProperties {
-  const { from, to, ink } = cardGradient(color ?? defaultCardColor(id, kind));
+export function accountColor(account: Pick<CardIdentity, 'id' | 'kind'>, look: AccountStyle): string {
+  return look.color ?? defaultCardColor(account.id, account.kind, look.bank);
+}
+
+/** The colours of the card, or of the banknote for cash, as CSS variables. */
+export function cardVars(kind: AccountKind, color: string): CSSProperties {
+  const { from, to, ink } = kind === 'cash' ? noteColors(color) : cardGradient(color);
   return { ['--card-from' as string]: from, ['--card-to' as string]: to, ['--card-ink' as string]: ink };
 }
 
+/** Cash is a banknote, everything else a card. */
+export function cardClass(kind: AccountKind): string {
+  return `bank-card${kind === 'cash' ? ' bank-card--note' : ''}`;
+}
+
+/** Names this long are written smaller, so they show in full without a tall card. */
+const LONG_NAME = 26;
+
 /** What is written on an account's card. Phrasing content only, so it can sit inside a button. */
 export function BankCardFace({ account, look, label, value, picked = false }: { account: CardIdentity; look: AccountStyle; label: string; value: ReactNode; picked?: boolean }) {
+  const isCash = account.kind === 'cash';
+  const bank = isCash ? null : bankMark(look.bank);
+  const check = (
+    <span className="bank-card__mark bank-card__mark--picked">
+      <Check size={15} aria-hidden="true" />
+    </span>
+  );
   return (
     <>
+      {isCash && <NotePrint symbol={currencySymbol(account.currency)} />}
       <span className="bank-card__row">
-        <span className="bank-card__name">{account.name}</span>
-        <span className={`bank-card__mark${picked ? ' bank-card__mark--picked' : ''}`}>{picked ? <Check size={15} aria-hidden="true" /> : <AccountIcon kind={account.kind} size={20} />}</span>
+        <span className="bank-card__title">
+          <span className={`bank-card__name${account.name.length > LONG_NAME ? ' bank-card__name--long' : ''}`}>{account.name}</span>
+          {bank && !(look.bank.trim().toLowerCase() === account.name.trim().toLowerCase()) && <span className="bank-card__bank">{look.bank}</span>}
+        </span>
+        {picked ? check : isCash ? null : bank ? (
+          <span className="bank-card__brand" aria-hidden="true">
+            {bank.short}
+          </span>
+        ) : (
+          <span className="bank-card__mark">
+            <AccountIcon kind={account.kind} size={20} />
+          </span>
+        )}
       </span>
-      {look.last4 && (
-        <span className="bank-card__number">
-          <span aria-hidden="true">•••• </span>
-          <span className="visually-hidden">ending </span>
-          {look.last4}
+      {!isCash && (look.last4 || look.owner) && (
+        <span className="bank-card__details">
+          {look.last4 && (
+            <span className="bank-card__number">
+              <span aria-hidden="true">•••• </span>
+              <span className="visually-hidden">ending </span>
+              {look.last4}
+            </span>
+          )}
+          {look.owner && <span className="bank-card__owner">{look.owner}</span>}
         </span>
       )}
-      <span className="bank-card__row bank-card__row--end">
-        <span className="bank-card__figure">
-          <span className="bank-card__label">{label}</span>
-          <span className="bank-card__value">{value}</span>
-        </span>
-        {look.owner && <span className="bank-card__owner">{look.owner}</span>}
+      <span className="bank-card__figure">
+        <span className="bank-card__label">{label}</span>
+        <span className="bank-card__value">{value}</span>
       </span>
     </>
   );
 }
 
-/** An account as the card it is, in the colour, name and last digits its owner gave it. */
+/** An account as the card (or note) it is, in the colour, bank, name and last digits its owner gave it. */
 export function BankCard({ account, look: draft, label, value, large = false }: { account: CardIdentity; look?: AccountStyle; label: string; value: ReactNode; large?: boolean }) {
   const saved = useAccountStyle(account.id);
   const look = draft ?? saved;
   return (
-    <span className={`bank-card${large ? ' bank-card--large' : ''}`} style={cardVars(account.id, account.kind, look.color)} data-testid="bank-card">
+    <span className={`${cardClass(account.kind)}${large ? ' bank-card--large' : ''}`} style={cardVars(account.kind, accountColor(account, look))} data-testid="bank-card">
       <BankCardFace account={account} look={look} label={label} value={value} />
     </span>
   );
 }
 
 /** The same card as a thumbnail, for rows. */
-export function MiniCard({ account }: { account: Pick<CardIdentity, 'id' | 'kind'> }) {
+export function MiniCard({ account }: { account: Pick<CardIdentity, 'id' | 'kind' | 'currency'> }) {
   const look = useAccountStyle(account.id);
+  const isCash = account.kind === 'cash';
+  const bank = isCash ? null : bankMark(look.bank);
   return (
-    <span className="mini-card" style={cardVars(account.id, account.kind, look.color)} aria-hidden="true">
-      <AccountIcon kind={account.kind} size={16} />
+    <span className={`mini-card${isCash ? ' mini-card--note' : ''}`} style={cardVars(account.kind, accountColor(account, look))} aria-hidden="true">
+      {isCash ? <span className="mini-card__symbol">{currencySymbol(account.currency)}</span> : bank ? <span className="mini-card__brand">{bank.short}</span> : <AccountIcon kind={account.kind} size={16} />}
     </span>
   );
 }

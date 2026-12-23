@@ -12,6 +12,11 @@ export type RouteDirection = 'forward' | 'back' | 'tab' | 'tab-next' | 'tab-prev
 export function routeDepth(route: Route): number {
   switch (route.name) {
     case 'notifications':
+    case 'sync':
+    case 'notification-settings':
+    case 'theme':
+    case 'security':
+    case 'feedback':
     case 'accounts':
     case 'transaction':
     case 'budgets':

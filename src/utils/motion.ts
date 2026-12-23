@@ -5,9 +5,9 @@ export function prefersReducedMotion(): boolean {
   return document.documentElement.dataset.motion === 'off' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 }
 
-/** Ease-out for things entering, ease-in-out for things moving, a soft settle for gestures. */
+/** Everything starts fast and stops softly, for 200 to 300 ms (the same curves as styles/tokens.css). */
 export const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
-export const EASE_IN_OUT = 'cubic-bezier(0.65, 0, 0.35, 1)';
+export const EASE_MOVE = 'cubic-bezier(0.25, 0.8, 0.25, 1)';
 export const SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 /**

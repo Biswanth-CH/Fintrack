@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { RouteDirection } from '../utils/routeMotion';
 
 interface PageLayerProps {
+  /** Which page this is, so a card only morphs between two different pages (useCardMorph). */
+  page: string;
   /** Drawn beneath the current page while a swipe back is in progress. */
   under: boolean;
   /** Shown already finished: no page entrance and no card cascade (a return the user watched happen). */
@@ -33,7 +35,7 @@ function settle(root: HTMLElement): void {
  * the user has already watched the move: it appears exactly as it was left, with no entrance and no
  * card cascade, including content that arrives a moment later.
  */
-export function PageLayer({ under, still, direction, children }: PageLayerProps) {
+export function PageLayer({ page, under, still, direction, children }: PageLayerProps) {
   const ref = useRef<HTMLDivElement>(null);
   // Decided once, when the page first mounts.
   const stillAtMount = useRef(still);
@@ -64,6 +66,7 @@ export function PageLayer({ under, still, direction, children }: PageLayerProps)
     <div
       ref={ref}
       className={`page-transition${under ? ' page-transition--under' : ''}`}
+      data-page={page}
       data-direction={stillAtMount.current ? undefined : direction}
       data-still={stillAtMount.current ? '' : undefined}
       aria-hidden={under || undefined}

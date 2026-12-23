@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Pencil, Plus, Scale, Trash2 } from 'lucide-react';
+import { CreditCard, Pencil, Plus, Scale, Trash2 } from 'lucide-react';
+import { EmptyAction, EmptyNote } from '../components/EmptyNote';
 import { AdjustBalanceModal, EditAccountModal, removalBlock, RemoveAccountDialog } from '../components/finance/AccountModals';
 import { AccountRow } from '../components/finance/AccountRow';
 import { BalanceSummary } from '../components/finance/BalanceSummary';
+import { Switch } from '../components/ui/Switch';
 import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
+import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow } from '../components/motion/SwipeRow';
 import { SkeletonScreen } from '../components/ui/Skeleton';
 import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
@@ -61,6 +64,7 @@ export function AccountsPage({ navigate, goBack }: PageProps) {
       />
       <SkeletonHandoff loading={status === 'loading'} skeleton={<SkeletonScreen variant="list" label="Loading accounts…" />}>
         <div className="page">
+          {!editing && active.length > 0 && <SwipeHint on="account" />}
           <CustomCards
             screen="accounts"
             editing={editing}
@@ -70,9 +74,8 @@ export function AccountsPage({ navigate, goBack }: PageProps) {
                 id: 'total',
                 title: 'Total balance',
                 content: (
-                  <section ref={summaryRef} className="card card--hero">
+                  <section ref={summaryRef} className="card">
                     <BalanceSummary accounts={accounts} baseCurrency={baseCurrency} rates={rates} />
-                    <p className="summary__meta">Switch an account off below to leave it out of this total. Its money and history stay as they are.</p>
                   </section>
                 ),
               },
@@ -98,7 +101,7 @@ export function AccountsPage({ navigate, goBack }: PageProps) {
                               <AccountRow account={account} onOpen={() => navigate({ name: 'account', id: account.id })} />
                               <label className="switch-row">
                                 <span>Count in total balance</span>
-                                <input type="checkbox" role="switch" className="switch" checked={!excluded.includes(account.id)} onChange={(e) => setCounted(account.id, e.target.checked)} aria-label={`Count ${account.name} in total balance`} data-testid="count-account" />
+                                <Switch checked={!excluded.includes(account.id)} onChange={(on) => setCounted(account.id, on)} label={`Count ${account.name} in total balance`} testId="count-account" />
                               </label>
                             </div>
                           </SwipeRow>
@@ -120,7 +123,9 @@ export function AccountsPage({ navigate, goBack }: PageProps) {
                       </button>
                     </div>
                     {cards.length === 0 ? (
-                      <p className="inline-note">No credit cards. Cards are kept apart from your balance.</p>
+                      <div className="card">
+                        <EmptyNote row icon={CreditCard} text="No credit cards yet" action={<EmptyAction label="Add" name="Add a credit card" onPress={() => navigate({ name: 'card-new' })} />} />
+                      </div>
                     ) : (
                       <div className="card list">
                         {cards.map((account) => (

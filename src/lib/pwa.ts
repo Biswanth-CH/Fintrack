@@ -5,8 +5,8 @@ import { waitForPendingWrites } from './pendingWrites';
  * Progressive Web App support (adapted from GymTrack).
  *  - Registers `./sw.js` (generated at build time with the exact list of built files) with a
  *    relative scope, so it works under the GitHub Pages sub-path. Production builds only.
- *  - A new version installs in the background and WAITS; the app shows "Update available" and
- *    only switches when the user taps Update — after any in-flight save has finished.
+ *  - The app opens from the installed version. A new one installs in the background and WAITS; a popup
+ *    offers it and the app only switches when the user taps Update, after any in-flight save.
  *  - Captures `beforeinstallprompt` so the app can offer its own Install button.
  * The service worker caches only this site's own files; Supabase data (private, per account)
  * is never cached by it.
@@ -33,6 +33,9 @@ const listeners = new Set<() => void>();
 let registration: ServiceWorkerRegistration | null = null;
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let reloading = false;
+/** Another tab already switched: this one only has to reload. */
+let switched = false;
+const CHECK_EVERY_MS = 15 * 60 * 1000;
 
 function setState(patch: Partial<PwaState>): void {
   state = { ...state, ...patch };
@@ -77,20 +80,25 @@ export function registerServiceWorker(): void {
       .then((reg) => {
         registration = reg;
         watchForWaitingWorker(reg);
-        // Check for a new version when the app comes back to the foreground (at most hourly).
+        // Check for a new version when the app comes back to the foreground (at most every 15 minutes).
         let lastCheck = Date.now();
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && Date.now() - lastCheck > 60 * 60 * 1000) {
+          if (document.visibilityState === 'visible' && Date.now() - lastCheck > CHECK_EVERY_MS) {
             lastCheck = Date.now();
             void reg.update().catch(() => undefined);
           }
         });
       })
       .catch(() => undefined); // The app works without a service worker.
+    let controlled = navigator.serviceWorker.controller !== null;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      // Only reload when the user asked for the update (never on the very first install).
-      if (!reloading) return;
-      window.location.reload();
+      if (reloading) return window.location.reload();
+      // The very first install changes nothing; an update made in another tab does.
+      if (controlled) {
+        switched = true;
+        setState({ updateAvailable: true });
+      }
+      controlled = true;
     });
   });
 
@@ -108,12 +116,16 @@ export function registerServiceWorker(): void {
 /** Switches to the waiting version after in-flight saves finish. Returns false if saves are still running. */
 export async function applyUpdate(): Promise<boolean> {
   const waiting = registration?.waiting;
-  if (!waiting) return false;
+  if (!waiting && !switched) return false;
   setState({ updating: true });
   const settled = await waitForPendingWrites();
   if (!settled) {
     setState({ updating: false });
     return false;
+  }
+  if (!waiting) {
+    window.location.reload();
+    return true;
   }
   reloading = true;
   waiting.postMessage({ type: 'SKIP_WAITING' });

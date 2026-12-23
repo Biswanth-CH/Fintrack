@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CreditCard, HandCoins, Pencil, Plus } from 'lucide-react';
+import { CreditCard, HandCoins, Pencil, Plus, ReceiptText } from 'lucide-react';
+import { EmptyNote } from '../components/EmptyNote';
 import { EmptyState } from '../components/EmptyState';
 import { CardBillNote, DueText } from '../components/finance/CardBillNote';
 import { CardHead } from '../components/finance/CardHead';
@@ -10,6 +11,7 @@ import { EditCardModal } from '../components/finance/EditCardModal';
 import { Facts } from '../components/finance/Facts';
 import { PageHeader } from '../components/finance/PageHeader';
 import { TransactionRow } from '../components/finance/TransactionRow';
+import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow } from '../components/motion/SwipeRow';
 import { SkeletonRows } from '../components/ui/Skeleton';
 import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
@@ -21,6 +23,7 @@ import { useMonthCardSpend } from '../hooks/useMonthCardSpend';
 import { useCloudQuery } from '../hooks/useCloudQuery';
 import { recentForAccounts } from '../services/cloud/transactionService';
 import { useFinance } from '../store/financeStore';
+import { useBalanceText } from '../hooks/useBalanceText';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
 
@@ -37,6 +40,7 @@ export function CardsPage({ navigate, goBack }: PageProps) {
   const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
   const rates = useFinance((s) => s.rates);
   const cardIds = cards.map((c) => c.account.id);
+  const { balance } = useBalanceText();
   const key = cardIds.join(',');
   const activity = useCloudQuery(key ? `card-activity:${key}` : null, async () => {
     const items = await recentForAccounts(cardIds, 20);
@@ -68,11 +72,11 @@ export function CardsPage({ navigate, goBack }: PageProps) {
             items={[
               { label: 'Spent this month', value: formatMoney(spend.total.totalMinor, base) },
               { label: 'Outstanding', value: formatMoney(owed.totalMinor, base), tone: owed.totalMinor > 0 ? 'expense' : undefined },
-              { label: 'Available credit', value: formatMoney(available.totalMinor, base) },
+              { label: 'Available credit', value: balance(available.totalMinor, base) },
               { label: 'Total limit', value: formatMoney(limit.totalMinor, base) },
             ]}
           />
-          {missing.length > 0 && <p className="metric__note">{missing.join(', ')} cards not included in totals (no exchange rate).</p>}
+          {missing.length > 0 && <p className="metric__note">{missing.join(', ')} cards not in the total (no exchange rate).</p>}
         </section>
       ),
     },
@@ -99,7 +103,7 @@ export function CardsPage({ navigate, goBack }: PageProps) {
         <section className="card">
           <h2 className="card__title">Recent purchases</h2>
           <SkeletonHandoff loading={purchases.loading} skeleton={<SkeletonRows rows={3} />}>
-            {purchases.data?.length === 0 && <p className="card__text">No card purchases yet. Choose Credit Card as the payment method when adding an expense.</p>}
+            {purchases.data?.length === 0 && <EmptyNote icon={ReceiptText} text="No card purchases yet" />}
             <div className="list cascade">
               {purchases.data?.map((item) => (
                 <TransactionRow key={item.id} item={item} onOpen={() => navigate({ name: 'transaction', id: item.id })} />
@@ -116,7 +120,7 @@ export function CardsPage({ navigate, goBack }: PageProps) {
         <section className="card">
           <h2 className="card__title">Recent payments</h2>
           <SkeletonHandoff loading={payments.loading} skeleton={<SkeletonRows rows={3} />}>
-            {payments.data?.length === 0 && <p className="card__text">No payments yet.</p>}
+            {payments.data?.length === 0 && <EmptyNote icon={HandCoins} text="No payments yet" />}
             <div className="list cascade">
               {payments.data?.map((item) => (
                 <TransactionRow key={item.id} item={item} onOpen={() => navigate({ name: 'transaction', id: item.id })} />
@@ -145,7 +149,7 @@ export function CardsPage({ navigate, goBack }: PageProps) {
           <EmptyState
             icon={<CreditCard size={28} aria-hidden="true" />}
             title="No credit cards"
-            message="Add a card to record purchases, payments and see what you owe."
+            message="Add a card to track what you owe."
             action={
               <button type="button" className="button button--primary" onClick={() => navigate({ name: 'card-new' })}>
                 <Plus size={18} aria-hidden="true" /> Add card
@@ -154,7 +158,10 @@ export function CardsPage({ navigate, goBack }: PageProps) {
           />
         </section>
       ) : (
-        <CustomCards screen="cards" cards={sections} editing={editing} onDone={() => setEditing(false)} />
+        <div className="hinted">
+          {!editing && <SwipeHint on="card" />}
+          <CustomCards screen="cards" cards={sections} editing={editing} onDone={() => setEditing(false)} />
+        </div>
       )}
       {chosen && (
         <>

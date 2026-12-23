@@ -1,5 +1,6 @@
 import type { CurrencyCode, MinorUnits } from '../types/money';
 import { currencyInfo } from './currencies';
+import { numberFormat } from './intl';
 
 /**
  * Financial arithmetic on integer minor units. No step uses floating-point maths: amounts are
@@ -66,7 +67,7 @@ export function toDecimalString(amountMinor: MinorUnits, currency: CurrencyCode)
 /** Locale-aware display, e.g. 1234550 INR → "₹12,345.50" (en-IN). */
 export function formatMoney(amountMinor: MinorUnits, currency: CurrencyCode, locale = 'en-IN'): string {
   const { exponent } = currencyInfo(currency);
-  const formatter = new Intl.NumberFormat(locale, {
+  const formatter = numberFormat(locale, {
     style: 'currency',
     currency,
     minimumFractionDigits: exponent,
@@ -74,6 +75,12 @@ export function formatMoney(amountMinor: MinorUnits, currency: CurrencyCode, loc
   });
   // Intl.NumberFormat accepts an exact decimal string (ECMA-402 "Intl.NumberFormat v3").
   return formatter.format(toDecimalString(amountMinor, currency) as unknown as number);
+}
+
+/** "₹", "$", "€"; the code itself where a currency has no sign. */
+export function currencySymbol(currency: CurrencyCode): string {
+  const parts = numberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).formatToParts(0);
+  return parts.find((part) => part.type === 'currency')?.value ?? currency;
 }
 
 export function addMinor(...amounts: MinorUnits[]): MinorUnits {

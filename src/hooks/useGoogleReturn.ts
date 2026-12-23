@@ -23,7 +23,7 @@ export function useGoogleReturn(user: AuthUser | null): void {
         () => undefined, // offline now: Profile shows the real state later
       );
     } else if (Date.now() - Date.parse(createdAt) < NEW_ACCOUNT_MS) {
-      showToast('This is a new FinTrack account. If you already had one, log out, sign in to it and connect Google in Profile.', 'info');
+      showToast('New account created. Already had one? Log out, sign in to it and connect Google in Profile.', 'info');
     }
   }, [userId, createdAt]);
 }

@@ -10,6 +10,8 @@ import { Modal } from '../Modal';
 import { DateField } from '../ui/DateField';
 import { AccountCarousel } from './AccountPicker';
 import { CurrencySelect } from './CurrencySelect';
+import { refuse } from '../../utils/shake';
+import { AmountInput } from '../ui/AmountInput';
 
 /** Create or edit a savings goal: name, target, due date, current amount saved, optional account. */
 export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean; goal: SavingsGoal | null; onClose: () => void; onSaved?: (id: string) => void }) {
@@ -47,7 +49,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
     const parsedStart = starting.trim() ? parseAmount(starting, currency, { allowZero: true }) : ({ ok: true, amountMinor: 0 } as const);
     if (!parsedStart.ok) next.starting = parsedStart.error;
     if (dueOn && !isValidDateKey(dueOn)) next.dueOn = 'Choose a valid date.';
-    setErrors(next);
+    setErrors(refuse(next));
     if (Object.keys(next).length > 0 || !parsedTarget.ok || !parsedStart.ok) return;
     const input = {
       id: goal?.id ?? ids.current.goal,
@@ -71,7 +73,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
       }
       onClose();
     } catch (cause) {
-      setErrors({ form: errorMessage(cause) });
+      setErrors(refuse({ form: errorMessage(cause) }));
     } finally {
       setBusy(false);
     }
@@ -101,7 +103,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
             <label htmlFor={id('target')} className="field__label">
               Target
             </label>
-            <input id={id('target')} className="field__input" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} data-testid="goal-target" />
+            <AmountInput id={id('target')} className="field__input" value={target} onValue={(text) => setTarget(text)} data-testid="goal-target" />
             {errors.target && <span className="field__error">{errors.target}</span>}
           </div>
           <div className="field">
@@ -116,7 +118,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
             <label htmlFor={id('starting')} className="field__label">
               Already saved (optional)
             </label>
-            <input id={id('starting')} className="field__input" inputMode="decimal" value={starting} onChange={(e) => setStarting(e.target.value)} data-testid="goal-starting" />
+            <AmountInput id={id('starting')} className="field__input" value={starting} onValue={(text) => setStarting(text)} data-testid="goal-starting" />
             {errors.starting && <span className="field__error">{errors.starting}</span>}
           </div>
         )}

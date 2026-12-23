@@ -1,25 +1,46 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Check, Palette } from 'lucide-react';
-import { MAX_OWNER_LENGTH, type AccountStyle } from '../../domain/uiPreferences';
+import { MAX_BANK_LENGTH, MAX_OWNER_LENGTH, type AccountStyle } from '../../domain/uiPreferences';
 import { useFinance } from '../../store/financeStore';
-import { CARD_COLORS, defaultCardColor } from '../../utils/cardColor';
+import { suggestBanks } from '../../utils/banks';
+import { CARD_COLORS } from '../../utils/cardColor';
 import { ColorWheel } from '../ui/ColorWheel';
-import { BankCard, cardVars, type CardIdentity } from './BankCard';
+import { accountColor, BankCard, cardVars, type CardIdentity } from './BankCard';
 
-/** Designs an account's card: a live preview, its colour, the owner's name and the last digits. */
+/** Designs an account's card: a live preview, its bank, colour, the owner's name and last digits. Cash is a note with a colour. */
 export function CardLook({ account, look, onChange, label, value }: { account: CardIdentity; look: AccountStyle; onChange: (look: AccountStyle) => void; label: string; value: ReactNode }) {
   const profileName = useFinance((s) => s.profile?.fullName);
   const [wheel, setWheel] = useState(false);
   const fid = useId();
-  const shown = (look.color ?? defaultCardColor(account.id, account.kind)).toUpperCase();
+  const shown = accountColor(account, look).toUpperCase();
+  const isCash = account.kind === 'cash';
+  const hasBank = account.kind === 'bank' || account.kind === 'credit_card';
+  const banks = suggestBanks(look.bank, account.currency);
   const preset = CARD_COLORS.some((option) => option.hex === shown);
 
   return (
     <div className="card-look">
       <BankCard account={account} look={look} label={label} value={value} large />
+      {hasBank && (
+        <div className="field">
+          <label htmlFor={`${fid}-bank`} className="field__label">
+            Bank
+          </label>
+          <input id={`${fid}-bank`} className="field__input" maxLength={MAX_BANK_LENGTH} autoComplete="off" placeholder="Optional, e.g. SBI" value={look.bank} onChange={(event) => onChange({ ...look, bank: event.target.value })} data-testid="card-bank" />
+          {banks.length > 0 && (
+            <div className="chips chips--scroll" role="group" aria-label="Banks">
+              {banks.map((bank) => (
+                <button key={bank} type="button" className="chip" onClick={() => onChange({ ...look, bank })} data-testid="bank-option">
+                  {bank}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <div className="field">
         <span className="field__label" id={`${fid}-color`}>
-          Card colour
+          {isCash ? 'Note colour' : 'Card colour'}
         </span>
         <div className="swatches" role="radiogroup" aria-labelledby={`${fid}-color`}>
           {CARD_COLORS.map((option) => (
@@ -30,7 +51,7 @@ export function CardLook({ account, look, onChange, label, value }: { account: C
               aria-checked={shown === option.hex}
               aria-label={option.name}
               className={`swatch${shown === option.hex ? ' is-active' : ''}`}
-              style={cardVars(account.id, account.kind, option.hex)}
+              style={cardVars(account.kind, option.hex)}
               onClick={() => {
                 setWheel(false);
                 onChange({ ...look, color: option.hex });
@@ -47,7 +68,7 @@ export function CardLook({ account, look, onChange, label, value }: { account: C
             aria-label="Any colour"
             aria-expanded={wheel}
             className={`swatch swatch--custom${preset ? '' : ' is-active'}`}
-            style={cardVars(account.id, account.kind, shown)}
+            style={cardVars(account.kind, shown)}
             onClick={() => setWheel((open) => !open)}
             data-testid="card-color-custom"
           >
@@ -60,6 +81,7 @@ export function CardLook({ account, look, onChange, label, value }: { account: C
           </div>
         )}
       </div>
+      {!isCash && (
       <div className="field-pair">
         <div className="field">
           <label htmlFor={`${fid}-owner`} className="field__label">
@@ -85,6 +107,7 @@ export function CardLook({ account, look, onChange, label, value }: { account: C
           />
         </div>
       </div>
+      )}
     </div>
   );
 }

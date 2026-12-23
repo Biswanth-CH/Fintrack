@@ -46,6 +46,31 @@ export class Freshness {
   }
 }
 
+/**
+ * The last answer to each question, whatever its age: a screen opened again shows it at once and
+ * replaces it when the new answer arrives. Emptied when the person leaves.
+ */
+export class LastSeen {
+  private readonly answers = new Map<string, unknown>();
+
+  get<T>(key: string): T | undefined {
+    return this.answers.get(key) as T | undefined;
+  }
+
+  set(key: string, value: unknown): void {
+    this.answers.delete(key);
+    this.answers.set(key, value);
+    const oldest = this.answers.size > 80 ? this.answers.keys().next().value : undefined;
+    if (oldest !== undefined) this.answers.delete(oldest);
+  }
+
+  clear(): void {
+    this.answers.clear();
+  }
+}
+
+export const lastSeen = new LastSeen();
+
 /** Answers kept in memory for one version of the data; identical questions share one request. */
 export class AnswerCache {
   private version = '';

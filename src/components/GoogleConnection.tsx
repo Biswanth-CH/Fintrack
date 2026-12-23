@@ -57,7 +57,7 @@ export function GoogleConnection() {
       <span className="settings-row__label">
         Google
         <span className="settings-row__hint">
-          {google ? `Connected${google.email ? `: ${google.email}` : ''}.${canUnlink ? '' : ' It is your only way to sign in.'}` : 'Connect it to sign in without your password. Your data stays the same.'}
+          {google ? `Connected${google.email ? `: ${google.email}` : ''}.${canUnlink ? '' : ' Your only way to sign in.'}` : 'Sign in without a password'}
         </span>
       </span>
       {(!google || canUnlink) && (
@@ -68,7 +68,7 @@ export function GoogleConnection() {
       <ConfirmDialog
         isOpen={confirming}
         title="Disconnect Google?"
-        description="You will sign in with your email and password from now on. Make sure you know your password. Your data is not affected."
+        description="You’ll need your email and password to sign in."
         confirmLabel="Disconnect"
         icon={<GoogleLogo size={24} />}
         destructive

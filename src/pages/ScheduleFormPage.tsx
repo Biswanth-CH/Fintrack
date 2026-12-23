@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, WalletCards } from 'lucide-react';
+import { EmptyNote } from '../components/EmptyNote';
 import { EmptyState } from '../components/EmptyState';
 import { AccountCarousel } from '../components/finance/AccountPicker';
 import { CategoryField } from '../components/finance/CategoryField';
@@ -18,6 +19,8 @@ import type { AccountKind, Frequency, PaymentMethod, RecurringSchedule } from '.
 import { formatMoney, parseAmount, toDecimalString } from '../utils/money';
 import { formatDay } from '../components/finance/format';
 import type { PageProps } from './pageProps';
+import { refuse } from '../utils/shake';
+import { AmountInput } from '../components/ui/AmountInput';
 
 const METHOD_FOR: Record<AccountKind, PaymentMethod> = { cash: 'cash', bank: 'bank', wallet: 'upi', credit_card: 'credit_card' };
 const FREQUENCIES: Frequency[] = ['daily', 'weekly', 'monthly', 'yearly'];
@@ -77,7 +80,7 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
     if (!categoryId) next.categoryId = 'Choose a category.';
     if (!isValidDateKey(startOn)) next.startOn = 'Choose a start date.';
     if (endOn && (!isValidDateKey(endOn) || endOn < startOn)) next.endOn = 'The end date must be on or after the start date.';
-    setErrors(next);
+    setErrors(refuse(next));
     if (Object.keys(next).length > 0 || !parsed.ok || !account) return;
     const input = {
       id: ids.current.schedule,
@@ -103,7 +106,7 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
       if (existing) goBack();
       else navigate({ name: 'schedule', id: input.id }, { replace: true });
     } catch (cause) {
-      setErrors({ form: errorMessage(cause) });
+      setErrors(refuse({ form: errorMessage(cause) }));
     } finally {
       setSaving(false);
     }
@@ -134,19 +137,19 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
             {kind === 'income' ? 'Paid into' : 'Paid from'}
           </span>
           {eligible.length === 0 ? (
-            <p className="inline-note">No account for this yet. Add one from Home, Total balance.</p>
+            <EmptyNote row icon={WalletCards} text="No account for this yet. Add one first." />
           ) : (
             <AccountCarousel accounts={eligible} selectedId={accountId || null} onSelect={(next) => (setAccountId(next), setGoalId(''))} labelledBy={f('account')} testId="schedule-account" />
           )}
           {errors.accountId && <span className="field__error">{errors.accountId}</span>}
-          {kind === 'expense' && <span className="field__hint">Each run checks the balance (or the card’s available credit). If it cannot cover the amount, the run is recorded as failed and you get a notification.</span>}
+          {kind === 'expense' && <span className="field__hint">Skipped if the balance is too low.</span>}
         </div>
         <div className="field-pair">
           <div className="field">
             <label htmlFor={f('amount')} className="field__label">
               Amount{account ? ` (${account.currency})` : ''}
             </label>
-            <input id={f('amount')} className="field__input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="schedule-amount" />
+            <AmountInput id={f('amount')} className="field__input" value={amount} onValue={(text) => setAmount(text)} data-testid="schedule-amount" />
             {errors.amount && <span className="field__error">{errors.amount}</span>}
           </div>
           <div className="field">
@@ -179,7 +182,7 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
         </div>
         {preview.length > 0 && (
           <p className="field__hint" data-testid="schedule-preview">
-            Next runs: {preview.map((d) => formatDay(d, todayKey())).join(', ')}. Monthly dates past the month’s end use its last day. Past dates are not back-filled.
+            Next runs: {preview.map((d) => formatDay(d, todayKey())).join(', ')}
           </p>
         )}
         <div className="field">
@@ -217,5 +220,5 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
 
 function amountPreview(text: string, currency: string) {
   const parsed = parseAmount(text, currency);
-  return parsed.ok ? <p className="field__hint">Each run records {formatMoney(parsed.amountMinor, currency)}. FinTrack records it; it does not move money at your bank.</p> : null;
+  return parsed.ok ? <p className="field__hint">{formatMoney(parsed.amountMinor, currency)} each time</p> : null;
 }

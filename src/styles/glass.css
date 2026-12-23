@@ -5,15 +5,15 @@
 :root {
   --bounce: cubic-bezier(0.34, 1.35, 0.64, 1);
   --glide: cubic-bezier(0.22, 1, 0.36, 1);
-  --pill-lead: 230ms;
-  --pill-trail: 340ms;
+  --pill-lead: 200ms;
+  --pill-trail: 260ms;
 }
 
 /* ---------- Floating glass surfaces ---------- */
 .modal,
 .toast,
 .menu {
-  background-color: var(--color-surface-raised-solid);
+  background-color: var(--elev-3);
   background-image: linear-gradient(170deg, rgba(var(--color-brand-rgb), 0.12), transparent 55%), var(--lg-sheen);
   box-shadow: var(--lg-rim), var(--shadow-modal);
 }
@@ -57,11 +57,18 @@ body:has(.form-footer) .bottom-nav::before {
   padding: 4px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-full);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), var(--nav-fill);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)), var(--elev-2);
   box-shadow: var(--lg-rim), var(--nav-shadow);
   pointer-events: auto;
-  touch-action: pan-y;
+  touch-action: none;
   user-select: none;
+  transform-origin: 50% 100%;
+  transition: transform 300ms var(--spring-soft);
+}
+
+/* Reading down a page (hooks/useCompactNav.ts). Drawn smaller, never laid out smaller. */
+.bottom-nav__inner.is-compact {
+  transform: scale(0.82);
 }
 
 /* Glide: the edge facing the new tab sets off first, the other edge follows. Position is set by both
@@ -84,15 +91,15 @@ body:has(.form-footer) .bottom-nav::before {
 }
 
 .bottom-nav__inner.is-moving--right .bottom-nav__pill {
-  transition: right var(--pill-lead) var(--ease-move), left var(--pill-trail) var(--ease-move) 50ms;
+  transition: right var(--pill-lead) var(--ease-move), left var(--pill-trail) var(--ease-move) 40ms;
 }
 
 .bottom-nav__inner.is-moving--left .bottom-nav__pill {
-  transition: left var(--pill-lead) var(--ease-move), right var(--pill-trail) var(--ease-move) 50ms;
+  transition: left var(--pill-lead) var(--ease-move), right var(--pill-trail) var(--ease-move) 40ms;
 }
 
 .bottom-nav__inner.is-settling .bottom-nav__pill {
-  transition: left 420ms var(--glide), right 420ms var(--glide);
+  transition: left 300ms var(--glide), right 300ms var(--glide);
 }
 
 /* While the finger drags, the pill is painted straight from the finger: no easing lag. */
@@ -113,14 +120,14 @@ body:has(.form-footer) .bottom-nav::before {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  padding: 0 2px;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: 0.69rem;
   font-weight: 600;
-  line-height: 13px;
+  line-height: 14px;
   transition: color 200ms var(--ease);
 }
 
@@ -128,11 +135,11 @@ body:has(.form-footer) .bottom-nav::before {
   color: var(--color-brand);
 }
 
-/* One icon box for all five tabs. 28px + label fits inside the pill with room to spare. */
+/* One icon box for all five tabs. 32px + label fits inside the pill with room to spare. */
 .bottom-nav__icon {
   display: inline-flex;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -148,7 +155,7 @@ body:has(.form-footer) .bottom-nav::before {
 /* Centre Add tab: the same box, filled. */
 .bottom-nav__item--add .bottom-nav__icon {
   background: var(--hero-fill);
-  color: var(--color-brand-ink);
+  color: var(--hero-ink);
 }
 
 .bottom-nav__label {
@@ -163,55 +170,39 @@ body:has(.form-footer) .bottom-nav::before {
 }
 
 /* ---------- Page transitions (as in GymTrack) ----------
-   One quiet move for every page: it settles in from 98.5%, and its content rises behind it. */
+   One move: what the page holds comes in, block after block. The page around it has no animation of its
+   own, so nothing ever plays twice. */
 .page-transition {
   margin: 0 calc(-1 * var(--gutter));
   padding: 0 var(--gutter);
   overflow-x: clip;
 }
 
-.page-transition > * {
-  transform-origin: 50% 0;
-  animation: lg-tab-in 320ms var(--ease) backwards;
-}
-
-.slide-next,
-.slide-prev {
-  animation: lg-tab-in 320ms var(--ease) backwards;
-}
-
 /* A card is opening into this page (useCardMorph): the card is the movement, the rest fades in. */
-.page-transition[data-morph] > * {
-  animation: none;
-}
-
-.page-transition[data-morph] .page > * {
+.page-transition[data-direction='back'] .page > *:not(.sortable, .handoff),
+.page-transition[data-morph] .page > *:not(.sortable, .handoff) {
   animation: lg-fade-in 260ms var(--ease) backwards;
 }
 
-@keyframes lg-tab-in {
-  from { opacity: 0; transform: scale(0.985); }
-}
-
 /* What a page holds rises just behind it, one after another. Rearrangeable cards drop instead (below). */
-.page-transition:not([data-direction='back'], [data-morph]) .page > *:not(.sortable) {
-  animation: lg-rise 520ms var(--spring-soft) backwards;
+.page-transition:not([data-direction='back'], [data-morph]) .page > *:not(.sortable, .handoff) {
+  animation: lg-rise 300ms var(--spring-soft) backwards;
 }
 
-.page-transition .page > *:nth-child(1) { animation-delay: 20ms; }
-.page-transition .page > *:nth-child(2) { animation-delay: 55ms; }
-.page-transition .page > *:nth-child(3) { animation-delay: 90ms; }
-.page-transition .page > *:nth-child(n + 4) { animation-delay: 125ms; }
+.page-transition .page > *:nth-child(1) { animation-delay: 0ms; }
+.page-transition .page > *:nth-child(2) { animation-delay: calc(1 * var(--stagger)); }
+.page-transition .page > *:nth-child(3) { animation-delay: calc(2 * var(--stagger)); }
+.page-transition .page > *:nth-child(n + 4) { animation-delay: calc(3 * var(--stagger)); }
 
 /* ---------- Cascade: list rows rise one after another ---------- */
 .cascade > * {
-  animation: lg-rise 520ms var(--spring-soft) backwards;
+  animation: lg-rise 300ms var(--spring-soft) backwards;
 }
 
 /* Cards drop into place, tilted a little, left and right in turn. */
 .sortable.cascade > *,
 .card-drop > * {
-  animation: lg-card-drop 720ms var(--spring) backwards;
+  animation: lg-card-drop 300ms var(--spring) backwards;
 }
 
 .sortable.cascade > *:nth-child(even),
@@ -219,13 +210,13 @@ body:has(.form-footer) .bottom-nav::before {
   animation-name: lg-card-drop-even;
 }
 
-.cascade > *:nth-child(1), .card-drop > *:nth-child(1) { animation-delay: 20ms; }
-.cascade > *:nth-child(2), .card-drop > *:nth-child(2) { animation-delay: 60ms; }
-.cascade > *:nth-child(3), .card-drop > *:nth-child(3) { animation-delay: 100ms; }
-.cascade > *:nth-child(4), .card-drop > *:nth-child(4) { animation-delay: 140ms; }
-.cascade > *:nth-child(5), .card-drop > *:nth-child(5) { animation-delay: 180ms; }
-.cascade > *:nth-child(6), .card-drop > *:nth-child(6) { animation-delay: 220ms; }
-.cascade > *:nth-child(n + 7), .card-drop > *:nth-child(n + 7) { animation-delay: 240ms; }
+.cascade > *:nth-child(1), .card-drop > *:nth-child(1) { animation-delay: 0ms; }
+.cascade > *:nth-child(2), .card-drop > *:nth-child(2) { animation-delay: calc(1 * var(--stagger)); }
+.cascade > *:nth-child(3), .card-drop > *:nth-child(3) { animation-delay: calc(2 * var(--stagger)); }
+.cascade > *:nth-child(4), .card-drop > *:nth-child(4) { animation-delay: calc(3 * var(--stagger)); }
+.cascade > *:nth-child(5), .card-drop > *:nth-child(5) { animation-delay: calc(4 * var(--stagger)); }
+.cascade > *:nth-child(6), .card-drop > *:nth-child(6) { animation-delay: calc(5 * var(--stagger)); }
+.cascade > *:nth-child(n + 7), .card-drop > *:nth-child(n + 7) { animation-delay: calc(6 * var(--stagger)); }
 
 /* Going back, or a card opening into its page: no second drop, the cards just appear. */
 .page-transition[data-direction='back'] .cascade > *,
@@ -242,17 +233,17 @@ body:has(.form-footer) .bottom-nav::before {
 }
 
 @keyframes lg-rise {
-  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
 }
 
 @keyframes lg-card-drop {
-  0% { opacity: 0; transform: translate3d(0, -42px, 0) rotate(-2deg) scale(0.92); }
+  0% { opacity: 0; transform: translate3d(0, -24px, 0) rotate(-2deg) scale(0.92); }
   55% { opacity: 1; }
   100% { transform: none; }
 }
 
 @keyframes lg-card-drop-even {
-  0% { opacity: 0; transform: translate3d(0, -42px, 0) rotate(2deg) scale(0.92); }
+  0% { opacity: 0; transform: translate3d(0, -24px, 0) rotate(2deg) scale(0.92); }
   55% { opacity: 1; }
   100% { transform: none; }
 }
@@ -262,69 +253,60 @@ body:has(.form-footer) .bottom-nav::before {
   background: rgba(0, 0, 0, 0.38);
   -webkit-backdrop-filter: blur(6px) saturate(120%);
   backdrop-filter: blur(6px) saturate(120%);
-  animation: lg-fade-in 320ms var(--ease) backwards;
+  animation: lg-fade-in 300ms var(--ease) backwards;
 }
 
+/* It grows out of what was tapped (--from, set by Modal.tsx) and goes back into it. */
 .modal {
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  animation: lg-sheet-in 520ms var(--spring) backwards;
-  transform-origin: 50% 100%;
+  animation: lg-open var(--move) var(--spring) backwards;
+  transform-origin: var(--from, 50% 50%);
 }
 
 .modal--top {
   border-radius: var(--radius-xl);
-  animation: lg-drop-in 460ms var(--spring) backwards;
-  transform-origin: 50% 0;
 }
 
 .modal__handle {
   width: 36px;
-  height: 5px;
+  height: 4px;
   background: var(--color-border-strong);
-}
-
-.modal__icon {
-  border-radius: 18px;
-  box-shadow: var(--lg-rim);
 }
 
 .modal-backdrop.is-closing {
   pointer-events: none;
-  animation: lg-fade-out 220ms var(--ease-in) both;
+  animation: lg-fade-out 220ms var(--ease) both;
 }
 
 .modal-backdrop.is-closing .modal {
-  animation: lg-sheet-out 220ms var(--ease-in) both;
+  animation: lg-close 220ms var(--ease) both;
 }
 
-.modal-backdrop.is-closing .modal--top {
-  animation: lg-drop-out 200ms var(--ease-in) both;
+/* Pulled down by hand: it goes on where the finger left it. */
+.modal-backdrop.is-closing .modal[data-dragged] {
+  animation-name: lg-sheet-out;
 }
 
 @media (min-width: 600px) {
   .modal {
     border-radius: var(--radius-xl);
-    animation-name: lg-pop-in;
-    transform-origin: 50% 50%;
-  }
-
-  .modal-backdrop.is-closing .modal {
-    animation-name: lg-pop-out;
   }
 }
 
+@keyframes lg-open { from { opacity: 0; transform: scale(var(--from-scale, 0.92)); } }
+@keyframes lg-close { to { opacity: 0; transform: scale(var(--from-scale, 0.92)); } }
 @keyframes lg-fade-in { from { opacity: 0; } }
 @keyframes lg-fade-out { to { opacity: 0; } }
-@keyframes lg-sheet-in { from { transform: translate3d(0, 100%, 0); } }
+/* What lies in a sheet follows its corner. */
+.modal {
+  --radius-md: var(--radius-in-sheet);
+}
+
 @keyframes lg-sheet-out { to { transform: translate3d(0, 105%, 0); } }
-@keyframes lg-drop-in { from { opacity: 0; transform: translate3d(0, -18px, 0) scale(0.94); } }
-@keyframes lg-drop-out { to { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.96); } }
-@keyframes lg-pop-in { from { opacity: 0; transform: scale(0.9); } }
-@keyframes lg-pop-out { to { opacity: 0; transform: scale(0.95); } }
 
 .toast {
   border-radius: var(--radius-full);
-  animation: lg-toast-in 520ms var(--spring) backwards;
+  animation: lg-toast-in 300ms var(--spring) backwards;
 }
 
 @keyframes lg-toast-in {
@@ -353,7 +335,7 @@ body:has(.form-footer) .bottom-nav::before {
 
 .odometer__reel {
   display: block;
-  transition: transform 700ms var(--glide);
+  transition: transform 300ms var(--glide);
 }
 
 .odometer__reel::before {
@@ -388,9 +370,6 @@ body:has(.form-footer) .bottom-nav::before {
     animation: none !important;
   }
 
-  .page-transition > *,
-  .slide-next,
-  .slide-prev,
   .cascade > *,
   .card-drop > *,
   .menu,

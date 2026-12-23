@@ -37,7 +37,7 @@ describe('auth helpers (reused from GymTrack)', () => {
 describe('Google sign-in messages', () => {
   it('explains each refusal, and says when nothing changed', () => {
     expect(googleErrorMessage('identity_already_exists', null, 'link')).toMatch(/another FinTrack account/);
-    expect(googleErrorMessage('access_denied', 'The user denied', 'link')).toMatch(/Nothing was changed/);
+    expect(googleErrorMessage('access_denied', 'The user denied', 'link')).toMatch(/was not connected/);
     expect(googleErrorMessage('access_denied', null, 'sign-in')).toMatch(/cancelled/);
     expect(googleErrorMessage('manual_linking_disabled', null, 'link')).toMatch(/not switched on/);
     expect(googleErrorMessage(null, 'Unsupported provider: provider is not enabled', 'sign-in')).toMatch(/not switched on/);
@@ -48,7 +48,7 @@ describe('Google sign-in messages', () => {
   it('reads a failed Google return as Google, not as an expired email link', () => {
     const href = 'https://app.test/?error=access_denied&error_description=The+user+denied+access#/';
     expect(readAuthRedirect(href, 'sign-in').errorMessage).toMatch(/Google sign-in was cancelled/);
-    expect(readAuthRedirect('https://app.test/?error=server_error&error_code=identity_already_exists', 'link').errorMessage).toMatch(/already belongs/);
+    expect(readAuthRedirect('https://app.test/?error=server_error&error_code=identity_already_exists', 'link').errorMessage).toMatch(/belongs to another/);
     expect(readAuthRedirect('https://app.test/?code=abc#/', 'link')).toMatchObject({ hasAuthCode: true, errorMessage: null });
   });
 });

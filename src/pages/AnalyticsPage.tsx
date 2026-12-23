@@ -1,6 +1,7 @@
 
-import { useMemo, useRef, useState } from 'react';
-import { CalendarRange, LayoutGrid, TrendingDown, TrendingUp } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CalendarRange, LayoutGrid, PiggyBank, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import { EmptyAction, EmptyNote } from '../components/EmptyNote';
 import { BarChart, type ChartPoint, type ChartSeries } from '../components/charts/BarChart';
 import { BreakdownList } from '../components/charts/BreakdownList';
 import { CategoryChart } from '../components/charts/CategoryChart';
@@ -14,19 +15,19 @@ import { DateField } from '../components/ui/DateField';
 import { Select } from '../components/ui/Select';
 import { SkeletonBlock } from '../components/ui/Skeleton';
 import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
-import { breakdown, changeBasisPoints, periodRange, previousRange, rowsOfDay, summarize, timeSeries, type PeriodChoice, type PeriodRange, type SeriesPoint } from '../domain/analytics';
+import { breakdown, changeBasisPoints, rowsOfDay, summarize, timeSeries, type PeriodChoice, type PeriodRange, type SeriesPoint } from '../domain/analytics';
 import { isValidDateKey, monthRange, todayKey } from '../domain/ledger';
-import { addDays, formatPercent } from '../domain/plans';
+import { formatPercent } from '../domain/plans';
 import { useBudgets } from '../hooks/useBudgets';
 import { useCloudQuery } from '../hooks/useCloudQuery';
-import { ledgerSummary } from '../services/cloud/planService';
+import { periodQuery, previousQuery, recentQuery, trendQuery } from '../store/analyticsQueries';
 import { useFinance } from '../store/financeStore';
 import type { SummaryRow } from '../types/finance';
 import type { AnalyticsView } from '../types/routes';
-import { firstDayOfWeek } from '../utils/calendar';
 import { ANALYTICS_VIEWS } from '../utils/routes';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
+import { formatDate } from '../utils/intl';
 
 const VIEW_LABEL: Record<AnalyticsView, string> = { expense: 'Expense', overview: 'Overview', income: 'Income', budgets: 'Budgets', savings: 'Savings' };
 const INCOME: ChartSeries = { key: 'income', label: 'Income', colorVar: '--series-1', inkVar: '--series-ink-1' };
@@ -49,24 +50,24 @@ const PERIODS: { value: PeriodChoice['kind']; label: string }[] = [
 const NO_ROWS: SummaryRow[] = [];
 
 function toPoints(series: SeriesPoint[], bucket: 'day' | 'month'): ChartPoint[] {
-  const every = series.length > 14 ? 5 : 1;
+  const every = series.length > 20 ? 3 : series.length > 14 ? 2 : 1;
   return series.map((p, index) => {
     const date = new Date(`${p.bucket}T00:00:00`);
-    const short = bucket === 'month' ? date.toLocaleDateString(undefined, { month: series.length > 7 ? 'narrow' : 'short' }) : series.length <= 7 ? date.toLocaleDateString(undefined, { weekday: 'short' }) : String(date.getDate());
-    const long = bucket === 'day' ? date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    const short = bucket === 'month' ? formatDate(date, { month: 'short' }).slice(0, 3) : series.length <= 7 ? formatDate(date, { weekday: 'short' }) : String(date.getDate());
+    const long = bucket === 'day' ? formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }) : formatDate(date, { month: 'long', year: 'numeric' });
     return { key: p.bucket, label: (series.length - 1 - index) % every === 0 ? short : '', longLabel: long, values: { income: p.incomeMinor, expense: p.expenseMinor, savings: p.savingsMinor } };
   });
 }
 
 /** The last seven of the daily points, each under its weekday. */
 function toWeek(points: ChartPoint[]): ChartPoint[] {
-  return points.slice(-7).map((p) => ({ ...p, label: new Date(`${p.key}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' }) }));
+  return points.slice(-7).map((p) => ({ ...p, label: formatDate(new Date(`${p.key}T00:00:00`), { weekday: 'short' }) }));
 }
 
 function rangeLabel(range: PeriodRange): string {
   if (!range.from || !range.to) return 'All time';
-  const f = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-  return `${f(range.from)} – ${f(range.to)}`;
+  const f = (d: string) => formatDate(new Date(`${d}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' });
+  return `${f(range.from)} to ${f(range.to)}`;
 }
 
 function Change({ value, goodWhenUp }: { value: number | null; goodWhenUp: boolean }) {
@@ -98,16 +99,21 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
   const [customTo, setCustomTo] = useState(today);
   const [span, setSpan] = useState<Span>('year');
   const [editing, setEditing] = useState(false);
-  const range = useMemo(() => periodRange(choice, today, firstDayOfWeek()), [choice, today]);
-  const previous = useMemo(() => previousRange(range), [range]);
-  const trendRange: PeriodRange = useMemo(() => ({ from: `${addDays(monthRange(today).from, -335).slice(0, 7)}-01`, to: monthRange(today).to, bucket: 'month' }), [today]);
-  // The last 30 days, by day: the expense chart's Month and Week, and what was spent today.
-  const recentRange: PeriodRange = useMemo(() => ({ from: addDays(today, -29), to: today, bucket: 'day' }), [today]);
+  const asked = useMemo(() => {
+    const period = periodQuery(choice, today);
+    return { period, previous: previousQuery(period.range), trend: trendQuery(today), recent: recentQuery(today) };
+  }, [choice, today]);
+  const { range } = asked.period;
+  const { previous } = asked;
+  const trendRange = asked.trend.range;
+  const recentRange = asked.recent.range;
 
-  const current = useCloudQuery(`${range.from}|${range.to}|${range.bucket}`, () => ledgerSummary(range.from, range.to, range.bucket));
-  const before = useCloudQuery(previous ? `${previous.from}|${previous.to}` : null, () => (previous ? ledgerSummary(previous.from, previous.to, 'month') : Promise.resolve<SummaryRow[]>([])));
-  const trend = useCloudQuery(`trend|${trendRange.from}`, () => ledgerSummary(trendRange.from, trendRange.to, 'month'));
-  const recent = useCloudQuery(`recent|${today}`, () => ledgerSummary(recentRange.from, recentRange.to, 'day'));
+  const current = useCloudQuery(asked.period.key, asked.period.load);
+  const before = useCloudQuery(previous?.key ?? null, () => previous?.load() ?? Promise.resolve<SummaryRow[]>([]));
+  const trend = useCloudQuery(asked.trend.key, asked.trend.load);
+  const recent = useCloudQuery(asked.recent.key, asked.recent.load);
+  // The cards come in once, with every figure on them.
+  const waiting = current.loading || trend.loading || recent.loading || before.loading;
 
   const rows = current.data ?? NO_ROWS;
   const figures = useMemo(() => {
@@ -129,11 +135,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
   const money = (v: number) => formatMoney(v, base);
   const periodName = choice.kind === 'custom' ? 'in this period' : (PERIODS.find((p) => p.value === choice.kind)?.label.toLowerCase() ?? '');
   const shownSpan = SPANS.find((option) => option.value === span) ?? SPANS[0]!;
-  const lastSix = trendPoints.slice(-6).map((p) => ({ ...p, label: new Date(`${p.key}T00:00:00`).toLocaleDateString(undefined, { month: 'short' }) }));
-
-  // Slide in from the side the chosen section sits on.
-  const last = useRef({ view, slide: '' });
-  if (last.current.view !== view) last.current = { view, slide: ANALYTICS_VIEWS.indexOf(view) > ANALYTICS_VIEWS.indexOf(last.current.view) ? 'slide-next' : 'slide-prev' };
+  const lastSix = trendPoints.slice(-6).map((p) => ({ ...p, label: formatDate(new Date(`${p.key}T00:00:00`), { month: 'short' }) }));
 
   const setCustom = (from: string, to: string) => {
     setCustomFrom(from);
@@ -150,7 +152,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
             id: 'expense.period',
             title: 'Expense for the period',
             content: (
-              <section className="card summary tint-expense" data-testid="period-expense">
+              <section className="card summary" data-testid="period-expense">
                 <CardHead
                   title={`Spent ${periodName}`}
                   value={money(summary.expenseMinor)}
@@ -168,6 +170,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               </section>
             ),
           },
+          { id: 'expense.category', title: 'Expense by category', content: <section className="card"><CategoryChart id="expense.category" title="Expense by category" items={figures.expenseByCategory} currency={base} noun="spending" emptyText="No expense in this period" /></section> },
           {
             id: 'expense.trend',
             title: 'Expense over time',
@@ -180,7 +183,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
                   points={span === 'year' ? trendPoints : span === 'month' ? recentPoints : toWeek(recentPoints)}
                   currency={base}
                   periodLabel={shownSpan.period}
-                  emptyText={`Nothing spent in the ${shownSpan.period.toLowerCase()}.`}
+                  emptyText={`Nothing spent in the ${shownSpan.period.toLowerCase()}`}
                   aside={
                     <Segmented className="chart-switch chart-switch--wide" label="Period of this chart" testPrefix="span-" value={span} onChange={setSpan} options={SPANS} />
                   }
@@ -188,7 +191,6 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               </section>
             ),
           },
-          { id: 'expense.category', title: 'Expense by category', content: <section className="card"><CategoryChart title="Expense by category" items={figures.expenseByCategory} currency={base} colorVar="--series-2" inkVar="--series-ink-2" noun="spending" emptyText="No expense in this period." /></section> },
         ];
       case 'overview':
         return [
@@ -230,7 +232,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
                     .map(({ p, change }) => (
                       <li key={p.bucket} className="months__item">
                         <div className="months__head">
-                          <h3 className="months__name">{new Date(`${p.bucket}T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
+                          <h3 className="months__name">{formatDate(new Date(`${p.bucket}T00:00:00`), { month: 'long', year: 'numeric' })}</h3>
                           <span className={`months__kept${p.savingsMinor < 0 ? ' amount--expense' : ''}`}>{money(p.savingsMinor)}</span>
                         </div>
                         <div className="months__flows">
@@ -259,15 +261,15 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
             id: 'income.period',
             title: 'Income for the period',
             content: (
-              <section className="card summary tint-income">
+              <section className="card summary">
                 <CardHead title={`Income ${periodName}`} value={money(summary.incomeMinor)} tone="income" note={previous && prevSummary && `${money(prevSummary.incomeMinor)} before`} />
                 {previous && <Change value={prevSummary ? changeBasisPoints(summary.incomeMinor, prevSummary.incomeMinor) : null} goodWhenUp />}
               </section>
             ),
           },
+          { id: 'income.source', title: 'Income by source', content: <section className="card"><CategoryChart id="income.source" green title="Income by source" items={figures.incomeByCategory} currency={base} noun="income" emptyText="No income in this period" /></section> },
+          { id: 'income.account', title: 'Income by account', content: <BreakdownList title="Income by account" items={figures.incomeByAccount} currency={base} emptyText="No income in this period" /> },
           { id: 'income.year', title: 'Income over time', content: <section className="card"><BarChart title="Income over time" series={[INCOME]} points={trendPoints} currency={base} periodLabel="Last 12 months" /></section> },
-          { id: 'income.source', title: 'Income by source', content: <section className="card"><CategoryChart title="Income by source" items={figures.incomeByCategory} currency={base} colorVar="--series-1" inkVar="--series-ink-1" noun="income" emptyText="No income in this period." /></section> },
-          { id: 'income.account', title: 'Income by account', content: <BreakdownList title="Income by account" items={figures.incomeByAccount} currency={base} colorVar="--series-1" emptyText="No income in this period." /> },
         ];
       case 'budgets': {
         const limited = lines.filter((line) => line.limitMinor !== null).sort((a, b) => b.usedBasisPoints - a.usedBasisPoints);
@@ -280,7 +282,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               <section className="card summary">
                 <h2 className="card__title">All budgets this month</h2>
                 {limited.length === 0 ? (
-                  <p className="chart__empty">No budgets yet.</p>
+                  <EmptyNote icon={PiggyBank} text="No budgets yet" />
                 ) : (
                   <div className="ring-hero">
                     <Ring size={112} basisPoints={used} tone={used > 10_000 ? 'over' : used >= 8000 ? 'near' : 'ok'} label={`${formatPercent(used)} of all budgets used`} />
@@ -300,7 +302,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               <section className="card" aria-label="Each budget">
                 <h2 className="card__title">Each budget this month</h2>
                 {limited.length === 0 ? (
-                  <p className="chart__empty">Set a monthly limit to see how much of it you use.</p>
+                  <EmptyNote icon={PiggyBank} text="Set a monthly limit to track it" />
                 ) : (
                   <ul className="ring-grid">
                     {limited.map((line) => (
@@ -330,7 +332,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
                   {summary.savingsRateBasisPoints !== null && summary.savingsRateBasisPoints >= 0 && <Ring size={112} basisPoints={summary.savingsRateBasisPoints} label={`${formatPercent(summary.savingsRateBasisPoints)} of income kept`} />}
                   <Facts items={[{ label: 'Left over', value: money(summary.savingsMinor), tone: summary.savingsMinor < 0 ? 'expense' : undefined }, { label: 'Income', value: money(summary.incomeMinor) }, previousFact((s) => s.savingsMinor)]} />
                 </div>
-                {summary.savingsRateBasisPoints === null && <p className="metric__note">No income in this period, so there is no savings rate.</p>}
+                {summary.savingsRateBasisPoints === null && <p className="metric__note">No income in this period</p>}
               </section>
             ),
           },
@@ -340,7 +342,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
             content: (
               <section className="group" aria-label="Goal progress">
                 <h2 className="group__title">Goal progress</h2>
-                {goals.length === 0 ? <p className="inline-note">No savings goals yet.</p> : <div className="goal-grid">{goals.map((goal) => <GoalCard key={goal.id} goal={goal} onOpen={() => navigate({ name: 'goal', id: goal.id })} />)}</div>}
+                {goals.length === 0 ? <div className="card"><EmptyNote icon={Target} text="No savings goals yet" action={<EmptyAction label="Add goal" name="Open savings goals to add one" onPress={() => navigate({ name: 'goals' })} />} /></div> : <div className="goal-grid">{goals.map((goal) => <GoalCard key={goal.id} goal={goal} onOpen={() => navigate({ name: 'goal', id: goal.id })} />)}</div>}
               </section>
             ),
           },
@@ -378,18 +380,18 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
 
       {current.error && <p className="inline-alert">{current.error}</p>}
       <SkeletonHandoff
-        loading={current.loading && !current.data}
+        loading={waiting}
         skeleton={
           <div className="skeleton-page" role="status" aria-busy="true">
             <span className="visually-hidden">Loading charts…</span>
-            <SkeletonBlock height={148} radius={20} />
-            <SkeletonBlock height={188} radius={20} />
-            <SkeletonBlock height={340} radius={20} />
+            <SkeletonBlock height={148} radius={24} />
+            <SkeletonBlock height={188} radius={24} />
+            <SkeletonBlock height={340} radius={24} />
           </div>
         }
       >
-        <div className={`analytics-section ${last.current.slide}`} key={view} role="tabpanel" aria-label={VIEW_LABEL[view]}>
-          {summary.missingCurrencies.length > 0 && <p className="inline-note">{summary.missingCurrencies.join(', ')} amounts are left out: no exchange rate to {base} is stored yet.</p>}
+        <div className={"analytics-section"} key={view} role="tabpanel" aria-label={VIEW_LABEL[view]}>
+          {summary.missingCurrencies.length > 0 && <p className="inline-note">{summary.missingCurrencies.join(', ')} amounts not included (no exchange rate).</p>}
           <CustomCards screen="analytics" cards={cardsFor(view)} editing={editing} onDone={() => setEditing(false)} />
         </div>
       </SkeletonHandoff>

@@ -138,6 +138,13 @@ export async function getTransaction(id: string): Promise<TransactionListItem | 
   return data ? toItem(asRow(data)) : null;
 }
 
+/** How many transactions the person has. */
+export async function countTransactions(): Promise<number> {
+  const result = await getSupabase().from('transaction_list').select('id', { count: 'exact' }).limit(1);
+  ensureOk(result, 'Could not count transactions.');
+  return result.count ?? 0;
+}
+
 /** Income and expense totals per currency for a date range (transfers never count). */
 export async function periodTotals(from: DateKey, to: DateKey): Promise<PeriodTotal[]> {
   const data = ensureOk(await getSupabase().rpc('period_totals', { p_from: from, p_to: to }), 'Could not load totals.');

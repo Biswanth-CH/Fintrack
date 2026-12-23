@@ -36,36 +36,58 @@
   --font-sans: 'Manrope', 'Manrope Fallback', system-ui, sans-serif;
   --font-display: var(--font-sans);
 
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
-  --radius-full: 999px;
-
+  /* Five rules for every screen (notes/DESIGN_RULES.md):
+     1. Corners inside corners: inner radius = outer radius minus the padding between them.
+     2. Spacing and sizes in steps of 4.
+     3. Depth is three shadows: ambient, key, contact.
+     4. In the dark, what is closer is lighter: --elev-0 to --elev-3.
+     5. 60% page and plain surfaces, 30% tinted surfaces, 10% accent, for what can be acted on. */
   --space-1: 4px;
   --space-2: 8px;
-  --space-3: 10px;
-  --space-4: 14px;
-  --space-5: 18px;
-  --space-6: 22px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --pad-card: var(--space-4);
+  --pad-sheet: var(--space-5);
+  --pad-menu: var(--space-1);
+  /* Cards and sheets; then what lies inside them. Both come out at 8px. */
+  --radius-lg: 24px;
+  --radius-xl: 28px;
+  --radius-md: calc(var(--radius-lg) - var(--pad-card));
+  --radius-in-sheet: calc(var(--radius-xl) - var(--pad-sheet));
+  /* A small floating list and its options. */
+  --radius-menu: 16px;
+  --radius-option: calc(var(--radius-menu) - var(--pad-menu));
+  /* Inside something that is already rounded by 8px. The smallest corner there is. */
+  --radius-sm: max(4px, calc(var(--radius-md) - var(--space-2)));
+  --radius-full: 999px;
+
   /* Page edge, and the room between cards. */
   --gutter: 16px;
   --gap: 12px;
 
-  --control: 42px;
+  --control: 44px;
 
+  /* Five rules for every movement (notes/DESIGN_RULES.md): fast start and soft stop, never linear. Lists
+     come in one after another. Buttons give and spring back (utils/press.ts). 200 to 300 ms. Menus and
+     dialogs grow out of what was tapped. Longer on purpose: a spinner, a skeleton, the celebration. */
   --duration: 200ms;
+  --move: 280ms;
+  --slow: 300ms;
+  /* Between one item of a list and the next. */
+  --stagger: 30ms;
   --ease: cubic-bezier(0.25, 0.9, 0.3, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --spring: cubic-bezier(0.32, 1.25, 0.5, 1);
   --spring-soft: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-move: cubic-bezier(0.25, 0.8, 0.25, 1);
 
   /* Bottom bar: fixed height, gap to the screen edge, and the total room it takes. */
-  --nav-height: 56px;
-  --nav-gap: max(8px, calc(env(safe-area-inset-bottom) - 14px));
+  --nav-height: 64px;
+  --nav-gap: max(8px, calc(env(safe-area-inset-bottom) - 12px));
   --nav-space: calc(var(--nav-height) + var(--nav-gap));
-  --footer-height: 62px;
+  --footer-height: 60px;
   --content-max: 640px;
 }
 
@@ -83,6 +105,9 @@ html[data-color-scheme='dark'] {
   color-scheme: dark;
   --color-brand: #34d399;
   --color-brand-rgb: 52, 211, 153;
+  /* The two tones of the Home cards: cardTones() in utils/themeColor.ts, which sets them for other accents. */
+  --color-tone-rgb: 36, 166, 118;
+  --color-second-rgb: 52, 123, 211;
   --color-brand-hover: #5ee3b0;
   --color-brand-ink: #04140d;
 
@@ -90,6 +115,11 @@ html[data-color-scheme='dark'] {
   --color-surface-solid: #182126;
   --color-surface-raised-solid: #202b31;
   --color-surface: var(--color-surface-solid);
+  /* Page, cards, bars that float over them, sheets and menus. */
+  --elev-0: var(--color-bg);
+  --elev-1: var(--color-surface-solid);
+  --elev-2: var(--nav-fill);
+  --elev-3: var(--color-surface-raised-solid);
   --color-surface-raised: rgba(255, 255, 255, 0.09);
   --color-border: rgba(255, 255, 255, 0.09);
   --color-border-strong: rgba(255, 255, 255, 0.16);
@@ -107,27 +137,53 @@ html[data-color-scheme='dark'] {
   --color-danger-soft: rgba(255, 92, 108, 0.16);
   --color-success-soft: rgba(61, 220, 151, 0.16);
 
-  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.28);
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
+  /* Ambient, key, contact. Kept faint: in the dark the lighter surface does most of the work. */
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.16), 0 4px 8px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.14), 0 4px 8px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.36), 0 8px 20px rgba(0, 0, 0, 0.26), 0 1px 4px rgba(0, 0, 0, 0.36);
   --lg-rim: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
   --lg-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 42%);
   --tint-strength: 0.12;
+  --tone-strength: 0.2;
   --glow-strength: 0.34;
-  --nav-fill: #0d1417;
-  --nav-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45), 0 10px 30px rgba(0, 0, 0, 0.6);
+  --nav-fill: #1c262c;
+  --nav-shadow: 0 0 32px rgba(0, 0, 0, 0.36), 0 8px 20px rgba(0, 0, 0, 0.36), 0 1px 4px rgba(0, 0, 0, 0.4);
   --skeleton-base: rgba(255, 255, 255, 0.07);
   --skeleton-shine: rgba(255, 255, 255, 0.14);
 
-  /* Chart series: income, expense, savings, then two spare slots. Text never uses these. */
-  --series-1: #338ced;
-  --series-2: #a3e635;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --series-5: #e24d8b;
+  /* One palette. Green is money coming in, red is money going out or owed, amber warns, and everything
+     else is the accent. Charts use the same three; the pair is checked for colour-blind readers. */
+  --series-1: #34b883;
+  --series-2: #d93a50;
+  --series-3: var(--color-brand);
   --series-other: #7c8794;
-  --series-ink-1: #ffffff;
-  --series-ink-2: #1a2e05;
-  --series-ink-3: #00241d;
+  /* Income pie: light to dark, all clear of the dark cards. */
+  --green-1: #d3fbe6;
+  --green-2: #a3efca;
+  --green-3: #74ddae;
+  --green-4: #4cc894;
+  --green-5: #2fae7b;
+  --green-6: #219264;
+  --green-7: #1a7a53;
+  --slice-1: #338ced;
+  --slice-2: #e76624;
+  --slice-3: #00a888;
+  --slice-4: #d28e05;
+  --slice-5: #e24d8b;
+  --slice-6: #0aac23;
+  --slice-7: #9887ef;
+  --slice-8: #eb6263;
+  --slice-ink-1: #04140d;
+  --slice-ink-2: #04140d;
+  --slice-ink-3: #04140d;
+  --slice-ink-4: #04140d;
+  --slice-ink-5: #04140d;
+  --slice-ink-6: #04140d;
+  --slice-ink-7: #04140d;
+  --slice-ink-8: #04140d;
+  --series-ink-1: #04140d;
+  --series-ink-2: #ffffff;
+  --series-ink-3: var(--color-brand-ink);
   --chart-grid: rgba(255, 255, 255, 0.09);
 }
 
@@ -136,6 +192,8 @@ html[data-color-scheme='light'] {
   color-scheme: light;
   --color-brand: #0a7550;
   --color-brand-rgb: 10, 117, 80;
+  --color-tone-rgb: 11, 126, 86;
+  --color-second-rgb: 18, 101, 211;
   --color-brand-hover: #085f41;
   --color-brand-ink: #ffffff;
 
@@ -160,26 +218,50 @@ html[data-color-scheme='light'] {
   --color-danger-soft: rgba(198, 47, 64, 0.1);
   --color-success-soft: rgba(11, 125, 85, 0.1);
 
-  --shadow-card: 0 6px 20px rgba(15, 23, 42, 0.08);
-  --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.2);
+  --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.06), 0 4px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.1);
+  --shadow-raised: 0 4px 16px rgba(15, 23, 42, 0.08), 0 4px 8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.16);
+  --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.14), 0 8px 20px rgba(15, 23, 42, 0.1), 0 1px 4px rgba(15, 23, 42, 0.12);
   --lg-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(15, 23, 42, 0.03);
   --lg-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.75), transparent 42%);
   --tint-strength: 0.1;
+  --tone-strength: 0.13;
   --glow-strength: 0.24;
   --nav-fill: #f6fbfa;
-  --nav-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08), 0 8px 24px rgba(15, 23, 42, 0.14);
+  --nav-shadow: 0 0 24px rgba(15, 23, 42, 0.08), 0 8px 20px rgba(15, 23, 42, 0.1), 0 1px 4px rgba(15, 23, 42, 0.14);
   --skeleton-base: rgba(15, 23, 42, 0.07);
   --skeleton-shine: rgba(15, 23, 42, 0.12);
 
-  --series-1: #257de0;
-  --series-2: #84cc16;
-  --series-3: #00b894;
-  --series-4: #f2a600;
-  --series-5: #ee7fac;
+  --series-1: #1fa672;
+  --series-2: #c4283e;
+  --series-3: var(--color-brand);
   --series-other: #7c8794;
-  --series-ink-1: #ffffff;
-  --series-ink-2: #1a2e05;
-  --series-ink-3: #00241d;
+  /* Income pie: dark to light, all clear of the light cards. */
+  --green-1: #04382a;
+  --green-2: #07503a;
+  --green-3: #0a684a;
+  --green-4: #10805a;
+  --green-5: #1a986b;
+  --green-6: #2faf7f;
+  --green-7: #56c498;
+  --slice-1: #257de0;
+  --slice-2: #f47230;
+  --slice-3: #00b894;
+  --slice-4: #f2a600;
+  --slice-5: #ee7fac;
+  --slice-6: #008a17;
+  --slice-7: #6a4ce2;
+  --slice-8: #ec4647;
+  --slice-ink-1: #04140d;
+  --slice-ink-2: #04140d;
+  --slice-ink-3: #04140d;
+  --slice-ink-4: #04140d;
+  --slice-ink-5: #04140d;
+  --slice-ink-6: #ffffff;
+  --slice-ink-7: #ffffff;
+  --slice-ink-8: #04140d;
+  --series-ink-1: #04140d;
+  --series-ink-2: #ffffff;
+  --series-ink-3: var(--color-brand-ink);
   --chart-grid: rgba(15, 23, 42, 0.09);
 }
 
@@ -189,7 +271,7 @@ html[data-color-scheme='light'] {
     --color-bg: color-mix(in srgb, rgb(var(--color-brand-rgb)) 5%, #06080c);
     --color-surface-solid: color-mix(in srgb, rgb(var(--color-brand-rgb)) 6%, #1a1f28);
     --color-surface-raised-solid: color-mix(in srgb, rgb(var(--color-brand-rgb)) 7%, #232a34);
-    --nav-fill: color-mix(in srgb, rgb(var(--color-brand-rgb)) 9%, #0b0e13);
+    --nav-fill: color-mix(in srgb, rgb(var(--color-brand-rgb)) 7%, #1e242e);
   }
 
   html[data-color-scheme='light'] {
@@ -203,6 +285,7 @@ html[data-color-scheme='light'] {
 /* Filled glass: the accent, lit from above. Computed here, so a card can redefine --color-brand inside itself. */
 :root {
   --hero-fill: var(--color-brand);
+  --hero-ink: var(--color-brand-ink);
   --tint-rgb: var(--color-brand-rgb);
 }
 

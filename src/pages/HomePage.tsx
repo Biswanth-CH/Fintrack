@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, EyeOff, HandCoins, LayoutGrid, Plus, RefreshCw, Shapes } from 'lucide-react';
+import { ChevronDown, CreditCard, Eye, EyeOff, HandCoins, LayoutGrid, PiggyBank, Plus, RefreshCw, Repeat, Shapes, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import { EmptyAction, EmptyNote } from '../components/EmptyNote';
 import { EmptyState } from '../components/EmptyState';
 import { BalanceSummary } from '../components/finance/BalanceSummary';
 import { CardBillNote, DueText } from '../components/finance/CardBillNote';
@@ -12,6 +13,7 @@ import { CategoryBadge } from '../components/finance/icons';
 import { GoalModal } from '../components/finance/GoalModal';
 import { ProgressBar } from '../components/finance/ProgressBar';
 import { startNewAs } from '../components/finance/TransactionForm';
+import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow, type SwipeAction } from '../components/motion/SwipeRow';
 import { SkeletonScreen } from '../components/ui/Skeleton';
 import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
@@ -24,11 +26,15 @@ import { useCardMorph } from '../hooks/useCardMorph';
 import { useCards } from '../hooks/useCards';
 import { useMonthCardSpend } from '../hooks/useMonthCardSpend';
 import { refreshFinance, useFinance } from '../store/financeStore';
+import { setRevealed } from '../store/lockStore';
+import { useReveal } from '../components/LockScreen';
+import { useBalanceText } from '../hooks/useBalanceText';
 import { showToast } from '../store/toastStore';
-import { updateUiPreferences } from '../store/uiPreferencesStore';
+import { updateUiPreferences, useUiPreferences } from '../store/uiPreferencesStore';
 import type { Route } from '../types/routes';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
+import { formatDate } from '../utils/intl';
 
 export function HomePage(props: PageProps) {
   const status = useFinance((s) => s.status);
@@ -110,15 +116,16 @@ function CardsSummary({ onOpen, onAdd }: { onOpen: () => void; onAdd: () => void
           hideAction('cards', 'Credit cards'),
         ]}
       >
-        <section ref={ref} className="card summary" data-testid="home-cards">
+        <section ref={ref} className="card tone tone--second summary" data-testid="home-cards">
           <CardHead
             title={<CardLink title="Credit cards" onOpen={onOpen} testId="open-cards" />}
             highlight={bills.total.totalMinor > 0}
             value={cards.length === 0 ? undefined : noBill ? 'Not set' : bills.loading ? '…' : formatMoney(bills.total.totalMinor, base)}
-            sub={cards.length === 0 ? 'Not added yet' : bills.next && <DueText bill={bills.next} />}
+            sub={bills.next && <DueText bill={bills.next} />}
             note={cards.length === 0 ? undefined : 'to pay this month'}
             testId="cards-to-pay"
           />
+          {cards.length === 0 && <EmptyNote row icon={CreditCard} text="No credit cards yet" action={<EmptyAction label="Add" name="Add a credit card" onPress={onAdd} />} />}
           {cards.length > 0 && (
             <>
               <div className="card-split">
@@ -141,15 +148,17 @@ function GoalsSummary({ onOpen }: { onOpen: () => void }) {
   const rates = useFinance((s) => s.rates);
   const overview = useMemo(() => goalsOverview(goals, base, rates.quotes), [goals, base, rates]);
   const [adding, setAdding] = useState(false);
+  const { balance } = useBalanceText();
   const ref = useCardMorph<HTMLElement>('section:goals');
   return (
     <>
       <SwipeRow className="swipe-row--card" testId="home-goals-swipe" stacked actions={[addAction('Add a savings goal', () => setAdding(true)), hideAction('goals', 'Savings goals')]}>
-        <section ref={ref} className="card summary" data-testid="home-goals">
-          <CardHead title={<CardLink title="Savings goals" onOpen={onOpen} testId="open-goals" />} note={undefined} value={goals.length > 0 ? <span className="card-head__small">{formatPercent(overview.percentBasisPoints)}</span> : undefined} sub={goals.length === 0 && 'Not added yet'} />
+        <section ref={ref} className="card tone summary" data-testid="home-goals">
+          <CardHead title={<CardLink title="Savings goals" onOpen={onOpen} testId="open-goals" />} note={undefined} value={goals.length > 0 ? <span className="card-head__small">{formatPercent(overview.percentBasisPoints)}</span> : undefined} />
+          {goals.length === 0 && <EmptyNote icon={Target} text="No goals yet" action={<EmptyAction label="Add" name="Add a savings goal" onPress={() => setAdding(true)} />} />}
           {goals.length > 0 && (
             <>
-              <span className="summary__value">{formatMoney(overview.savedMinor, base)}</span>
+              <span className="summary__value">{balance(overview.savedMinor, base)}</span>
               <span className="summary__meta">
                 of {formatMoney(overview.targetMinor, base)}
                 {overview.achieved > 0 && `, ${overview.achieved} reached`}
@@ -172,8 +181,9 @@ function RecurringSummary({ onOpen, onAdd }: { onOpen: () => void; onAdd: () => 
   const ref = useCardMorph<HTMLElement>('section:recurring');
   return (
     <SwipeRow className="swipe-row--card" testId="home-recurring-swipe" stacked actions={[addAction('Add an automatic payment', onAdd), hideAction('recurring', 'Recurring')]}>
-      <section ref={ref} className="card summary" data-testid="home-recurring">
-        <CardHead title={<CardLink title="Recurring" onOpen={onOpen} testId="open-recurring" />} value={active > 0 ? <span className="card-head__small">{active} active</span> : undefined} sub={active === 0 && 'Not added yet'} />
+      <section ref={ref} className="card tone tone--second summary" data-testid="home-recurring">
+        <CardHead title={<CardLink title="Recurring" onOpen={onOpen} testId="open-recurring" />} value={active > 0 ? <span className="card-head__small">{active} active</span> : undefined} />
+        {active === 0 && <EmptyNote icon={Repeat} text={schedules.length > 0 ? 'None active' : 'Nothing recurring yet'} action={<EmptyAction label={schedules.length > 0 ? 'Open' : 'Add'} name={schedules.length > 0 ? 'Open recurring' : 'Add an automatic payment'} onPress={schedules.length > 0 ? onOpen : onAdd} />} />}
         {active > 0 && (
           next?.nextRunOn && (
             <>
@@ -199,7 +209,7 @@ function BudgetSummary({ onOpen, onCategories }: { onOpen: () => void; onCategor
   const { lines, overview, base } = useBudgets();
   const [all, setAll] = useState(false);
   // Closest to the limit first: those are the ones worth a look.
-  const budgeted = lines.filter((line) => line.budget !== null).sort((a, b) => b.usedBasisPoints - a.usedBasisPoints);
+  const budgeted = lines.filter((line) => line.limitMinor !== null).sort((a, b) => b.usedBasisPoints - a.usedBasisPoints);
   const shown = all ? budgeted : budgeted.slice(0, BUDGET_PREVIEW);
   const used = shareBasisPoints(overview.spentMinor, overview.allocatedMinor);
   const left = overview.remainingMinor;
@@ -209,22 +219,23 @@ function BudgetSummary({ onOpen, onCategories }: { onOpen: () => void; onCategor
         { label: 'Categories', name: 'Edit categories', icon: Shapes, tone: 'brand', onPress: onCategories },
         hideAction('budget', 'Budgets'),
       ]}>
-      <section ref={ref} className="card summary" data-testid="home-budget">
+      <section ref={ref} className="card tone summary" data-testid="home-budget">
         <CardHead
           title={<CardLink title="Budgets" onOpen={onOpen} testId="open-budgets" />}
           value={budgeted.length > 0 ? formatMoney(Math.abs(left), base) : undefined}
           tone={left < 0 ? 'expense' : undefined}
-          sub={budgeted.length === 0 ? 'Not added yet' : `${formatMoney(overview.spentMinor, base)} of ${formatMoney(overview.allocatedMinor, base)}`}
+          sub={budgeted.length > 0 && `${formatMoney(overview.spentMinor, base)} of ${formatMoney(overview.allocatedMinor, base)}`}
           note={budgeted.length === 0 ? undefined : left < 0 ? 'over budget' : 'left this month'}
           testId="budget-left"
         />
+        {budgeted.length === 0 && <EmptyNote row icon={PiggyBank} text="No budgets yet" action={<EmptyAction label="Set one" name="Set a budget" onPress={onOpen} />} />}
         {budgeted.length > 0 && (
           <>
             <ProgressBar basisPoints={used} tone={left < 0 ? 'over' : used >= 8000 ? 'near' : 'ok'} label={`${formatPercent(used)} of all budgets used`} />
             <ul className="budget-rows">
               {shown.map((line) => (
                 <li key={line.category.id} className="budget-rows__item" data-testid="home-budget-row">
-                  <CategoryBadge icon={line.category.icon} size={15} />
+                  <CategoryBadge icon={line.category.icon} size={19} />
                   <span className="budget-rows__name">{line.category.name}</span>
                   <span className={`budget-rows__left${(line.remainingMinor ?? 0) < 0 ? ' amount--expense' : ''}`}>
                     {formatMoney(Math.abs(line.remainingMinor ?? 0), line.currency)} {(line.remainingMinor ?? 0) < 0 ? 'over' : 'left'}
@@ -249,20 +260,20 @@ function MonthSummary({ onOpen, onAdd }: { onOpen: (view: 'income' | 'expense') 
   const monthTotals = useFinance((s) => s.monthTotals);
   const rates = useFinance((s) => s.rates);
   const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
-  const monthName = new Date().toLocaleDateString(undefined, { month: 'short' });
+  const monthName = formatDate(new Date(), { month: 'short' });
   const sum = (kind: 'income' | 'expense') => totalInBase(monthTotals.filter((t) => t.kind === kind).map((t) => ({ amountMinor: t.totalMinor, currency: t.currency })), base, rates.quotes);
   return (
     <div className="metric-grid">
       {(['income', 'expense'] as const).map((kind) => {
         const total = sum(kind);
-        const Icon = kind === 'income' ? ArrowDownLeft : ArrowUpRight;
+        const Icon = kind === 'income' ? TrendingUp : TrendingDown;
         return (
           <SwipeRow key={kind} className="swipe-row--card" stacked testId={`month-${kind}-swipe`} actions={[addAction(kind === 'income' ? 'Add income' : 'Add an expense', () => onAdd(kind)), hideAction('month', 'Income and spending')]}>
-            <button type="button" className={`card metric metric--${kind} tint-${kind}`} onClick={() => onOpen(kind)} data-testid={`month-${kind}`}>
+            <button type="button" className={`card tone metric metric--${kind}${kind === 'expense' ? ' tone--second' : ''}`} onClick={() => onOpen(kind)} data-testid={`month-${kind}`}>
               <CardHead
                 title={
                   <span className="metric__label">
-                    <Icon size={16} aria-hidden="true" /> {kind === 'income' ? 'Income' : 'Spent'}
+                    <Icon size={18} aria-hidden="true" /> {kind === 'income' ? 'Income' : 'Spent'}
                   </span>
                 }
                 value={<span className="card-head__small">{monthName}</span>}
@@ -283,14 +294,26 @@ function MonthSummary({ onOpen, onAdd }: { onOpen: (view: 'income' | 'expense') 
 }
 
 function BalanceCard({ onOpen, onAdd }: { onOpen: () => void; onAdd: () => void }) {
+  const hides = useUiPreferences((p) => p.hideBalances);
+  const { hidden } = useBalanceText();
+  const { reveal, dialog } = useReveal();
   const accounts = useFinance((s) => s.accounts);
   const rates = useFinance((s) => s.rates);
   const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
   const ref = useCardMorph<HTMLElement>('section:accounts');
   return (
     <SwipeRow className="swipe-row--card" testId="home-balance-swipe" actions={[addAction('Add an account', onAdd), hideAction('balance', 'Total balance')]}>
-      <section ref={ref} className="card card--hero">
-        <BalanceSummary accounts={accounts} baseCurrency={base} rates={rates} label={<CardLink title="Total balance" onOpen={onOpen} testId="open-accounts" />} />
+      <section ref={ref} className="card card--quiet">
+        <BalanceSummary accounts={accounts} baseCurrency={base} rates={rates} label={<CardLink title="Total balance" onOpen={onOpen} testId="open-accounts" />}
+          action={
+            hides && (
+              <button type="button" className="icon-button balance-eye" onClick={() => (hidden ? reveal() : setRevealed(false))} aria-label={hidden ? 'Show balances' : 'Hide balances'} data-testid="toggle-balances">
+                {hidden ? <Eye size={20} aria-hidden="true" /> : <EyeOff size={20} aria-hidden="true" />}
+              </button>
+            )
+          }
+        />
+        {dialog}
       </section>
     </SwipeRow>
   );
@@ -324,6 +347,7 @@ function HomeContent({ navigate }: PageProps) {
           </button>
         )}
       </div>
+      {!editing && <SwipeHint on="card" />}
       <CustomCards screen="home" cards={cards} editing={editing} onDone={() => setEditing(false)} />
     </div>
   );

@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeftRight, ChartNoAxesColumn, House, Plus, UserRound } from 'lucide-react';
 import { scrollAppToTop } from '../hooks/useScrollShell';
+import { useCompactNav } from '../hooks/useCompactNav';
 import { haptic } from '../utils/haptics';
 import { NAV_TABS, nearestTabForOffset, pillOffsetAt, type NavTabId } from '../utils/navTabs';
 
 interface BottomNavProps {
+  /** The open page: another one brings the bar back to full size. */
+  page: string;
   activeTab: NavTabId;
   onSelect: (tab: NavTabId) => void;
 }
 
 const LABEL: Record<NavTabId, string> = {
   home: 'Home',
-  analytics: 'Analytics',
+  analytics: 'Reports',
   add: 'Add',
   transactions: 'Transactions',
   profile: 'Profile',
@@ -38,7 +41,7 @@ interface DragState {
  * lights up the tab under it, and when the finger lifts it springs onto the nearest tab and
  * opens it. Keyboard and screen readers use the tabs as normal buttons.
  */
-export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
+export function BottomNav({ page, activeTab, onSelect }: BottomNavProps) {
   const barRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const drag = useRef<DragState | null>(null);
@@ -50,6 +53,7 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
   // After the finger lifts, the pill glides home slowly instead of snapping.
   const [settling, setSettling] = useState(false);
   const settleTimer = useRef(0);
+  const { compact, expand } = useCompactNav(page);
   const tabs = NAV_TABS;
   const count = tabs.length;
   const active = activeTab;
@@ -73,6 +77,7 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
   if (travel.index !== shownIndex) setTravel({ index: shownIndex, direction: shownIndex > travel.index ? 'right' : 'left' });
 
   const select = (tab: NavTabId) => {
+    expand();
     if (tab !== active) haptic('tap');
     else scrollAppToTop(); // tapping the open tab returns to the top
     onSelect(tab);
@@ -82,7 +87,9 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
     const bar = barRef.current;
     if (!bar) return null;
     const rect = bar.getBoundingClientRect();
-    return { left: rect.left + TRACK_INSET, width: rect.width - TRACK_INSET * 2 };
+    // The small bar is the same bar drawn smaller: the finger moves in screen pixels, the pill in the bar's own.
+    const scale = rect.width / bar.offsetWidth || 1;
+    return { left: rect.left + TRACK_INSET * scale, width: rect.width - TRACK_INSET * 2 * scale, scale };
   };
 
   /** Paint the pill at `offset` px with a speed-based stretch — straight to the DOM, once per frame. */
@@ -96,8 +103,8 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
     // Stretches with speed, but never past the ends of the bar.
     const slot = bounds.width / count;
     const stretch = Math.min(slot * 0.2, Math.abs(state.velocity) * slot * 0.14);
-    pill.style.left = `${TRACK_INSET + Math.max(0, state.offset - stretch / 2)}px`;
-    pill.style.right = `${TRACK_INSET + Math.max(0, bounds.width - state.offset - slot - stretch / 2)}px`;
+    pill.style.left = `${TRACK_INSET + Math.max(0, state.offset - stretch / 2) / bounds.scale}px`;
+    pill.style.right = `${TRACK_INSET + Math.max(0, bounds.width - state.offset - slot - stretch / 2) / bounds.scale}px`;
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -125,6 +132,7 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
         return;
       }
       state.dragging = true;
+      expand();
       try {
         barRef.current?.setPointerCapture?.(event.pointerId);
       } catch {
@@ -168,7 +176,7 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
     if (state?.dragging) {
       window.clearTimeout(settleTimer.current);
       setSettling(true);
-      settleTimer.current = window.setTimeout(() => setSettling(false), 1000);
+      settleTimer.current = window.setTimeout(() => setSettling(false), 400);
     }
     setDragging(false);
     setHoverIndex(null);
@@ -191,9 +199,10 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
   return (
     <nav className="bottom-nav" aria-label="Primary" data-testid="bottom-nav">
       <div
-        className={`bottom-nav__inner${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}${travel.direction ? ` is-moving--${travel.direction}` : ''}`}
+        className={`bottom-nav__inner${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}${compact ? ' is-compact' : ''}${travel.direction ? ` is-moving--${travel.direction}` : ''}`}
         ref={barRef}
         style={{ ['--active-index' as string]: shownIndex, ['--tab-count' as string]: count }}
+        onFocus={(event) => event.target.matches(':focus-visible') && expand()}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={() => finish(true)}
@@ -221,7 +230,7 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
               data-testid={`nav-${tab}`}
             >
               <span className="bottom-nav__icon">
-                <Icon size={tab === 'add' ? 20 : 22} strokeWidth={tab === 'add' ? 2.6 : 2} aria-hidden="true" />
+                <Icon size={tab === 'add' ? 22 : 24} strokeWidth={tab === 'add' ? 2.6 : 2} aria-hidden="true" />
               </span>
               <span className="bottom-nav__label">{LABEL[tab]}</span>
             </button>
@@ -229,14 +238,5 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
         })}
       </div>
     </nav>
-  );
-}
-
-/** The bar's exact shape before sign-in is confirmed, so nothing moves when the real one takes over. */
-export function BottomNavPlaceholder() {
-  return (
-    <div className="bottom-nav" aria-hidden="true">
-      <div className="bottom-nav__inner" />
-    </div>
   );
 }

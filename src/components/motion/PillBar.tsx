@@ -29,6 +29,20 @@ interface Drag {
 }
 
 /**
+ * A screen opens with several bars. Measuring one right after moving another makes the browser lay the
+ * page out again each time, so they are all measured first, then all placed, still before the first paint.
+ */
+let waiting: (() => (() => void) | undefined)[] = [];
+function placeTogether(measure: () => (() => void) | undefined): void {
+  if (waiting.push(measure) > 1) return;
+  queueMicrotask(() => {
+    const all = waiting;
+    waiting = [];
+    all.map((each) => each()).forEach((write) => write?.());
+  });
+}
+
+/**
  * Options in one capsule with a pill that glides to the chosen one. Like the bottom bar: tap one, or
  * press and slide, and the pill follows the finger and picks the option it is dropped on. Options can
  * differ in width, so the pill is placed from their measured positions.
@@ -60,7 +74,12 @@ export function PillBar<T extends string>({ options, value, onChange, label, lab
   );
 
   useLayoutEffect(() => {
-    rest(active);
+    placeTogether(() => {
+      const node = nodes()[active];
+      if (!node) return undefined;
+      const [left, width] = [node.offsetLeft, node.offsetWidth];
+      return () => place(left, width);
+    });
     // The first placement is a jump; only later ones glide.
     const frame = window.requestAnimationFrame(() => setReady(true));
     if (!bar.current || typeof ResizeObserver === 'undefined') return () => window.cancelAnimationFrame(frame);
@@ -71,7 +90,7 @@ export function PillBar<T extends string>({ options, value, onChange, label, lab
       window.cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [active, rest]);
+  }, [active, rest, place]);
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const state = drag.current;

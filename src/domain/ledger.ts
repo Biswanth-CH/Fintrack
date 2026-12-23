@@ -17,12 +17,24 @@ export interface AccountWithBalance extends Account {
 
 /* ---------- Payment methods ---------- */
 
+/**
+ * What people choose from. Bank and UPI pay from the same accounts, so they are one choice, saved as
+ * 'upi' (which the database allows for bank and wallet accounts). Older entries saved as 'bank' read the same.
+ */
 export const PAYMENT_METHODS: readonly { value: PaymentMethod; label: string }[] = [
   { value: 'cash', label: 'Cash' },
-  { value: 'upi', label: 'UPI' },
-  { value: 'bank', label: 'Bank' },
+  { value: 'upi', label: 'Bank / UPI' },
   { value: 'credit_card', label: 'Credit Card' },
 ];
+
+/** The choice a saved method belongs to. */
+export function paymentChoice(method: PaymentMethod | null): PaymentMethod | null {
+  return method === 'bank' ? 'upi' : method;
+}
+
+export function paymentLabel(method: PaymentMethod): string {
+  return PAYMENT_METHODS.find((each) => each.value === paymentChoice(method))?.label ?? method;
+}
 
 /** Which account kinds can carry a payment of this method. */
 export function accountKindsFor(method: PaymentMethod): readonly AccountKind[] {
@@ -107,14 +119,14 @@ export function validateEntry(
   const account = accounts.find((item) => item.id === draft.accountId);
 
   if (draft.kind === 'expense' && !draft.paymentMethod) errors.paymentMethod = 'Choose how you paid.';
-  if (draft.paymentMethod && !isPaymentMethodAvailable(draft.paymentMethod, draft.kind)) errors.paymentMethod = 'Card refunds are not supported yet. Record income in a cash, bank or wallet account.';
+  if (draft.paymentMethod && !isPaymentMethodAvailable(draft.paymentMethod, draft.kind)) errors.paymentMethod = 'Choose a cash, bank or wallet account for income.';
 
   if (!account) {
     errors.accountId = 'Choose an account.';
   } else if (account.archivedAt !== null) {
     errors.accountId = `The account “${account.name}” has been removed.`;
   } else if (draft.paymentMethod && !accountKindsFor(draft.paymentMethod).includes(account.kind)) {
-    errors.accountId = draft.paymentMethod === 'credit_card' ? 'Choose one of your credit cards.' : draft.paymentMethod === 'upi' ? 'UPI needs a bank or wallet account.' : `${draft.paymentMethod === 'cash' ? 'Cash' : 'Bank'} payments need a ${draft.paymentMethod} account.`;
+    errors.accountId = draft.paymentMethod === 'credit_card' ? 'Choose one of your credit cards.' : draft.paymentMethod === 'upi' ? 'Choose a bank or wallet account.' : `${draft.paymentMethod === 'cash' ? 'Cash' : 'Bank'} payments need a ${draft.paymentMethod} account.`;
   }
 
   let amountMinor = 0;
@@ -255,7 +267,7 @@ export type RemovalCheck = { allowed: true; outcome: 'delete' | 'archive' } | { 
 /** Mirrors remove_account(): Cash stays forever; money must be moved out first; history is kept. */
 export function canRemoveAccount(account: AccountWithBalance): RemovalCheck {
   if (account.isDefaultCash) return { allowed: false, reason: 'Cash is your default account and cannot be removed.' };
-  if (account.balanceMinor !== 0) return { allowed: false, reason: 'This account still holds money. Transfer it out or adjust the balance to zero first.' };
+  if (account.balanceMinor !== 0) return { allowed: false, reason: 'This account still holds money. Move it out first.' };
   return { allowed: true, outcome: account.entryCount > 0 ? 'archive' : 'delete' };
 }
 

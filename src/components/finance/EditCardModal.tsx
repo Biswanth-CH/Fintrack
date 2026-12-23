@@ -4,11 +4,14 @@ import { newId } from '../../lib/ids';
 import { errorMessage } from '../../services/cloud/cloudErrors';
 import { updateCard } from '../../store/financeStore';
 import { showToast } from '../../store/toastStore';
-import { formatMoney, parseAmount, toDecimalString } from '../../utils/money';
+import { useBalanceText } from '../../hooks/useBalanceText';
+import { parseAmount, toDecimalString } from '../../utils/money';
 import { Modal } from '../Modal';
 import { saveAccountStyle } from './AccountModals';
 import { useAccountStyle } from './BankCard';
 import { CardLook } from './CardLook';
+import { refuse } from '../../utils/shake';
+import { AmountInput } from '../ui/AmountInput';
 
 /** Reads a day-of-month field: empty means "not set". */
 export function parseDay(text: string): { ok: true; day: number | null } | { ok: false; error: string } {
@@ -27,6 +30,7 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
   const fid = useId();
   const fieldId = (n: string) => `${fid}-${n}`;
   const savedLook = useAccountStyle(account.id);
+  const { balance } = useBalanceText();
   const [look, setLook] = useState(savedLook);
   const latest = useRef({ ...card, savedLook });
   latest.current = { ...card, savedLook };
@@ -48,10 +52,10 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
     const limit = parseAmount(draft.limit, c);
     const statement = parseDay(draft.statement);
     const due = parseDay(draft.due);
-    if (!draft.name.trim()) return setFormError('Enter a card name.');
-    if (!limit.ok) return setFormError(limit.error);
-    if (!statement.ok) return setFormError(statement.error);
-    if (!due.ok) return setFormError(due.error);
+    if (!draft.name.trim()) return setFormError(refuse('Enter a card name.'));
+    if (!limit.ok) return setFormError(refuse(limit.error));
+    if (!statement.ok) return setFormError(refuse(statement.error));
+    if (!due.ok) return setFormError(refuse(due.error));
     setBusy(true);
     try {
       const { details, summary } = card;
@@ -61,7 +65,7 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
       onClose();
       showToast('Card updated');
     } catch (cause) {
-      setFormError(errorMessage(cause));
+      setFormError(refuse(errorMessage(cause)));
     } finally {
       setBusy(false);
     }
@@ -77,7 +81,7 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
         }}
         noValidate
       >
-        <CardLook account={{ ...account, name: draft.name.trim() || account.name }} look={look} onChange={setLook} label="Available credit" value={formatMoney(card.summary.availableMinor, c)} />
+        <CardLook account={{ ...account, name: draft.name.trim() || account.name }} look={look} onChange={setLook} label="Available credit" value={balance(card.summary.availableMinor, c)} />
         <div className="field">
           <label htmlFor={fieldId('name')} className="field__label">
             Card name
@@ -88,20 +92,20 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
           <label htmlFor={fieldId('limit')} className="field__label">
             Credit limit ({c})
           </label>
-          <input id={fieldId('limit')} className="field__input" inputMode="decimal" value={draft.limit} onChange={(e) => setDraft({ ...draft, limit: e.target.value })} data-testid="edit-card-limit" />
+          <AmountInput id={fieldId('limit')} className="field__input" value={draft.limit} onValue={(text) => setDraft({ ...draft, limit: text })} data-testid="edit-card-limit" />
         </div>
         <div className="field-pair">
           <div className="field">
             <label htmlFor={fieldId('statement')} className="field__label">
               Statement day
             </label>
-            <input id={fieldId('statement')} className="field__input" inputMode="numeric" value={draft.statement} onChange={(e) => setDraft({ ...draft, statement: e.target.value })} />
+            <input id={fieldId('statement')} className="field__input" inputMode="numeric" value={draft.statement} onChange={(e) => setDraft({ ...draft, statement: e.target.value.replace(/\D/g, '') })} />
           </div>
           <div className="field">
             <label htmlFor={fieldId('due')} className="field__label">
               Due day
             </label>
-            <input id={fieldId('due')} className="field__input" inputMode="numeric" value={draft.due} onChange={(e) => setDraft({ ...draft, due: e.target.value })} />
+            <input id={fieldId('due')} className="field__input" inputMode="numeric" value={draft.due} onChange={(e) => setDraft({ ...draft, due: e.target.value.replace(/\D/g, '') })} />
           </div>
         </div>
         <div className="field">

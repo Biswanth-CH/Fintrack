@@ -6,12 +6,13 @@ import { describeOperation } from '../store/operations';
 import { useSyncStatus } from '../store/syncEngine';
 import { ConfirmDialog } from './ConfirmDialog';
 import { changesText, useSyncStuck } from './StatusBanners';
+import { formatDate } from '../utils/intl';
 
 function timeText(iso: string | null): string {
   if (!iso) return 'not yet';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'not yet';
-  return date.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return formatDate(date, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 /**
@@ -34,10 +35,7 @@ export function SyncPanel() {
         : { icon: <CheckCircle2 size={18} aria-hidden="true" />, text: sync.pending > 0 ? 'Online · saving in the background' : 'Online · all changes synced', tone: 'success' };
 
   return (
-    <section className="card sync-panel" aria-labelledby="sync-heading" data-testid="sync-panel">
-      <h2 id="sync-heading" className="card__title">
-        Sync
-      </h2>
+    <section className="card sync-panel" aria-label="Sync" data-testid="sync-panel">
       <div className={`sync-panel__state sync-panel__state--${state.tone}`} role="status" data-testid="sync-state">
         {state.icon}
         <span>{state.text}</span>
@@ -52,16 +50,16 @@ export function SyncPanel() {
           <dd>{timeText(loadedAt)}</dd>
         </div>
       </dl>
-      {sync.needsSignIn && <p className="inline-alert">Your session ended. Sign in again to send the waiting changes; they stay saved here.</p>}
+      {sync.needsSignIn && <p className="inline-alert">Sign in again to sync. Your changes are saved here.</p>}
       {sync.lastError && sync.pending > 0 && !sync.syncing && <p className="inline-note">Last attempt: {sync.lastError}</p>}
       <button type="button" className="button button--ghost button--block" onClick={() => void syncNow()} disabled={!online} aria-label="Sync now" data-testid="sync-now-profile">
-        <RefreshCw size={16} aria-hidden="true" /> Sync
+        <RefreshCw size={16} aria-hidden="true" /> Sync now
       </button>
 
       {sync.failed.length > 0 && (
         <div className="sync-panel__failed">
           <h3 className="sync-panel__subtitle">Couldn’t sync</h3>
-          <p className="sync-panel__hint">The server refused these changes, so they are not shown in your balances. Retry after fixing the cause, or discard them.</p>
+          <p className="sync-panel__hint">These are not in your balances. Retry or discard them.</p>
           <ul className="sync-panel__list" data-testid="sync-failed-list">
             {sync.failed.map((op) => (
               <li key={op.operationId} className="sync-panel__item">
@@ -86,7 +84,7 @@ export function SyncPanel() {
       <ConfirmDialog
         isOpen={discarding !== null}
         title="Discard this change?"
-        description="It was never saved on the server. Discarding removes it from this device for good."
+        description="It was never synced, so it will be gone for good."
         confirmLabel="Discard"
         icon={<Trash2 size={24} aria-hidden="true" />}
         destructive

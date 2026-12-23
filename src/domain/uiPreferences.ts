@@ -16,12 +16,29 @@ export interface AccountStyle {
   color: string | null;
   owner: string;
   last4: string;
+  /** The bank it is with, e.g. "SBI". The account's own name stays separate. */
+  bank: string;
 }
 
-export const NO_ACCOUNT_STYLE: AccountStyle = { color: null, owner: '', last4: '' };
-export const MAX_OWNER_LENGTH = 26;
+/** Expense categories that share one monthly limit. Their transactions keep their own category. */
+export interface BudgetGroup {
+  id: string;
+  name: string;
+  icon: string;
+  categoryIds: string[];
+  currency: string;
+  limitMinor: number;
+}
 
-export type CategoryChart = 'bar' | 'pie';
+/** Kinds of notification that can be switched off. */
+export const NOTIFICATION_TOPICS = ['budgets', 'upcoming', 'recurring', 'cards', 'goals', 'accounts'] as const;
+export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number];
+
+export const NO_ACCOUNT_STYLE: AccountStyle = { color: null, owner: '', last4: '', bank: '' };
+export const MAX_OWNER_LENGTH = 60;
+export const MAX_BANK_LENGTH = 30;
+export const MAX_GROUP_NAME = 40;
+
 export type CategorySort = 'smart' | 'manual';
 
 /** Screens whose cards can be moved and hidden. A detail screen has one layout for all its items. */
@@ -31,7 +48,8 @@ export type CardScreen = (typeof CARD_SCREENS)[number];
 export interface UiPreferences extends Record<CardScreen, CardLayout> {
   /** Accounts left OUT of the total balance, so a new account counts until someone says otherwise. */
   excludedAccountIds: string[];
-  categoryChart: CategoryChart;
+  /** Charts switched to a pie by hand, by card id. Every other chart shows bars. */
+  pieCharts: string[];
   /** `smart`: most used first. `manual`: the order from Edit categories. */
   categorySort: CategorySort;
   categoryOrder: string[];
@@ -41,6 +59,11 @@ export interface UiPreferences extends Record<CardScreen, CardLayout> {
   cheeredMonth: string | null;
   /** Colour, owner name and last digits on each account's card, by account id. */
   accountStyles: Record<string, AccountStyle>;
+  budgetGroups: BudgetGroup[];
+  /** Topics switched off, so a kind added later starts switched on. */
+  mutedTopics: NotificationTopic[];
+  /** Shows dots instead of what accounts, cards and goals hold. */
+  hideBalances: boolean;
 }
 
 function layouts(read: (screen: CardScreen) => CardLayout): Record<CardScreen, CardLayout> {
@@ -50,12 +73,15 @@ function layouts(read: (screen: CardScreen) => CardLayout): Record<CardScreen, C
 export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   ...layouts(() => ({ order: [], hidden: [] })),
   excludedAccountIds: [],
-  categoryChart: 'bar',
+  pieCharts: [],
   categorySort: 'smart',
   categoryOrder: [],
   hiddenCategoryIds: [],
   cheeredMonth: null,
   accountStyles: {},
+  budgetGroups: [],
+  mutedTopics: [],
+  hideBalances: false,
 };
 
 export type PreferenceKey = keyof UiPreferences;
@@ -79,6 +105,7 @@ export function normalizeAccountStyle(value: unknown): AccountStyle {
     color: typeof source.color === 'string' && /^#[0-9a-f]{6}$/i.test(source.color) ? source.color.toUpperCase() : null,
     owner: typeof source.owner === 'string' ? source.owner.trim().slice(0, MAX_OWNER_LENGTH) : '',
     last4: typeof source.last4 === 'string' && /^\d{1,4}$/.test(source.last4) ? source.last4 : '',
+    bank: typeof source.bank === 'string' ? source.bank.trim().slice(0, MAX_BANK_LENGTH) : '',
   };
 }
 
@@ -90,12 +117,35 @@ function accountStyles(value: unknown): Record<string, AccountStyle> {
       .filter(([id]) => id.length > 0 && id.length <= 64)
       .slice(0, 200)
       .map(([id, style]) => [id, normalizeAccountStyle(style)] as const)
-      .filter(([, style]) => style.color !== null || style.owner !== '' || style.last4 !== ''),
+      .filter(([, style]) => style.color !== null || style.owner !== '' || style.last4 !== '' || style.bank !== ''),
   );
 }
 
 export function withAccountStyle(styles: Record<string, AccountStyle>, id: string, style: AccountStyle): Record<string, AccountStyle> {
   return accountStyles({ ...styles, [id]: style });
+}
+
+/** Damaged groups are dropped, and a category is only ever in one group (the first that has it). */
+export function normalizeBudgetGroups(value: unknown): BudgetGroup[] {
+  if (!Array.isArray(value)) return [];
+  const taken = new Set<string>();
+  return value.slice(0, 50).flatMap((item: unknown) => {
+    const source = (typeof item === 'object' && item !== null ? item : {}) as Partial<Record<keyof BudgetGroup, unknown>>;
+    const { id, icon, currency, limitMinor } = source;
+    const name = typeof source.name === 'string' ? source.name.trim().slice(0, MAX_GROUP_NAME) : '';
+    if (typeof id !== 'string' || !id || id.length > 64 || !name || typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) return [];
+    if (typeof limitMinor !== 'number' || !Number.isSafeInteger(limitMinor) || limitMinor < 0) return [];
+    const categoryIds = ids(source.categoryIds).filter((each) => !taken.has(each));
+    if (categoryIds.length === 0) return [];
+    categoryIds.forEach((each) => taken.add(each));
+    return [{ id, name, icon: typeof icon === 'string' && icon.length <= 64 ? icon : '', categoryIds, currency, limitMinor }];
+  });
+}
+
+/** Adds or replaces a group; its categories leave any other group. */
+export function withBudgetGroup(groups: readonly BudgetGroup[], group: BudgetGroup): BudgetGroup[] {
+  const others = groups.map((each) => (each.id === group.id ? group : { ...each, categoryIds: each.categoryIds.filter((id) => !group.categoryIds.includes(id)) }));
+  return normalizeBudgetGroups(groups.some((each) => each.id === group.id) ? others : [...others, group]);
 }
 
 /** Reads saved preferences of any age: unknown or damaged parts fall back to the default. */
@@ -104,12 +154,15 @@ export function normalizeUiPreferences(value: unknown): UiPreferences {
   return {
     ...layouts((screen) => layout(source[screen])),
     excludedAccountIds: ids(source.excludedAccountIds),
-    categoryChart: source.categoryChart === 'pie' ? 'pie' : 'bar',
+    pieCharts: ids(source.pieCharts),
     categorySort: source.categorySort === 'manual' ? 'manual' : 'smart',
     categoryOrder: ids(source.categoryOrder),
     hiddenCategoryIds: ids(source.hiddenCategoryIds),
     cheeredMonth: typeof source.cheeredMonth === 'string' && /^\d{4}-\d{2}$/.test(source.cheeredMonth) ? source.cheeredMonth : null,
     accountStyles: accountStyles(source.accountStyles),
+    budgetGroups: normalizeBudgetGroups(source.budgetGroups),
+    mutedTopics: NOTIFICATION_TOPICS.filter((topic) => ids(source.mutedTopics).includes(topic)),
+    hideBalances: source.hideBalances === true,
   };
 }
 

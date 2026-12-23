@@ -26,12 +26,13 @@ interface ErrorLike {
 export function toCloudError(error: unknown, fallback = 'Something went wrong while syncing.'): CloudError {
   if (error instanceof CloudError) return error;
   const like = (typeof error === 'object' && error !== null ? error : {}) as ErrorLike;
-  const message = typeof like.message === 'string' ? like.message : '';
+  // The database's own wording, without its stiff punctuation.
+  const message = (typeof like.message === 'string' ? like.message : '').replace(/(\d)–(\d)/g, '$1 to $2').replace(/\s+[—–]\s+/g, ', ');
   const code = typeof like.code === 'string' ? like.code : undefined;
   const status = typeof like.status === 'number' ? like.status : undefined;
 
   if (/failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(message) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-    return new CloudError('Can’t reach the FinTrack server. Check your internet connection and try again.', 'network', code);
+    return new CloudError('Can’t reach FinTrack. Check your internet and try again.', 'network', code);
   }
   // Codes raised on purpose by FinTrack's database functions; their messages are written for people.
   if (code === '22023') return new CloudError(message || 'Some values were rejected.', 'validation', code);
@@ -46,7 +47,7 @@ export function toCloudError(error: unknown, fallback = 'Something went wrong wh
     return new CloudError('You don’t have access to that data.', 'permission', code);
   }
   if (code === '23514' || code === '22P02' || code === '23502') {
-    return new CloudError('Some values were rejected by the server. Please check them and try again.', 'validation', code);
+    return new CloudError('Some values were not accepted. Check them and try again.', 'validation', code);
   }
   return new CloudError(message ? `${fallback} (${message})` : fallback, 'unknown', code);
 }
@@ -55,7 +56,8 @@ export function toCloudError(error: unknown, fallback = 'Something went wrong wh
 export function isMissingColumnError(error: unknown): boolean {
   const like = (typeof error === 'object' && error !== null ? error : {}) as ErrorLike;
   const code = typeof like.code === 'string' ? like.code : '';
-  const message = typeof like.message === 'string' ? like.message : '';
+  // The database's own wording, without its stiff punctuation.
+  const message = (typeof like.message === 'string' ? like.message : '').replace(/(\d)–(\d)/g, '$1 to $2').replace(/\s+[—–]\s+/g, ', ');
   return code === 'PGRST204' || code === '42703' || /could not find the .* column|column .* does not exist/i.test(message);
 }
 

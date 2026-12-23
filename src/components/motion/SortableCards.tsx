@@ -1,25 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { EyeOff } from 'lucide-react';
 import { SCROLLER_ID } from '../../hooks/useScrollShell';
 import { haptic } from '../../utils/haptics';
-import { EASE_IN_OUT, moveItem, prefersReducedMotion } from '../../utils/motion';
+import { EASE_MOVE, moveItem, prefersReducedMotion } from '../../utils/motion';
 
 export interface SortableCard {
   id: string;
   title: string;
   content: ReactNode;
-  /** Takes half the row (outside edit mode). */
-  half?: boolean;
 }
 
 interface SortableCardsProps {
   cards: readonly SortableCard[];
-  editing: boolean;
   onReorder: (ids: string[]) => void;
-  onHide?: (id: string) => void;
-  className?: string;
-  /** `card`: a titled bar above each card. `row`: just the handle in front of a list row. */
-  variant?: 'card' | 'row';
 }
 
 /** Distance from the screen edge (px) where a dragged card starts scrolling the page. */
@@ -38,12 +30,10 @@ interface Drag {
 }
 
 /**
- * Cards that can be rearranged and hidden. Normal use: just the cards. While editing, each card gets
- * a header with a four-dot handle and a hide button, and its contents stop reacting to taps. Only the
- * handle starts a drag (`touch-action: none` there), so scrolling the page still works everywhere
- * else. Arrow keys on the handle move the card too.
+ * List rows that can be rearranged. Only the four-dot handle starts a drag (`touch-action: none` there),
+ * so scrolling the page still works everywhere else. Arrow keys on the handle move the row too.
  */
-export function SortableCards({ cards, editing, onReorder, onHide, className = '', variant = 'card' }: SortableCardsProps) {
+export function SortableCards({ cards, onReorder }: SortableCardsProps) {
   const nodes = useRef(new Map<string, HTMLElement>());
   const drag = useRef<Drag | null>(null);
   const frame = useRef(0);
@@ -60,15 +50,15 @@ export function SortableCards({ cards, editing, onReorder, onHide, className = '
     const after = new Map<string, number>();
     for (const [id, node] of nodes.current) after.set(id, node.offsetTop);
     tops.current = after;
-    if (!editing || prefersReducedMotion()) return;
+    if (prefersReducedMotion()) return;
     for (const [id, top] of after) {
       const old = before.get(id);
       const node = nodes.current.get(id);
       if (old === undefined || old === top || !node || settled.current !== null || typeof node.animate !== 'function') continue;
-      node.animate([{ transform: `translate3d(0, ${old - top}px, 0)` }, { transform: 'none' }], { duration: 260, easing: EASE_IN_OUT });
+      node.animate([{ transform: `translate3d(0, ${old - top}px, 0)` }, { transform: 'none' }], { duration: 260, easing: EASE_MOVE });
     }
     settled.current = null;
-  }, [order, editing]);
+  }, [order]);
 
   useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
 
@@ -150,7 +140,7 @@ export function SortableCards({ cards, editing, onReorder, onHide, className = '
     window.requestAnimationFrame(() => {
       if (!node?.isConnected || prefersReducedMotion() || typeof node.animate !== 'function') return;
       const delta = before - node.getBoundingClientRect().top;
-      if (Math.abs(delta) > 1) node.animate([{ transform: `translate3d(0, ${delta}px, 0) scale(1.02)` }, { transform: 'none' }], { duration: 240, easing: EASE_IN_OUT });
+      if (Math.abs(delta) > 1) node.animate([{ transform: `translate3d(0, ${delta}px, 0) scale(1.02)` }, { transform: 'none' }], { duration: 240, easing: EASE_MOVE });
     });
   };
   const onKeyDown = (index: number, title: string) => (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -179,7 +169,7 @@ export function SortableCards({ cards, editing, onReorder, onHide, className = '
   );
 
   return (
-    <div className={`sortable sortable--${variant} ${className}${editing ? ' is-editing' : cards.some((card) => card.half) ? ' sortable--paired' : ''}`} data-testid="sortable-cards">
+    <div className="sortable sortable--row is-editing" data-testid="sortable-rows">
       {cards.map((card, index) => (
         <div
           key={card.id}
@@ -187,22 +177,11 @@ export function SortableCards({ cards, editing, onReorder, onHide, className = '
             if (node) nodes.current.set(card.id, node);
             else nodes.current.delete(card.id);
           }}
-          className={`sortable__item${card.half && !editing ? ' is-half' : ''}${draggingId === card.id ? ' is-dragging' : ''}${draggingId && draggingId !== card.id ? ' is-shifting' : ''}`}
+          className={`sortable__item${draggingId === card.id ? ' is-dragging' : ''}${draggingId && draggingId !== card.id ? ' is-shifting' : ''}`}
           data-card={card.id}
         >
-          {editing && variant === 'row' && handle(card, index)}
-          {editing && variant === 'card' && (
-            <div className="sortable__bar">
-              {handle(card, index)}
-              <span className="sortable__title">{card.title}</span>
-              {onHide && (
-                <button type="button" className="button button--ghost button--small" onClick={() => onHide(card.id)} data-testid={`hide-${card.id}`}>
-                  <EyeOff size={16} aria-hidden="true" /> Hide
-                </button>
-              )}
-            </div>
-          )}
-          <div className="sortable__content" {...((editing ? { inert: '' } : {}) as object)}>
+          {handle(card, index)}
+          <div className="sortable__content" {...({ inert: '' } as object)}>
             {card.content}
           </div>
         </div>

@@ -1,4 +1,5 @@
 import type { AccountKind } from '../types/finance';
+import { bankMark } from './banks';
 import { contrastRatio, mixColors } from './themeColor';
 
 /** Card colours offered first; any other colour can be picked on the wheel. */
@@ -18,16 +19,28 @@ export const CARD_COLORS: readonly { name: string; hex: string }[] = [
 const DEFAULTS: Record<AccountKind, readonly string[]> = {
   bank: ['#2563EB', '#0891B2', '#4F46E5'],
   wallet: ['#7C3AED', '#A21CAF'],
-  cash: ['#0E9F6E'],
+  cash: ['#2F9E63'],
   credit_card: ['#3B4454', '#D9480F', '#E11D48'],
 };
 
-/** The colour an account has until its owner picks one: always the same for the same account. */
-export function defaultCardColor(id: string, kind: AccountKind): string {
+/** The colour an account has until its owner picks one: green for cash, its bank's, else always the same for the same account. */
+export function defaultCardColor(id: string, kind: AccountKind, bank = ''): string {
+  const branded = kind === 'cash' ? null : bankMark(bank)?.color;
+  if (branded) return branded;
   const choices = DEFAULTS[kind];
   let sum = 0;
   for (const char of id) sum = (sum * 31 + char.charCodeAt(0)) % 9973;
   return choices[sum % choices.length] ?? '#2563EB';
+}
+
+/** A banknote: pale paper in the colour's tint, printed in a deep shade of it. */
+export function noteColors(hex: string): { from: string; to: string; ink: string } {
+  const from = mixColors(hex, '#FFFFFF', 0.2);
+  const to = mixColors(hex, '#FFFFFF', 0.42);
+  let ink = hex;
+  for (let step = 0; contrastRatio(ink, to) < 6 && step < 60; step += 1) ink = mixColors('#000000', ink, 0.08);
+  // Paper that came out dark (a black note) is lightened instead.
+  return contrastRatio(ink, to) >= 6 ? { from, to, ink } : { from: '#E9EBEE', to: '#C9CED6', ink: BLACK };
 }
 
 const WHITE = '#FFFFFF';

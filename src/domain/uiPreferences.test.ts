@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { moveItem, rubberBand, swipeRest } from '../utils/motion';
-import { accountsInTotal, arrangeCards, changedPreferences, DEFAULT_UI_PREFERENCES, mergePreferences, normalizeUiPreferences, orderIds, rankCategories, reorderWithin, suggestDescriptions, withAccountStyle } from './uiPreferences';
+import { accountsInTotal, arrangeCards, changedPreferences, DEFAULT_UI_PREFERENCES, mergePreferences, normalizeUiPreferences, orderIds, rankCategories, reorderWithin, suggestDescriptions, withAccountStyle, withBudgetGroup } from './uiPreferences';
 
 describe('preferences on several devices', () => {
-  const local = { ...DEFAULT_UI_PREFERENCES, categoryChart: 'pie' as const, excludedAccountIds: ['a'] };
+  const local = { ...DEFAULT_UI_PREFERENCES, pieCharts: ['income.source'], excludedAccountIds: ['a'] };
 
   it('knows which settings changed', () => {
-    expect(changedPreferences(DEFAULT_UI_PREFERENCES, local)).toEqual(['excludedAccountIds', 'categoryChart']);
+    expect(changedPreferences(DEFAULT_UI_PREFERENCES, local)).toEqual(['excludedAccountIds', 'pieCharts']);
     expect(changedPreferences(local, { ...local })).toEqual([]);
   });
 
   it('takes the server’s settings but keeps the ones not saved yet', () => {
-    const merged = mergePreferences(local, { categoryChart: 'bar', excludedAccountIds: ['b'], home: { order: ['x'], hidden: [] } }, ['categoryChart']);
-    expect(merged.categoryChart).toBe('pie');
+    const merged = mergePreferences(local, { pieCharts: [], excludedAccountIds: ['b'], home: { order: ['x'], hidden: [] } }, ['pieCharts']);
+    expect(merged.pieCharts).toEqual(['income.source']);
     expect(merged.excludedAccountIds).toEqual(['b']);
     expect(merged.home.order).toEqual(['x']);
   });
@@ -23,18 +23,33 @@ describe('preferences on several devices', () => {
 });
 
 describe('screen preferences', () => {
+  it('starts every chart with bars, whatever the old shared switch said', () => {
+    expect(normalizeUiPreferences({ categoryChart: 'pie' }).pieCharts).toEqual([]);
+  });
+
   it('reads damaged or older data without failing', () => {
     expect(normalizeUiPreferences(null)).toEqual(DEFAULT_UI_PREFERENCES);
     expect(normalizeUiPreferences({ profile: { order: ['b'], hidden: ['a'] } }).profile).toEqual({ order: ['b'], hidden: ['a'] });
-    expect(normalizeUiPreferences({ home: { order: ['a', 3, 'a'], hidden: 'x' }, categoryChart: 'pie', extra: 1 })).toEqual({ ...DEFAULT_UI_PREFERENCES, home: { order: ['a'], hidden: [] }, categoryChart: 'pie' });
+    expect(normalizeUiPreferences({ home: { order: ['a', 3, 'a'], hidden: 'x' }, pieCharts: ['a'], extra: 1 })).toEqual({ ...DEFAULT_UI_PREFERENCES, home: { order: ['a'], hidden: [] }, pieCharts: ['a'] });
   });
 
   it('keeps a card’s look, and never more than four digits of its number', () => {
-    const styles = withAccountStyle({}, 'a', { color: '#3b82f6', owner: '  Asha Rao ', last4: '4821' });
-    expect(styles).toEqual({ a: { color: '#3B82F6', owner: 'Asha Rao', last4: '4821' } });
-    expect(withAccountStyle(styles, 'b', { color: 'red', owner: '', last4: '4111111111111111' })).toEqual(styles);
-    expect(withAccountStyle(styles, 'a', { color: null, owner: '', last4: '' })).toEqual({});
+    const styles = withAccountStyle({}, 'a', { color: '#3b82f6', owner: '  Asha Rao ', last4: '4821', bank: ' SBI ' });
+    expect(styles).toEqual({ a: { color: '#3B82F6', owner: 'Asha Rao', last4: '4821', bank: 'SBI' } });
+    expect(withAccountStyle(styles, 'b', { color: 'red', owner: '', last4: '4111111111111111', bank: '' })).toEqual(styles);
+    expect(withAccountStyle(styles, 'a', { color: null, owner: '', last4: '', bank: '' })).toEqual({});
     expect(normalizeUiPreferences({ accountStyles: ['x'] }).accountStyles).toEqual({});
+  });
+
+  it('keeps a category in one budget group only, and drops damaged groups', () => {
+    const living = { id: 'g1', name: 'Living', icon: 'letter-l', categoryIds: ['food', 'bills'], currency: 'INR', limitMinor: 500 };
+    const groups = withBudgetGroup([], living);
+    expect(groups).toEqual([living]);
+    const next = withBudgetGroup(groups, { ...living, id: 'g2', name: 'Fun', categoryIds: ['bills', 'fun'] });
+    expect(next.map((g) => g.categoryIds)).toEqual([['food'], ['bills', 'fun']]);
+    expect(withBudgetGroup(next, { ...living, limitMinor: 900 })).toHaveLength(1 + 1);
+    expect(normalizeUiPreferences({ budgetGroups: [{ id: 'x' }, { ...living, limitMinor: 1.5 }, { ...living, categoryIds: [] }] }).budgetGroups).toEqual([]);
+    expect(normalizeUiPreferences({ mutedTopics: ['goals', 'other'], hideBalances: 'yes' })).toMatchObject({ mutedTopics: ['goals'], hideBalances: false });
   });
 
   it('keeps the saved order and puts a new card where it belongs by default', () => {

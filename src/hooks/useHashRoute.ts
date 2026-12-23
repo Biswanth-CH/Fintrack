@@ -98,7 +98,12 @@ export function useHashRoute() {
     (next: Route, options: { replace?: boolean } = {}) => {
       // replace: the new page takes the current page's place (e.g. Add account → the new account).
       const base = options.replace && chainRef.current.length > 1 ? chainRef.current.slice(0, -1) : chainRef.current;
-      const target = chainFor(next, base);
+      const target = chainFor(next, pendingTarget.current ?? base);
+      // A tap while the last one is still stepping back: just change where it ends up.
+      if (pendingTarget.current) {
+        pendingTarget.current = target;
+        return;
+      }
       const plan = planNavigation(chainRef.current, target);
       if (plan.back === 0 && plan.push.length === 0) {
         scrollAppToTop();

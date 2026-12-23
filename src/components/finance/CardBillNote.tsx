@@ -9,13 +9,13 @@ export function CardBillNote({ bills }: { bills: ReturnType<typeof useCardBills>
   const failed = unknown.filter((card) => !card.needsDays).map((card) => card.name);
   return (
     <>
-      {bills.open && <span className="metric__note">Includes purchases on a statement that is still open.</span>}
+      {bills.open && <span className="metric__note">Includes an open statement.</span>}
       {needDays.length > 0 && (
         <span className="metric__note" data-testid="bills-unknown">
-          {needDays.join(', ')} not included: add the statement day and due day to the card.
+          {needDays.join(', ')} not included. Add the statement and due day.
         </span>
       )}
-      {failed.length > 0 && <span className="metric__note">Couldn’t work out the bill for {failed.join(', ')} right now.</span>}
+      {failed.length > 0 && <span className="metric__note">Couldn’t get the bill for {failed.join(', ')}.</span>}
     </>
   );
 }

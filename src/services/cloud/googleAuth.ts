@@ -39,16 +39,16 @@ export function takePendingGoogleAction(): GoogleAction | null {
 /** Plain words for what Google or Supabase reported (pure; unit-tested). */
 export function googleErrorMessage(code: string | null, description: string | null, action: GoogleAction): string {
   const text = `${code ?? ''} ${description ?? ''}`;
-  if (/identity_already_exists|already linked/i.test(text)) return 'That Google account already belongs to another FinTrack account, so it was not connected. Nothing was changed.';
-  if (/access_denied/i.test(text)) return action === 'link' ? 'Google was not connected because access was cancelled. Nothing was changed.' : 'Google sign-in was cancelled. Try again, or use your email and password.';
-  if (/manual_linking_disabled/i.test(text)) return 'Connecting Google is not switched on for this FinTrack yet.';
-  if (/provider_disabled|provider_not_supported|provider is not enabled/i.test(text)) return 'Google sign-in is not switched on for this FinTrack yet.';
-  if (/provider_email_needs_verification|email_not_confirmed/i.test(text)) return 'Confirm your email first: check your inbox for the link, then try Google again.';
-  if (/email_exists|user_already_exists|multiple accounts/i.test(text)) return 'This email already has a FinTrack account. Sign in with your password, then connect Google in Profile.';
-  if (/signup_disabled/i.test(text)) return 'New accounts are closed. If you have an account, sign in with your password and connect Google in Profile.';
+  if (/identity_already_exists|already linked/i.test(text)) return 'That Google account belongs to another FinTrack account.';
+  if (/access_denied/i.test(text)) return action === 'link' ? 'Google was not connected.' : 'Google sign-in was cancelled.';
+  if (/manual_linking_disabled/i.test(text)) return 'Google is not switched on yet.';
+  if (/provider_disabled|provider_not_supported|provider is not enabled/i.test(text)) return 'Google sign-in is not switched on yet.';
+  if (/provider_email_needs_verification|email_not_confirmed/i.test(text)) return 'Confirm your email first, then try Google again.';
+  if (/email_exists|user_already_exists|multiple accounts/i.test(text)) return 'This email already has an account. Sign in with your password, then connect Google in Profile.';
+  if (/signup_disabled/i.test(text)) return 'New accounts are closed. Have one? Sign in with your password.';
   if (/user_banned/i.test(text)) return 'This account can’t sign in right now.';
-  if (/bad_oauth|flow_state|expired|invalid/i.test(text)) return 'Google sign-in took too long or was already used. Please try again.';
-  return action === 'link' ? 'Google could not be connected. Please try again.' : 'Google sign-in did not work. Try again, or use your email and password.';
+  if (/bad_oauth|flow_state|expired|invalid/i.test(text)) return 'Google sign-in took too long. Try again.';
+  return action === 'link' ? 'Google could not be connected. Please try again.' : 'Google sign-in did not work. Try again.';
 }
 
 function googleError(error: unknown, action: GoogleAction): CloudError {

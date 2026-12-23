@@ -19,7 +19,7 @@ export function ScheduleRow({ schedule, accountName, onOpen }: { schedule: Recur
   return (
     <button type="button" ref={ref} className={`account-row${schedule.status !== 'active' ? ' is-muted' : ''}`} onClick={onOpen} data-testid="schedule-row">
       <span className={`tx-row__icon tx-row__icon--${tone}`}>
-        <Repeat size={18} aria-hidden="true" />
+        <Repeat size={20} aria-hidden="true" />
       </span>
       <span className="account-row__text">
         <span className="account-row__name">{schedule.name}</span>

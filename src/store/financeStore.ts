@@ -4,6 +4,7 @@ import * as accountsApi from '../services/cloud/accountService';
 import * as categoriesApi from '../services/cloud/categoryService';
 import { CloudError, toCloudError } from '../services/cloud/cloudErrors';
 import { cachedRates, loadRates, type RateSnapshot } from '../services/cloud/exchangeRateService';
+import type { NewFeedback } from '../services/cloud/feedbackService';
 import * as notificationsApi from '../services/cloud/notificationService';
 import * as cardsApi from '../services/cloud/cardService';
 import * as plansApi from '../services/cloud/planService';
@@ -17,9 +18,10 @@ import { themeStore } from '../services/theme';
 import type { QueuedOperation, RunResult } from '../sync/syncQueue';
 import type { AppNotification, Category, CategoryBudget, CreditCardDetails, PeriodTotal, RecurringSchedule, SavingsGoal, SummaryRow, TransactionListItem, UserProfile } from '../types/finance';
 import { OPERATIONS, type DataSlice, type OpPayload, type OpType, type OperationDefinition } from './operations';
-import { CATCH_UP_MS, changesSettings, Freshness, RATES_FRESH_MS, SETTINGS_FRESH_MS } from './freshness';
+import { CATCH_UP_MS, changesSettings, Freshness, RATES_FRESH_MS, SETTINGS_FRESH_MS, lastSeen } from './freshness';
 import * as sync from './syncEngine';
 import { showToast } from './toastStore';
+import { reuse } from '../utils/reuse';
 import { forgetSavedUiPreferences, loadUiPreferences, syncUiPreferences } from './uiPreferencesStore';
 
 export type { OpType } from './operations';
@@ -53,6 +55,8 @@ export interface FinanceState extends DataSlice {
   loadedAt: string | null;
   /** True while showing data saved on this device because the server can't be reached. */
   fromCache: boolean;
+  /** The device has a connection, but the last try didn't reach the server. */
+  unreachable: boolean;
   /** Increases after every ledger change, so history screens know to re-query. */
   revision: number;
 }
@@ -83,6 +87,7 @@ const INITIAL: FinanceState = {
   pendingDeletedIds: [],
   loadedAt: null,
   fromCache: false,
+  unreachable: false,
   revision: 0,
 };
 
@@ -129,8 +134,10 @@ const caughtUp = new Freshness(CATCH_UP_MS);
 const ratesRead = new Freshness(RATES_FRESH_MS);
 let caughtUpOn = '';
 
-async function loadServerData(userId: string, email: string): Promise<DataSlice> {
+async function loadServerData(userId: string, email: string, caught: Promise<unknown> | null = null): Promise<DataSlice> {
   const kept = settings.isFresh() && baseline.profile?.id === userId ? baseline : null;
+  // Catching up also writes notifications and moves schedules on, so those two are read after it.
+  const mine = caught && baseline.profile?.id === userId ? baseline : null;
   const started = settings.begin();
   const month = monthRange(todayKey());
   const [profile, accounts, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, categories, notifications] = await Promise.all([
@@ -142,9 +149,9 @@ async function loadServerData(userId: string, email: string): Promise<DataSlice>
     plansApi.listBudgets(),
     plansApi.listGoals(),
     kept ? kept.cardDetails : cardsApi.listCardDetails(),
-    schedulesApi.listSchedules(),
+    mine ? mine.schedules : Promise.resolve(caught).then(() => schedulesApi.listSchedules()),
     kept ? kept.categories : categoriesApi.listCategories(),
-    notificationsApi.listNotifications(),
+    mine ? mine.notifications : Promise.resolve(caught).then(() => notificationsApi.listNotifications()),
   ]);
   if (!kept) settings.finish(started);
   return { profile, accounts, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, categories, notifications };
@@ -162,7 +169,10 @@ export function replayOperations(base: DataSlice, ops: readonly Pick<QueuedOpera
 
 /** Shows baseline + every pending operation, in order (failed ones are left out). */
 function replay(): void {
-  set(replayOperations(baseline, sync.pendingOperations(), state.userId ?? ''));
+  const next = replayOperations(baseline, sync.pendingOperations(), state.userId ?? '');
+  // What came back unchanged keeps its old reference, so only what changed is drawn again.
+  const { profile, accounts, categories, notifications, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, pendingRows, pendingDeletedIds } = state;
+  set(reuse({ profile, accounts, categories, notifications, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, pendingRows, pendingDeletedIds }, next));
   applyProfileTheme(state.profile);
 }
 
@@ -177,7 +187,7 @@ async function setBaseline(userId: string, data: DataSlice): Promise<void> {
   baseline = data;
   const loadedAt = new Date().toISOString();
   replay();
-  set({ loadedAt, fromCache: false });
+  set({ loadedAt, fromCache: false, unreachable: false });
   await kvSet(snapshotKey(userId), { version: 1, savedAt: loadedAt, data } satisfies Snapshot);
   void cacheTransactions(userId, data.recent);
 }
@@ -186,23 +196,51 @@ async function setBaseline(userId: string, data: DataSlice): Promise<void> {
  * Runs missed recurring dates on the server before loading (fallback for when the hourly server
  * job is not enabled). Failure never blocks the app; the next start or reconnect tries again.
  */
-async function catchUp(): Promise<void> {
+async function catchUp(): Promise<number> {
   const today = todayKey();
-  if (caughtUp.isFresh() && caughtUpOn === today) return;
   const started = caughtUp.begin();
   try {
-    await schedulesApi.catchUpSchedules();
+    const created = await schedulesApi.catchUpSchedules();
     caughtUpOn = today;
     caughtUp.finish(started);
+    return created;
   } catch {
     // Offline or not yet migrated: balances still load; schedules run next time.
+    return 0;
   }
 }
 
+/**
+ * Reads everything and shows it. Missed recurring dates run at the same time instead of first; when
+ * that recorded something, which is rare, the numbers are read again before they are shown.
+ */
+async function load(userId: string, email: string, mine: number, withCatchUp: boolean): Promise<void> {
+  const caught = withCatchUp && !(caughtUp.isFresh() && caughtUpOn === todayKey()) ? catchUp() : null;
+  const known = baseline.profile?.id === userId;
+  const [created, data] = await Promise.all([caught, loadServerData(userId, email, caught)]);
+  const again = created !== null && created > 0;
+  const shown = again ? await loadServerData(userId, email) : data;
+  if (mine !== session) return;
+  await setBaseline(userId, shown);
+  if (!caught || again || !known) return;
+  // Shown from this device so far: what catching up changed in them.
+  const [schedules, notifications] = await Promise.all([schedulesApi.listSchedules(), notificationsApi.listNotifications()]);
+  if (mine === session) await setBaseline(userId, { ...baseline, schedules, notifications });
+}
+
+/** Links last an hour (profileService); a new one is asked for well before that. */
+const AVATAR_LINK_MS = 45 * 60_000;
+
 async function resolveAvatar(profile: UserProfile | null): Promise<string | null> {
   if (!profile?.avatarPath) return null;
+  const key = `query:${profile.id}:avatar`; // forgotten with the rest at log out
   try {
-    return await profileApi.avatarUrl(profile.avatarPath);
+    // The same link for as long as it works, so the browser can use the picture it already has.
+    const kept = await kvGet<{ path: string; url: string; until: number }>(key);
+    if (kept?.path === profile.avatarPath && kept.until > Date.now()) return kept.url;
+    const url = await profileApi.avatarUrl(profile.avatarPath);
+    void kvSet(key, { path: profile.avatarPath, url, until: Date.now() + AVATAR_LINK_MS });
+    return url;
   } catch {
     return null;
   }
@@ -229,12 +267,13 @@ export async function startFinance(userId: string, email: string): Promise<void>
     void syncUiPreferences();
     // Send what this device saved offline first, so the server's numbers include it.
     await sync.syncNow();
-    await catchUp();
-    const data = await loadServerData(userId, email);
+    // The picture and the rates don't wait for the numbers when this device already knows whose they are.
+    const early = baseline.profile ? { avatar: resolveAvatar(baseline.profile), path: baseline.profile.avatarPath } : null;
+    const reading = loadRates();
+    await load(userId, email, mine, true);
     if (mine !== session) return;
-    await setBaseline(userId, data);
     set({ status: 'ready', error: null });
-    const [avatarUrl, rates] = await Promise.all([resolveAvatar(data.profile), loadRates()]);
+    const [avatarUrl, rates] = await Promise.all([early && early.path === baseline.profile?.avatarPath ? early.avatar : resolveAvatar(baseline.profile), reading]);
     if (mine === session) {
       set({ avatarUrl, rates });
       if (!rates.fromCache) ratesRead.finish(ratesRead.begin());
@@ -242,11 +281,12 @@ export async function startFinance(userId: string, email: string): Promise<void>
   } catch (error) {
     if (mine !== session) return;
     const cloud = toCloudError(error, 'Could not load your data.');
+    if (cloud.kind === 'network') tryAgainLater(mine);
     if (state.status === 'ready') set({ fromCache: true });
     else
       set({
         status: 'error',
-        error: cloud.kind === 'network' ? 'You’re offline and this device has no saved copy of your data yet. Connect once to load it.' : cloud.message,
+        error: cloud.kind === 'network' ? 'You’re offline. Connect once to load your data.' : cloud.message,
       });
   }
 }
@@ -255,11 +295,29 @@ export function stopFinance(): void {
   session += 1;
   baseline = EMPTY_DATA;
   sync.unloadQueue();
+  lastSeen.clear();
   loadUiPreferences(null);
   set(INITIAL);
 }
 
 let lastRefresh = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+const RETRY_MS = 20_000;
+
+/** Says that the server can't be reached, and keeps trying until it can, so the notice goes by itself. */
+function tryAgainLater(mine: number): void {
+  set({ unreachable: true });
+  if (retryTimer !== null) clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (mine === session && state.unreachable) void refreshFinance({ force: true });
+  }, RETRY_MS);
+}
+
+/** For the few things that are never queued: said straight away, instead of after a request that can't work. */
+function needsConnection(what: string): void {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new CloudError(`You’re offline. ${what} needs a connection.`, 'network');
+}
 
 /** Reloads the server's numbers (on focus / reconnect / after a change) and re-applies pending changes. */
 export async function refreshFinance({ force = false } = {}): Promise<void> {
@@ -274,18 +332,18 @@ export async function refreshFinance({ force = false } = {}): Promise<void> {
   lastRefresh = Date.now();
   void syncUiPreferences();
   try {
-    if (force) await catchUp();
-    const data = await loadServerData(userId, email);
-    if (mine === session) await setBaseline(userId, data);
+    await load(userId, email, mine, force);
     if (!ratesRead.isFresh()) {
       const started = ratesRead.begin();
       const rates = await loadRates();
       if (mine === session) set({ rates });
       if (!rates.fromCache) ratesRead.finish(started);
     }
-  } catch {
+  } catch (error) {
     // Keep showing the last good data; the connectivity banner explains the offline state.
-    if (mine === session) set({ fromCache: true });
+    if (mine !== session) return;
+    set({ fromCache: true });
+    if (toCloudError(error).kind === 'network') tryAgainLater(mine);
   }
 }
 
@@ -300,7 +358,7 @@ function noteSent(type: string): void {
 /** How the engine sends one queued operation (with a one-time rebase for chained offline edits). */
 async function runOperation(op: QueuedOperation): Promise<RunResult> {
   const definition = OPERATIONS[op.opType as OpType] as OperationDefinition<unknown> | undefined;
-  if (!definition) return { ok: false, kind: 'validation', message: 'This change can’t be sent by this version of FinTrack.' };
+  if (!definition) return { ok: false, kind: 'validation', message: 'Update FinTrack to send this change.' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, kind: 'network', message: 'You’re offline.' };
   const { userId, email } = state;
   const context = { userId: userId ?? op.userId, email };
@@ -367,7 +425,7 @@ sync.configureSync({
     const unattended = ops.filter((op) => !awaited.has(op.operationId));
     if (unattended.length > 0) {
       set({ revision: state.revision + 1 });
-      showToast(`${unattended.length === 1 ? 'A change' : `${unattended.length} changes`} couldn’t be synced. Open Profile → Sync to review.`, 'error');
+      showToast(`${unattended.length === 1 ? 'A change' : `${unattended.length} changes`} couldn’t sync. Review in Profile, Sync.`, 'error');
     }
   },
 });
@@ -418,7 +476,7 @@ async function mutate<K extends OpType>(type: K, payload: OpPayload<K>, operatio
     throw new CloudError(queued.lastError ?? 'The server refused this change.', queued.failureKind === 'conflict' || queued.failureKind === 'permission' ? queued.failureKind : 'validation');
   }
   if (definition.quiet !== true) {
-    showToast(queued.failureKind === 'auth' ? 'Saved on this device. Sign in again to sync it.' : 'Saved on this device. It will sync when you’re back online.', 'info');
+    showToast(queued.failureKind === 'auth' ? 'Saved here. Sign in again to sync.' : 'Saved here. It will sync later.', 'info');
   }
   return 'queued';
 }
@@ -451,6 +509,7 @@ export async function saveProfile(patch: profileApi.ProfilePatch): Promise<void>
 /** Pictures need a connection (they are files in Storage, not rows). */
 export async function setAvatar(image: Blob): Promise<void> {
   const { userId, email, profile } = requireUser();
+  needsConnection('Changing your picture');
   const updated = await profileApi.uploadAvatar(userId, email, image, profile.avatarPath);
   baseline = { ...baseline, profile: updated };
   replay();
@@ -459,6 +518,7 @@ export async function setAvatar(image: Blob): Promise<void> {
 
 export async function clearAvatar(): Promise<void> {
   const { userId, email, profile } = requireUser();
+  needsConnection('Removing your picture');
   const updated = await profileApi.removeAvatar(userId, email, profile.avatarPath);
   baseline = { ...baseline, profile: updated };
   replay();
@@ -532,8 +592,9 @@ export async function archiveCategory(id: string): Promise<void> {
  */
 export async function deleteCategory(id: string, removal: categoriesApi.CategoryRemoval, operationId: string): Promise<void> {
   const { userId } = requireUser();
+  needsConnection('Deleting or moving transactions');
   await sync.syncNow();
-  if (sync.pendingOperations().length > 0) throw new CloudError('Some changes on this device are not synced yet. Connect to the internet and try again.', 'network');
+  if (sync.pendingOperations().length > 0) throw new CloudError('Some changes are not synced yet. Go online and try again.', 'network');
   await categoriesApi.deleteCategory(id, removal, operationId);
   settings.drop();
   const affected = (await cachedTransactions(userId)).filter((item) => item.categoryId === id).map((item) => item.id);
@@ -554,8 +615,11 @@ export async function deleteNotification(id: string): Promise<void> {
   await mutate('notification.delete', { id }, crypto.randomUUID());
 }
 
-export function unreadCount(value: FinanceState): number {
-  return value.notifications.filter((n) => n.readAt === null).length;
+/* ---------- Feedback ---------- */
+
+/** False when it waits on this device for a connection (which has been said already). */
+export async function sendFeedback(input: NewFeedback, operationId: string): Promise<boolean> {
+  return (await mutate('feedback.send', { input }, operationId)) !== 'queued';
 }
 
 /* ---------- Budgets (Phase 4) ---------- */

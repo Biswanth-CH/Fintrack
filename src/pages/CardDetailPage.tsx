@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CreditCard, HandCoins, Pencil, Trash2 } from 'lucide-react';
+import { CreditCard, HandCoins, Pencil, ReceiptText, Trash2 } from 'lucide-react';
+import { EmptyNote } from '../components/EmptyNote';
 import { EmptyState } from '../components/EmptyState';
 import { BankCard } from '../components/finance/BankCard';
 import { removalBlock, RemoveAccountDialog } from '../components/finance/AccountModals';
@@ -23,6 +24,7 @@ import { useMonthCardSpend } from '../hooks/useMonthCardSpend';
 import { useRecentForAccount } from '../hooks/useRecentForAccount';
 import { useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
+import { useBalanceText } from '../hooks/useBalanceText';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
 
@@ -36,6 +38,7 @@ export function CardDetailPage({ id, navigate, goBack }: PageProps & { id: strin
   const [editing, setEditing] = useState(false);
   const bills = useCardBills(cards);
   const due = bills.perCard.get(id);
+  const { balance } = useBalanceText();
   const heroRef = useCardMorph<HTMLElement>(`card:${id}`);
   const close = () => setOpen(null);
 
@@ -60,7 +63,7 @@ export function CardDetailPage({ id, navigate, goBack }: PageProps & { id: strin
       <h2 className="card__title">{title}</h2>
       {error && <p className="inline-alert">{error}</p>}
       <SkeletonHandoff loading={!list && !error} skeleton={<SkeletonRows rows={3} />}>
-        {list && list.length === 0 && <p className="card__text">{empty}</p>}
+        {list && list.length === 0 && <EmptyNote icon={title === 'Payments' ? HandCoins : ReceiptText} text={empty} />}
         <div className="list cascade">
           {list?.map((item) => (
             <TransactionRow key={item.id} item={item} onOpen={() => navigate({ name: 'transaction', id: item.id })} />
@@ -83,7 +86,7 @@ export function CardDetailPage({ id, navigate, goBack }: PageProps & { id: strin
             title: 'Outstanding',
             content: (
               <section ref={heroRef} className="card account-hero">
-                <BankCard account={account} label="Available credit" value={formatMoney(summary.availableMinor, c)} large />
+                <BankCard account={account} label="Available credit" value={balance(summary.availableMinor, c)} large />
                 <CardDuePanel card={card} due={due} loading={bills.loading} note={(archived || summary.status === 'over_limit' || summary.status === 'credit') && <span className={`status-pill status-pill--${summary.status}`}>{archived ? 'Removed' : cardStatusText(summary.status, summary.nextDueOn)}</span>} />
                 <ProgressBar basisPoints={summary.utilizationBasisPoints} tone={limitTone(card)} label="Limit used" />
                 <Facts
@@ -109,8 +112,8 @@ export function CardDetailPage({ id, navigate, goBack }: PageProps & { id: strin
               </section>
             ),
           },
-          { id: 'purchases', title: 'Purchases', content: section('Purchases', purchases, 'No purchases yet.') },
-          { id: 'payments', title: 'Payments', content: section('Payments', payments, 'No payments yet.') },
+          { id: 'purchases', title: 'Purchases', content: section('Purchases', purchases, 'No purchases yet') },
+          { id: 'payments', title: 'Payments', content: section('Payments', payments, 'No payments yet') },
           ...(others && others.length > 0 ? [{ id: 'other', title: 'Other activity', content: section('Other activity', others, '') }] : []),
         ]}
       />

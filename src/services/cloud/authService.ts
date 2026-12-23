@@ -1,6 +1,7 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { getSupabase } from '../../lib/supabaseClient';
 import { getAppUrl } from '../../lib/supabaseConfig';
+import { openLogin, parkCurrentLogin } from '../../lib/logins';
 import { CloudError, toCloudError } from './cloudErrors';
 import { googleErrorMessage, takePendingGoogleAction, type GoogleAction } from './googleAuth';
 
@@ -11,7 +12,7 @@ export const MIN_PASSWORD_LENGTH = 8;
 function friendlyAuthError(error: unknown, fallback: string): CloudError {
   const message = typeof (error as { message?: unknown })?.message === 'string' ? (error as { message: string }).message : '';
   if (/invalid login credentials/i.test(message)) return new CloudError('Incorrect email or password.', 'auth');
-  if (/email not confirmed/i.test(message)) return new CloudError('Please confirm your email first — check your inbox for the link.', 'auth');
+  if (/email not confirmed/i.test(message)) return new CloudError('Confirm your email first. Check your inbox for the link.', 'auth');
   if (/already registered|already exists/i.test(message)) return new CloudError('An account with this email already exists. Try signing in.', 'conflict');
   if (/rate limit|too many/i.test(message)) return new CloudError('Too many attempts. Please wait a minute and try again.', 'auth');
   if (/password/i.test(message) && /least|weak|short/i.test(message)) return new CloudError(message, 'validation');
@@ -42,16 +43,36 @@ export async function signUp(email: string, password: string, fullName = ''): Pr
 }
 
 /**
- * Signs out everywhere when the server is reachable. If it is not (offline, server down), the
- * global sign-out fails and supabase-js keeps the stored session — so a reload would sign the
- * user straight back in. Fall back to a LOCAL sign-out, which always clears this device.
- * (GymTrack surfaces the error instead; found while verifying FinTrack's Phase 0.)
+ * Signs out THIS device; the person's other phones and browsers stay signed in. (supabase-js signs
+ * out everywhere by default, which logged people out of devices they never touched.)
+ * `everywhere` is for a changed password. If the server can't be reached for that, this device is
+ * still signed out.
  */
-export async function signOut(): Promise<void> {
-  const { error } = await getSupabase().auth.signOut();
-  if (!error) return;
+export async function signOut({ everywhere = false } = {}): Promise<void> {
+  if (everywhere) {
+    const { error } = await getSupabase().auth.signOut({ scope: 'global' });
+    if (!error) return;
+  }
   const local = await getSupabase().auth.signOut({ scope: 'local' });
   if (local.error) throw friendlyAuthError(local.error, 'Could not sign out.');
+}
+
+/**
+ * Switches to a saved login, or with null, opens the sign-in screen for another one. Nobody is signed
+ * out. The app restarts, so nothing of the previous login is left in memory. False: that login has to
+ * sign in again.
+ */
+export async function switchLogin(id: string | null): Promise<boolean> {
+  const { auth } = getSupabase();
+  // A renewal under way finishes first, so the session put aside is the newest one.
+  await Promise.race([auth.stopAutoRefresh().then(() => auth.getSession()), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => undefined);
+  if (!openLogin(id)) {
+    void auth.startAutoRefresh();
+    return false;
+  }
+  window.history.replaceState(null, '', `${window.location.pathname}#/`);
+  window.location.reload();
+  return true;
 }
 
 /**
@@ -87,10 +108,10 @@ export async function updatePassword(password: string): Promise<void> {
 /* ---------- Password recovery callback handling ---------- */
 
 export const RECOVERY_LINK_INVALID_MESSAGE =
-  'This email link is invalid, has expired or was already used. Request a new password reset link and open the newest email.';
-export const RECOVERY_SESSION_EXPIRED_MESSAGE = 'Your reset session has expired. Request a new password reset link and try again.';
+  'This link no longer works. Request a new one.';
+export const RECOVERY_SESSION_EXPIRED_MESSAGE = 'This link has expired. Request a new one.';
 export const RECOVERY_WRONG_BROWSER_MESSAGE =
-  'That email link was already used, or was opened in a different browser from the one that requested it. Resetting your password? Request a new link and open it in this browser. Confirming your email? You can sign in now.';
+  'That link was already used or opened in another browser. Try signing in, or request a new link here.';
 export const PASSWORD_UPDATED_MESSAGE = 'Password updated. Sign in with your new password.';
 
 /** What an auth redirect put in the URL. Never contains tokens beyond the one-time token hash. */
@@ -148,6 +169,15 @@ export const INITIAL_AUTH_REDIRECT: AuthRedirectInfo =
   typeof window === 'undefined'
     ? { hasAuthCode: false, recoveryTokenHash: null, isRecoveryLink: false, errorMessage: null }
     : readAuthRedirect(window.location.href, INITIAL_GOOGLE_ACTION);
+
+// An email link or Google may sign in to a different login: the current one is kept aside first.
+if (INITIAL_AUTH_REDIRECT.hasAuthCode || INITIAL_AUTH_REDIRECT.recoveryTokenHash) {
+  try {
+    parkCurrentLogin();
+  } catch {
+    // Storage full or blocked.
+  }
+}
 
 const RECOVERY_PENDING_KEY = 'fintrack-password-recovery-pending';
 

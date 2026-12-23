@@ -6,6 +6,7 @@ import { Segmented } from '../components/motion/PillBar';
 import { CategoryBadge } from '../components/finance/icons';
 import { PageHeader } from '../components/finance/PageHeader';
 import { SortableCards } from '../components/motion/SortableCards';
+import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow, type SwipeAction } from '../components/motion/SwipeRow';
 import { budgetLimit } from '../domain/plans';
 import { reorderWithin, toggleId } from '../domain/uiPreferences';
@@ -26,6 +27,7 @@ export function CategoriesPage({ goBack }: PageProps) {
   const [target, setTarget] = useState<{ id: string; action: 'edit' | 'delete' | null } | null>(null);
   const categories = useFinance((s) => s.categories);
   const budgets = useFinance((s) => s.budgets);
+  const groups = useUiPreferences((p) => p.budgetGroups);
   const hidden = useUiPreferences((p) => p.hiddenCategoryIds);
   const sort = useUiPreferences((p) => p.categorySort);
   const { incomeIn } = useBudgets();
@@ -39,6 +41,8 @@ export function CategoriesPage({ goBack }: PageProps) {
   };
   const limitText = (category: Category): string | null => {
     if (category.kind === 'income') return null;
+    const group = groups.find((each) => each.categoryIds.includes(category.id));
+    if (group) return `Shares the ${group.name} limit`;
     const budget = budgets.find((b) => b.categoryId === category.id);
     return budget ? `${formatMoney(budgetLimit(budget, incomeIn(budget.currency)), budget.currency)} monthly limit` : 'No monthly limit';
   };
@@ -81,7 +85,7 @@ export function CategoriesPage({ goBack }: PageProps) {
       />
       <Segmented label="Category type" testPrefix="categories-" value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
       <div className="toolbar">
-        <p className="page-subtitle">{reordering ? 'Drag the dots into your order.' : sort === 'smart' ? 'Most used first' : 'In your order'}</p>
+        <p className="page-subtitle">{reordering ? 'Drag to reorder' : sort === 'smart' ? 'Most used first' : 'In your order'}</p>
         <div className="toolbar__actions">
           {sort === 'manual' && !reordering && (
             <button type="button" className="link-button" onClick={() => updateUiPreferences(() => ({ categorySort: 'smart' }))}>
@@ -93,11 +97,10 @@ export function CategoriesPage({ goBack }: PageProps) {
           </button>
         </div>
       </div>
+      {!reordering && <SwipeHint on="category" />}
       <section key={kind} className="card list--swipe" aria-label={`${kind} categories`}>
         {reordering ? (
           <SortableCards
-            variant="row"
-            editing
             cards={list.map((category) => ({ id: category.id, title: category.name, content: row(category) }))}
             onReorder={(ids) =>
               updateUiPreferences((p) => ({
@@ -110,7 +113,6 @@ export function CategoriesPage({ goBack }: PageProps) {
           <div className="cascade">{list.map(row)}</div>
         )}
       </section>
-      {!reordering && <p className="page-subtitle">Swipe a category to hide or delete it. Built-in categories can be edited or hidden, not deleted.</p>}
       <CategoryModal
         isOpen={adding}
         kind={kind}

@@ -11,9 +11,25 @@
   scroll-padding-bottom: calc(var(--nav-space) + 16px);
 }
 
+/* Nothing behind the scroller can be dragged, so what is fixed to the screen stays there. */
+html:has(.app-scroll),
+html:has(.app-scroll) body {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 /* A short (still loading) page keeps the full height, so its background and bottom space match. */
 .app-scroll > .app {
   min-height: 100%;
+}
+
+/* iOS hands the drag to the screen itself when a page has nothing to scroll, and the tab bar moves with it. */
+@media (pointer: coarse) {
+  .app-scroll > .app {
+    min-height: calc(100% + 1px);
+  }
 }
 
 .app-scroll:has(.form-footer-spacer) {
@@ -32,9 +48,9 @@
   right: 0;
   bottom: 0;
   left: 0;
-  padding: 10px var(--gutter) calc(var(--nav-space) + 8px);
+  padding: 8px var(--gutter) calc(var(--nav-space) + 8px);
   border-top: 1px solid var(--color-border);
-  background: var(--nav-fill);
+  background: var(--elev-2);
   animation: footer-in 240ms var(--ease) backwards;
 }
 
@@ -201,38 +217,92 @@ html[data-keyboard='open'] .app--with-nav {
   will-change: transform;
 }
 
-.is-editing .sortable__item {
-  overflow: hidden;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-solid);
+/* Editing, like an iPhone home screen: cards shake, a minus hides, holding one picks it up. */
+.sortable.is-editing:not(.sortable--row) {
+  padding-top: 4px;
 }
 
 .is-editing .sortable__content {
-  max-height: 120px;
+  max-height: 148px;
   overflow: hidden;
-  opacity: 0.6;
-  -webkit-mask-image: linear-gradient(#000 60%, transparent);
-  mask-image: linear-gradient(#000 60%, transparent);
+  border-radius: var(--radius-lg);
+  -webkit-mask-image: linear-gradient(#000 104px, transparent 148px);
+  mask-image: linear-gradient(#000 104px, transparent 148px);
 }
 
-.is-editing .sortable__content > .card {
+.sortable__grip {
+  position: absolute;
+  z-index: 1;
   border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  cursor: grab;
+  inset: 0;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sortable__hide {
+  position: absolute;
+  z-index: 2;
+  top: -16px;
+  left: -12px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  place-items: center;
+}
+
+.sortable__hide > span,
+.hidden-cards__add {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text) 82%, var(--color-surface-solid));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  color: var(--color-surface-solid);
+  place-items: center;
+}
+
+.is-editing:not(.sortable--row) > .sortable__item {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='off']) .is-editing:not(.sortable--row) > .sortable__item:not(.is-dragging) > :is(.sortable__content, .sortable__hide) > * {
+    animation: card-shake 260ms ease-in-out infinite alternate;
+    transform-origin: 50% 50%;
+  }
+
+  html:not([data-motion='off']) .is-editing:not(.sortable--row) > .sortable__item:nth-child(even) > :is(.sortable__content, .sortable__hide) > * {
+    animation-delay: -130ms;
+    animation-duration: 285ms;
+  }
+}
+
+@keyframes card-shake {
+  from { rotate: -0.45deg; }
+  to { rotate: 0.45deg; }
+}
+
+.is-editing:not(.sortable--row) > .is-dragging {
   box-shadow: none;
 }
 
-.sortable__bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-1);
-  border-bottom: 1px solid var(--color-border);
+.is-dragging > .sortable__content {
+  box-shadow: var(--shadow-modal);
+  scale: 1.03;
+  transition: scale 160ms var(--ease);
 }
 
-.sortable__title {
-  min-width: 0;
-  flex: 1;
-  font-weight: 650;
+.is-dragging > .sortable__hide {
+  visibility: hidden;
 }
 
 .sortable__handle {
@@ -258,7 +328,25 @@ html[data-keyboard='open'] .app--with-nav {
 .hidden-cards {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+}
+
+.hidden-cards__row {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-weight: 600;
+  text-align: left;
+}
+
+.hidden-cards__add {
+  background: var(--color-brand);
+  box-shadow: none;
+  color: var(--color-brand-ink);
 }
 
 /* ---------- Skeleton handoff ---------- */
@@ -271,9 +359,11 @@ html[data-keyboard='open'] .app--with-nav {
   grid-area: 1 / 1;
 }
 
+/* Waits a moment before it shows, so a quick load never flashes one. */
 .handoff__skeleton {
   z-index: 1;
   pointer-events: none;
+  animation: lg-fade-in 200ms ease-out 300ms backwards;
 }
 
 .handoff__skeleton.is-leaving {
@@ -282,29 +372,123 @@ html[data-keyboard='open'] .app--with-nav {
   animation: handoff-out 220ms ease-out;
 }
 
-.handoff__content.is-arriving {
-  animation: lg-fade-in 220ms ease-out;
-}
-
 @keyframes handoff-out {
   from { opacity: 1; }
   to { opacity: 0; }
 }
 
 /* ---------- Celebration ---------- */
-.confetti {
+.celebration {
   position: fixed;
   z-index: 120;
   inset: 0;
   overflow: hidden;
+  perspective: 600px;
   pointer-events: none;
+  transition: opacity 400ms ease;
 }
 
-.confetti i {
+.celebration.is-leaving {
+  opacity: 0;
+}
+
+.celebration--petals.is-dimmed {
+  background: radial-gradient(120% 80% at 50% 0%, rgba(60, 0, 20, 0.35), rgba(0, 0, 0, 0.25));
+  animation: celebration-dim 700ms ease both;
+}
+
+@keyframes celebration-dim {
+  from { opacity: 0; }
+}
+
+.celebration__confetti,
+.celebration__petal {
   position: absolute;
-  top: 58%;
-  left: 50%;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
+  display: block;
+  will-change: transform, opacity;
+}
+
+.celebration__petal {
+  border-radius: 80% 0 80% 0;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.35), transparent 45%), var(--petal);
+  box-shadow: inset -2px -3px 6px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- Save: button, spinner, check ---------- */
+.save-slot {
+  display: flex;
+  min-width: 0;
+  flex: 1.6 1 0;
+  justify-content: center;
+}
+
+.save-button {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  transition: width 300ms var(--spring-soft), background-color var(--duration) var(--ease);
+}
+
+.save-button:not([data-state='idle']) {
+  width: var(--control);
+  cursor: default;
+}
+
+.save-button__label {
+  transition: opacity 120ms ease-out;
+}
+
+.save-button:not([data-state='idle']) .save-button__label {
+  opacity: 0;
+}
+
+.save-button__ring,
+.save-button__check {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.save-button__ring {
+  width: 24px;
+  height: 24px;
+  border: 3px solid color-mix(in srgb, currentcolor 30%, transparent);
+  border-top-color: currentcolor;
+  border-radius: 50%;
+  /* The only linear movement: a turning circle has no start and no stop. */
+  animation: spin 700ms linear infinite, save-in 200ms ease-out 120ms backwards;
+}
+
+.save-button__check {
+  animation: save-check 300ms var(--spring) backwards;
+}
+
+.save-button__check path {
+  stroke-dasharray: 26;
+  animation: save-draw 300ms ease-out 60ms backwards;
+}
+
+@keyframes save-in {
+  from { opacity: 0; }
+}
+
+@keyframes save-check {
+  from { scale: 0.4; }
+}
+
+@keyframes save-draw {
+  from { stroke-dashoffset: 26; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-button,
+  .save-button__label {
+    transition: none;
+  }
+
+  .save-button__check,
+  .save-button__check path {
+    animation: none;
+  }
 }

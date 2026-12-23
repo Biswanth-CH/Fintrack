@@ -1,26 +1,10 @@
-import type { ReactNode } from 'react';
-import { Check, Eye, RotateCcw } from 'lucide-react';
+import { EyeOff, Plus } from 'lucide-react';
+import { EmptyNote } from '../EmptyNote';
 import { arrangeCards, orderIds, reorderWithin, toggleId, type CardScreen } from '../../domain/uiPreferences';
 import { updateUiPreferences, useUiPreferences } from '../../store/uiPreferencesStore';
-import { SortableCards } from '../motion/SortableCards';
+import { EditableCards, type EditableCard } from '../motion/EditableCards';
 
-export interface CustomCard {
-  id: string;
-  title: string;
-  content: ReactNode;
-  /** May share a row with the next card when that one may too. Alone, it takes the full width. */
-  half?: boolean;
-}
-
-/** Keeps `half` only on cards that really sit next to a partner. */
-function pairUp(cards: readonly CustomCard[]): CustomCard[] {
-  let partner = false;
-  return cards.map((card, index) => {
-    const second = partner;
-    partner = !second && card.half === true && cards[index + 1]?.half === true;
-    return { ...card, half: second || partner };
-  });
-}
+export type CustomCard = EditableCard;
 
 interface CustomCardsProps {
   screen: CardScreen;
@@ -52,29 +36,27 @@ export function CustomCards({ screen, cards, editing, onDone }: CustomCardsProps
     <>
       {editing && (
         <div className="edit-bar" role="region" aria-label="Edit cards" data-testid="edit-bar">
-          <p className="edit-bar__text">Drag the dots to move a card. Hidden cards wait at the bottom.</p>
-          <div className="edit-bar__actions">
-            <button type="button" className="button button--ghost button--small" onClick={reset} data-testid="reset-cards">
-              <RotateCcw size={16} aria-hidden="true" /> Reset
-            </button>
-            <button type="button" className="button button--primary button--small" onClick={onDone} data-testid="done-editing">
-              <Check size={16} aria-hidden="true" /> Done
-            </button>
-          </div>
+          <button type="button" className="link-button" onClick={reset} data-testid="reset-cards">
+            Reset
+          </button>
+          <p className="edit-bar__text">Hold and drag to move</p>
+          <button type="button" className="edit-bar__done" onClick={onDone} data-testid="done-editing">
+            Done
+          </button>
         </div>
       )}
-      <SortableCards cards={pairUp(pick(visible))} editing={editing} onReorder={reorder} onHide={(id) => setHidden(id, true)} className={editing ? '' : 'cascade'} />
-      {visible.length === 0 && !editing && <p className="inline-note">Every card here is hidden. Edit the cards to bring one back.</p>}
+      <EditableCards cards={pick(visible)} editing={editing} onReorder={reorder} onHide={(id) => setHidden(id, true)} />
+      {visible.length === 0 && !editing && <section className="card"><EmptyNote icon={EyeOff} text="All cards are hidden. Tap Edit to bring one back." /></section>}
       {editing && hidden.length > 0 && (
-        <section className="card hidden-cards" aria-label="Hidden cards" data-testid="hidden-cards">
-          <h2 className="card__title">Hidden cards</h2>
+        <section className="hidden-cards" aria-label="Hidden cards" data-testid="hidden-cards">
+          <h2 className="group__title">Hidden</h2>
           {pick(hidden).map((card) => (
-            <div key={card.id} className="hidden-cards__row">
-              <span>{card.title}</span>
-              <button type="button" className="button button--ghost button--small" onClick={() => setHidden(card.id, false)} data-testid={`show-${card.id}`}>
-                <Eye size={16} aria-hidden="true" /> Show
-              </button>
-            </div>
+            <button key={card.id} type="button" className="hidden-cards__row" aria-label={`Show ${card.title}`} onClick={() => setHidden(card.id, false)} data-testid={`show-${card.id}`}>
+              <span className="hidden-cards__add">
+                <Plus size={16} strokeWidth={3} aria-hidden="true" />
+              </span>
+              {card.title}
+            </button>
           ))}
         </section>
       )}

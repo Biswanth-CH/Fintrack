@@ -56,7 +56,18 @@ export function budgetStatus(spentMinor: MinorUnits, limitMinor: MinorUnits | nu
   return limitMinor === 0 && spentMinor > 0 ? 'over' : 'ok';
 }
 
+/** What a line needs from a group (domain/uiPreferences.ts). */
+export interface GroupLimit {
+  id: string;
+  name: string;
+  icon: string;
+  categoryIds: readonly string[];
+  currency: CurrencyCode;
+  limitMinor: MinorUnits;
+}
+
 export interface BudgetLine {
+  /** The category, or for a group a stand-in with the group's id, name and icon. */
   category: Category;
   budget: CategoryBudget | null;
   /** In the budget currency (or the base currency when there is no budget). */
@@ -67,6 +78,44 @@ export interface BudgetLine {
   usedBasisPoints: number;
   status: BudgetStatus;
   missingCurrencies: CurrencyCode[];
+  /** Only on a group: the categories that share the limit. */
+  members?: Category[];
+}
+
+/**
+ * Joins the lines of grouped categories into one line with the group's own limit. A member's own
+ * budget is left as it is and counts again once the group is gone.
+ */
+function joinGroups(lines: readonly BudgetLine[], groups: readonly GroupLimit[], monthRows: readonly SummaryRow[], rates: readonly RateQuote[]): BudgetLine[] {
+  const grouped = new Set<string>();
+  const joined = groups.flatMap((group): BudgetLine[] => {
+    const members = lines.map((line) => line.category).filter((category) => group.categoryIds.includes(category.id));
+    const first = members[0];
+    if (!first) return [];
+    members.forEach((member) => grouped.add(member.id));
+    const spent = sumInCurrency(monthRows.filter((row) => row.kind === 'expense' && members.some((member) => member.id === row.categoryId)), group.currency, rates);
+    return [
+      {
+        category: { ...first, id: group.id, name: group.name, icon: group.icon, description: '', isDefault: false, archivedAt: null },
+        budget: null,
+        currency: group.currency,
+        limitMinor: group.limitMinor,
+        spentMinor: spent.totalMinor,
+        remainingMinor: subtractMinor(group.limitMinor, spent.totalMinor),
+        usedBasisPoints: usedShare(spent.totalMinor, group.limitMinor),
+        status: budgetStatus(spent.totalMinor, group.limitMinor),
+        missingCurrencies: spent.missingCurrencies,
+        members,
+      },
+    ];
+  });
+  return [...joined, ...lines.filter((line) => !grouped.has(line.category.id))];
+}
+
+function usedShare(spentMinor: MinorUnits, limitMinor: MinorUnits | null): number {
+  if (limitMinor === null) return 0;
+  if (limitMinor === 0) return spentMinor > 0 ? BASIS_POINTS_PER_WHOLE : 0;
+  return shareBasisPoints(spentMinor, limitMinor);
 }
 
 /**
@@ -79,9 +128,10 @@ export function budgetLines(
   monthRows: readonly SummaryRow[],
   baseCurrency: CurrencyCode,
   rates: readonly RateQuote[],
+  groups: readonly GroupLimit[] = [],
 ): BudgetLine[] {
   const incomeRows = monthRows.filter((row) => row.kind === 'income');
-  return categories
+  const lines = categories
     .filter((category) => category.kind === 'expense' && (category.archivedAt === null || budgets.some((b) => b.categoryId === category.id)))
     .map((category) => {
       const budget = budgets.find((b) => b.categoryId === category.id) ?? null;
@@ -96,12 +146,13 @@ export function budgetLines(
         limitMinor,
         spentMinor: spent.totalMinor,
         remainingMinor: limitMinor === null ? null : subtractMinor(limitMinor, spent.totalMinor),
-        usedBasisPoints: limitMinor === null ? 0 : limitMinor === 0 ? (spent.totalMinor > 0 ? BASIS_POINTS_PER_WHOLE : 0) : shareBasisPoints(spent.totalMinor, limitMinor),
+        usedBasisPoints: usedShare(spent.totalMinor, limitMinor),
         status: budgetStatus(spent.totalMinor, limitMinor),
         missingCurrencies: [...new Set([...spent.missingCurrencies, ...(income?.missingCurrencies ?? [])])].sort(),
       };
-    })
-    .sort((a, b) => Number(b.budget !== null) - Number(a.budget !== null) || b.spentMinor - a.spentMinor || a.category.name.localeCompare(b.category.name));
+    });
+  return joinGroups(lines, groups, monthRows, rates)
+    .sort((a, b) => Number(b.limitMinor !== null) - Number(a.limitMinor !== null) || b.spentMinor - a.spentMinor || a.category.name.localeCompare(b.category.name));
 }
 
 export interface BudgetOverview {

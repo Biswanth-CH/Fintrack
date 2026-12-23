@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CONFIG } from './supabaseConfig';
 import { trackedFetch } from './pendingWrites';
+import { withTimeout } from './requestTimeout';
+import { savedSessionUser, SESSION_KEY, sessionFetch } from './sessionFetch';
 
 /** Private Storage bucket for profile pictures (created by the Phase 0 migration). */
 export const AVATAR_BUCKET = 'fintrack-avatars';
@@ -23,9 +25,9 @@ export function getSupabase(): SupabaseClient {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        storageKey: 'fintrack-auth',
+        storageKey: SESSION_KEY,
       },
-      global: { fetch: trackedFetch },
+      global: { fetch: sessionFetch(SUPABASE_CONFIG.config.publishableKey, savedSessionUser, withTimeout(trackedFetch)) },
     });
   }
   return client;

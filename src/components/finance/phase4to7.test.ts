@@ -27,8 +27,8 @@ describe('budget form', () => {
   });
 
   it('describes a budget as amount and share of monthly income', () => {
-    expect(describeRule({ mode: 'fixed', amountMinor: 1_000_000 }, 'INR', 10_000_000)).toBe('₹10,000.00 – 10% of monthly income');
-    expect(describeRule({ mode: 'percent', basisPoints: 1000 }, 'INR', 10_000_000)).toMatch(/^₹10,000\.00 – 10% of monthly income \(calculated/);
+    expect(describeRule({ mode: 'fixed', amountMinor: 1_000_000 }, 'INR', 10_000_000)).toBe('₹10,000.00, 10% of monthly income');
+    expect(describeRule({ mode: 'percent', basisPoints: 1000 }, 'INR', 10_000_000)).toMatch(/^₹10,000\.00, 10% of monthly income$/);
     expect(describeRule({ mode: 'fixed', amountMinor: 500_000 }, 'INR', 0)).toBe('₹5,000.00 fixed');
   });
 });

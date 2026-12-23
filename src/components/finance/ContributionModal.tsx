@@ -10,6 +10,8 @@ import { formatMoney, parseAmount, toDecimalString } from '../../utils/money';
 import { Segmented } from '../motion/PillBar';
 import { Modal } from '../Modal';
 import { DateField } from '../ui/DateField';
+import { refuse } from '../../utils/shake';
+import { AmountInput } from '../ui/AmountInput';
 
 /**
  * Adds money to a goal (or takes it out). With `transaction`, the contribution is linked to that
@@ -39,10 +41,10 @@ export function ContributionModal({ isOpen, goal, transaction = null, onClose }:
 
   const save = async () => {
     const parsed = parseAmount(amount, goal.currency);
-    if (!parsed.ok) return setError(parsed.error);
-    if (!isValidDateKey(date)) return setError('Choose a valid date.');
+    if (!parsed.ok) return setError(refuse(parsed.error));
+    if (!isValidDateKey(date)) return setError(refuse('Choose a valid date.'));
     const signed = direction === 'add' ? parsed.amountMinor : -parsed.amountMinor;
-    if (signed < 0 && -signed > goal.savedMinor) return setError(`You can take out at most ${formatMoney(goal.savedMinor, goal.currency)}.`);
+    if (signed < 0 && -signed > goal.savedMinor) return setError(refuse(`You can take out at most ${formatMoney(goal.savedMinor, goal.currency)}.`));
     const key = JSON.stringify([signed, date, note]);
     if (ids.current.key !== key) ids.current = { id: newId(), key };
     setBusy(true);
@@ -54,7 +56,7 @@ export function ContributionModal({ isOpen, goal, transaction = null, onClose }:
       showToast(reached ? `${goal.name} reached. Well done!` : direction === 'add' ? `Added to ${goal.name}` : `Taken from ${goal.name}`);
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError(refuse(errorMessage(cause)));
     } finally {
       setBusy(false);
     }
@@ -62,7 +64,7 @@ export function ContributionModal({ isOpen, goal, transaction = null, onClose }:
 
   const id = (n: string) => `${fid}-${n}`;
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={transaction ? `Count toward ${goal.name}` : `Update ${goal.name}`} description={transaction ? 'Links this transaction to the goal. If you delete the transaction, it stops counting.' : undefined} placement="top">
+    <Modal isOpen={isOpen} onClose={onClose} title={transaction ? `Count toward ${goal.name}` : `Update ${goal.name}`} placement="top">
       <form
         className="form"
         onSubmit={(event) => {
@@ -78,7 +80,7 @@ export function ContributionModal({ isOpen, goal, transaction = null, onClose }:
           <label htmlFor={id('amount')} className="field__label">
             Amount ({goal.currency})
           </label>
-          <input id={id('amount')} className="field__input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-autofocus data-testid="contribution-amount" />
+          <AmountInput id={id('amount')} className="field__input" value={amount} onValue={(text) => setAmount(text)} data-autofocus data-testid="contribution-amount" />
         </div>
         <div className="field">
           <label htmlFor={id('date')} className="field__label">

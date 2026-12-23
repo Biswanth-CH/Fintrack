@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { registerServiceWorker } from './lib/pwa';
 import './services/theme';
+import { startPressFeedback } from './utils/press';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/glass.css';
@@ -17,6 +18,7 @@ if (!rootElement) throw new Error('Root element #root not found.');
 
 // Installable app + offline app shell (production builds only).
 registerServiceWorker();
+startPressFeedback();
 
 createRoot(rootElement).render(
   <StrictMode>

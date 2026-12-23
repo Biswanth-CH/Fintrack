@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CloudOff, CloudUpload, Loader2, RefreshCw, Wifi } from 'lucide-react';
+import { AlertTriangle, CloudOff, CloudUpload, Wifi } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { applyUpdate, dismissUpdate, usePwaState } from '../lib/pwa';
-import { syncNow } from '../store/financeStore';
+import { syncNow, useFinance } from '../store/financeStore';
 import { useSyncStatus } from '../store/syncEngine';
 
 /** How many changes, in words. */
@@ -33,8 +32,10 @@ export function useSyncStuck(): boolean {
 export function ConnectivityBanner({ onReview }: { onReview: () => void }) {
   const online = useOnlineStatus();
   const sync = useSyncStatus();
+  const unreachable = useFinance((s) => s.unreachable);
   const [backOnline, setBackOnline] = useState(false);
   const wasOffline = useRef(!online);
+  const waiting = sync.pending > 0;
   useEffect(() => {
     if (!online) {
       wasOffline.current = true;
@@ -42,20 +43,24 @@ export function ConnectivityBanner({ onReview }: { onReview: () => void }) {
       return undefined;
     }
     if (!wasOffline.current) return undefined;
-    wasOffline.current = false;
     setBackOnline(true);
-    const timer = window.setTimeout(() => setBackOnline(false), 4000);
+    // "Synced" stays for a moment once it is true.
+    if (waiting) return undefined;
+    const timer = window.setTimeout(() => {
+      wasOffline.current = false;
+      setBackOnline(false);
+    }, 4000);
     return () => window.clearTimeout(timer);
-  }, [online]);
+  }, [online, waiting]);
 
   const stuck = useSyncStuck();
   const failed = sync.failed.length;
-  if (!online) {
+  if (!online || (unreachable && !sync.needsSignIn)) {
     return (
       <div className="status-banner status-banner--offline" role="status" data-testid="offline-banner">
         <CloudOff size={14} aria-hidden="true" />
         <span>
-          You’re offline. {sync.pending > 0 ? `${changesText(sync.pending)} saved on this device will sync later.` : 'FinTrack keeps working on this device.'}
+          {online ? 'Can’t connect.' : 'You’re offline.'} {sync.pending > 0 ? changesText(sync.pending) : 'Changes'} will sync when you’re back online.
         </span>
       </div>
     );
@@ -86,44 +91,9 @@ export function ConnectivityBanner({ onReview }: { onReview: () => void }) {
     return (
       <div className="status-banner status-banner--online" role="status">
         <Wifi size={14} aria-hidden="true" />
-        <span>You’re back online. Everything is synced.</span>
+        <span>{sync.pending > 0 ? 'Back online. Syncing…' : 'Back online and synced.'}</span>
       </div>
     );
   }
   return null;
-}
-
-/** "A new version is available" — switches only when tapped, after in-flight saves (from GymTrack). */
-export function UpdateBanner() {
-  const { updateAvailable, updating } = usePwaState();
-  const [stillSaving, setStillSaving] = useState(false);
-  if (!updateAvailable) return null;
-  return (
-    <div className="status-banner status-banner--update" role="status" data-testid="update-banner">
-      <RefreshCw size={14} aria-hidden="true" />
-      <span>{stillSaving ? 'A save is still running. Try again in a moment.' : 'A new version of FinTrack is available.'}</span>
-      <button
-        type="button"
-        className="link-button"
-        disabled={updating}
-        onClick={async () => {
-          setStillSaving(false);
-          if (!(await applyUpdate())) setStillSaving(true);
-        }}
-      >
-        {updating ? (
-          <>
-            <Loader2 size={14} className="spin" aria-hidden="true" /> Finishing saves…
-          </>
-        ) : (
-          'Update'
-        )}
-      </button>
-      {!updating && (
-        <button type="button" className="link-button" onClick={dismissUpdate}>
-          Later
-        </button>
-      )}
-    </div>
-  );
 }

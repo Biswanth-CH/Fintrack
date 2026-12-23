@@ -1,6 +1,10 @@
-import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { ChevronsLeftRight, MoveHorizontal } from 'lucide-react';
 import type { MinorUnits } from '../../types/money';
 import { formatMoney } from '../../utils/money';
+import { haptic } from '../../utils/haptics';
+import { numberFormat } from '../../utils/intl';
+import { SwipeHint } from '../SwipeHint';
 import { ChartFrame } from './ChartFrame';
 
 export interface ChartSeries {
@@ -39,9 +43,12 @@ interface BarChartProps {
 export function compactMoney(amountMinor: MinorUnits, currency: string): string {
   const exponent = currency === 'JPY' ? 0 : currency === 'KWD' ? 3 : 2;
   const major = amountMinor / 10 ** exponent;
-  const formatted = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(major);
+  const formatted = numberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(major);
   return `${currency === 'INR' ? '₹' : ''}${formatted}${currency === 'INR' ? '' : ` ${currency}`}`;
 }
+
+/** Half the pill, and the room it keeps from the ends of its track (.bars__pill). */
+const PILL_REACH = 28;
 
 /** Bars wide enough to carry their own amount. */
 const MOST_LABELLED = 14;
@@ -53,10 +60,13 @@ export function amountLength(text: string, perCharacter: number): number {
 
 /**
  * Bars that carry their own amounts, with the exact figures above: the whole period, or the bar
- * touched. Tap or slide along the bars; arrow keys work too. Amounts below zero hang under the line.
+ * touched. Tap or slide along the bars, or slide the pill under them, which is easier when they are thin;
+ * arrow keys work too. Amounts below zero hang under the line.
  */
-export function BarChart({ title, series, points, currency, periodLabel, height = 170, emptyText = 'No data for this period yet.', aside }: BarChartProps) {
+export function BarChart({ title, series, points, currency, periodLabel, height = 168, emptyText = 'Nothing in this period yet', aside }: BarChartProps) {
   const [picked, setPicked] = useState<number | null>(null);
+  /** Chosen with the pill: a mouse leaving the chart doesn't undo it. */
+  const pinned = useRef(false);
   const value = (point: ChartPoint, key: string) => point.values[key] ?? 0;
   const all = points.flatMap((p) => series.map((s) => value(p, s.key)));
   const top = Math.max(0, ...all);
@@ -67,9 +77,70 @@ export function BarChart({ title, series, points, currency, periodLabel, height 
   const point = picked === null ? undefined : points[picked];
   const figure = (key: string) => (point ? value(point, key) : points.reduce((sum, p) => sum + value(p, key), 0));
 
+  // Kept while another bar is picked, so a slide only changes classes.
+  const columns = useMemo(
+    () =>
+      points.map((p, index) =>
+        series.map((s) => {
+          const v = p.values[s.key] ?? 0;
+          const size = v === 0 ? 0 : Math.max(3, Math.abs(v) * px);
+          const text = labelled ? compactMoney(Math.abs(v), currency) : '';
+          const inside = size >= amountLength(text, 6.2);
+          const down = v < 0;
+          return (
+            <span key={s.key} className="bars__column">
+              <span
+                className={`bars__bar${down ? ' bars__bar--down' : ''}`}
+                style={{ [down ? 'top' : 'bottom']: down ? zero : height - zero, height: size, ['--bar' as string]: `var(${s.colorVar})`, ['--bar-ink' as string]: `var(${s.inkVar})`, animationDelay: `${Math.min(index * 18, 240)}ms` }}
+              >
+                {labelled && inside && <span className="bars__amount">{text}</span>}
+              </span>
+              {labelled && !inside && size > 0 && (
+                <span className="bars__amount bars__amount--outside" style={{ [down ? 'top' : 'bottom']: (down ? zero : height - zero) + size + 4 }}>
+                  {text}
+                </span>
+              )}
+            </span>
+          );
+        }),
+      ),
+    // The list of series is made anew on each render: its keys say the same.
+    [points, series.map((s) => s.key).join(), px, zero, height, labelled, currency],
+  );
+
   const read = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return Math.min(points.length - 1, Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * points.length)));
+  };
+  // The pill itself follows the finger outside React, once per frame; the bars change only when another is reached.
+  const pill = useRef<HTMLSpanElement>(null);
+  const frame = useRef(0);
+  const follow = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = Math.min(box.width - PILL_REACH, Math.max(PILL_REACH, event.clientX - box.left));
+    window.cancelAnimationFrame(frame.current);
+    frame.current = window.requestAnimationFrame(() => {
+      pill.current?.classList.add('is-dragging');
+      pill.current?.style.setProperty('--drag', `${x.toFixed(1)}px`);
+    });
+  };
+  /** Glides from where the finger left it onto its bar. */
+  const release = () => {
+    window.cancelAnimationFrame(frame.current);
+    pill.current?.classList.remove('is-dragging');
+    pill.current?.style.removeProperty('--drag');
+  };
+  useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
+  const slide = (event: PointerEvent<HTMLDivElement>) => {
+    // The bars behind have their own tap and slide.
+    event.stopPropagation();
+    if (event.type === 'pointermove' && !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    follow(event);
+    const next = read(event);
+    pinned.current = true;
+    if (next === picked) return;
+    haptic('tap');
+    setPicked(next);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') return setPicked(null);
@@ -84,7 +155,7 @@ export function BarChart({ title, series, points, currency, periodLabel, height 
       hasData={all.some((v) => v !== 0)}
       emptyText={emptyText}
       aside={aside}
-      asideWhenEmpty
+      asideAlways
       columns={['Period', ...series.map((s) => s.label)]}
       rows={points.filter((p) => series.some((s) => value(p, s.key) !== 0)).map((p) => ({ key: p.key, cells: [p.longLabel, ...series.map((s) => formatMoney(value(p, s.key), currency))] }))}
     >
@@ -102,7 +173,7 @@ export function BarChart({ title, series, points, currency, periodLabel, height 
       </div>
       <div
         className={`bars${point ? ' has-pick' : ''}${points.length > 20 ? ' bars--dense' : ''}`}
-        style={{ ['--bars-gap' as string]: points.length > 20 ? '2px' : series.length > 1 ? '9px' : '6px' }}
+        style={{ ['--bars-gap' as string]: points.length > 20 ? '2px' : series.length > 1 ? '8px' : '4px' }}
         role="slider"
         tabIndex={0}
         aria-label={title}
@@ -115,8 +186,12 @@ export function BarChart({ title, series, points, currency, periodLabel, height 
           const next = read(event);
           setPicked((current) => (current === next ? null : next));
         }}
-        onPointerMove={(event) => (event.pointerType === 'mouse' || event.buttons > 0) && setPicked(read(event))}
-        onPointerLeave={(event) => event.pointerType === 'mouse' && setPicked(null)}
+        onPointerMove={(event) => {
+          if (event.pointerType !== 'mouse' && event.buttons === 0) return;
+          pinned.current = false;
+          setPicked(read(event));
+        }}
+        onPointerLeave={(event) => event.pointerType === 'mouse' && !pinned.current && setPicked(null)}
         onKeyDown={onKeyDown}
         onBlur={() => setPicked(null)}
         data-testid="bar-chart"
@@ -125,28 +200,7 @@ export function BarChart({ title, series, points, currency, periodLabel, height 
           <span className="bars__line" style={{ top: zero }} aria-hidden="true" />
           {points.map((p, index) => (
             <span key={p.key} className={`bars__slot${picked === index ? ' is-picked' : ''}`} aria-hidden="true">
-              {series.map((s) => {
-                const v = value(p, s.key);
-                const size = v === 0 ? 0 : Math.max(3, Math.abs(v) * px);
-                const text = compactMoney(Math.abs(v), currency);
-                const inside = size >= amountLength(text, 6.2);
-                const down = v < 0;
-                return (
-                  <span key={s.key} className="bars__column">
-                    <span
-                      className={`bars__bar${down ? ' bars__bar--down' : ''}`}
-                      style={{ [down ? 'top' : 'bottom']: down ? zero : height - zero, height: size, ['--bar' as string]: `var(${s.colorVar})`, ['--bar-ink' as string]: `var(${s.inkVar})`, animationDelay: `${Math.min(index * 18, 240)}ms` }}
-                    >
-                      {labelled && inside && <span className="bars__amount">{text}</span>}
-                    </span>
-                    {labelled && !inside && size > 0 && (
-                      <span className="bars__amount bars__amount--outside" style={{ [down ? 'top' : 'bottom']: (down ? zero : height - zero) + size + 5 }}>
-                        {text}
-                      </span>
-                    )}
-                  </span>
-                );
-              })}
+              {columns[index]}
             </span>
           ))}
         </div>
@@ -157,7 +211,25 @@ export function BarChart({ title, series, points, currency, periodLabel, height 
             </span>
           ))}
         </div>
+        {points.length > 2 && (
+          <div
+            className="bars__track"
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              slide(event);
+            }}
+            onPointerMove={slide}
+            onLostPointerCapture={release}
+            aria-hidden="true"
+            data-testid="chart-slider"
+          >
+            <span ref={pill} className="bars__pill" data-set={point ? '' : undefined} style={{ ['--at' as string]: `${(((picked ?? points.length - 1) + 0.5) / points.length) * 100}%` }}>
+              <ChevronsLeftRight size={16} />
+            </span>
+          </div>
+        )}
       </div>
+      {points.length > 2 && <SwipeHint><span className="chart-hint"><MoveHorizontal size={15} aria-hidden="true" /> Slide to pick a bar</span></SwipeHint>}
     </ChartFrame>
   );
 }

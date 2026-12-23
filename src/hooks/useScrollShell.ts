@@ -121,7 +121,7 @@ export function useRubberBand(scroller: RefObject<HTMLElement>, content: RefObje
       queue();
       const node = content.current;
       if (node && typeof node.animate === 'function') {
-        release = node.animate([{ transform: `translate3d(0, ${from}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }], { duration: 420, easing: SETTLE });
+        release = node.animate([{ transform: `translate3d(0, ${from}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }], { duration: 300, easing: SETTLE });
       }
     };
     element.addEventListener('touchstart', onStart, { passive: true });
@@ -169,6 +169,52 @@ export function useKeyboardInset(): void {
       window.removeEventListener('focusout', sync);
       root.style.removeProperty('--keyboard-inset');
       delete root.dataset.keyboard;
+    };
+  }, []);
+}
+
+/**
+ * The document itself never scrolls, but iOS can still leave it shifted (after the keyboard, a rotation
+ * or coming back to the app), and then everything fixed to the screen, the tab bar first, sits too high
+ * until it is dragged. This puts it back at once.
+ */
+export function useScreenInPlace(): void {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const timers = new Set<number>();
+    const settle = () => {
+      const active = document.activeElement;
+      const typing = active instanceof HTMLElement && active.matches('input, textarea, select, [contenteditable="true"]');
+      if (typing || (viewport && viewport.scale > 1.01)) return;
+      if (window.scrollX !== 0 || window.scrollY !== 0 || document.body.scrollTop !== 0 || (viewport?.offsetTop ?? 0) > 0) {
+        document.body.scrollTop = 0;
+        window.scrollTo(0, 0);
+      }
+    };
+    // Again once the keyboard or the rotation has finished moving.
+    const settleSoon = () => {
+      settle();
+      for (const delay of [80, 400]) {
+        const timer = window.setTimeout(() => {
+          timers.delete(timer);
+          settle();
+        }, delay);
+        timers.add(timer);
+      }
+    };
+    const targets = [
+      [window, 'scroll'],
+      [window, 'focusout'],
+      [window, 'pageshow'],
+      [window, 'orientationchange'],
+      [document, 'visibilitychange'],
+      ...(viewport ? ([[viewport, 'resize'], [viewport, 'scroll']] as const) : []),
+    ] as const;
+    targets.forEach(([target, name]) => target.addEventListener(name, settleSoon));
+    settleSoon();
+    return () => {
+      targets.forEach(([target, name]) => target.removeEventListener(name, settleSoon));
+      timers.forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
 }

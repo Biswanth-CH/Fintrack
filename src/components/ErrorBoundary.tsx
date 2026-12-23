@@ -49,8 +49,8 @@ export class ErrorBoundary extends Component<Props, State> {
           <h2 className="card__title">{chunk ? 'This screen isn’t available offline yet' : 'Something went wrong on this screen'}</h2>
           <p className="error-panel__text">
             {chunk
-              ? 'Connect to the internet once to download it. Your data and unsynced changes are safe.'
-              : 'Your data and unsynced changes are safe. Try again, or go back to Home.'}
+              ? 'Connect to the internet and try again. Your data is safe.'
+              : 'Your data is safe. Try again.'}
           </p>
           <div className="error-panel__actions">
             <button type="button" className="button button--primary" onClick={() => (chunk || this.props.fullPage ? window.location.reload() : this.setState({ error: null }))}>
