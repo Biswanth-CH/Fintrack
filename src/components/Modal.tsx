@@ -200,7 +200,7 @@ function ModalDialog({ isOpen, title, description, onClose, children, icon, plac
   const onSheetPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const dialog = dialogRef.current;
     if (placement !== 'sheet' || !dialog || dialog.scrollTop > 0) return;
-    if (event.target instanceof Element && event.target.closest('button, input, select, textarea, a')) return;
+    if (event.target instanceof Element && event.target.closest('button, input, select, textarea, a, .menu')) return; // a menu may lie over the top of the sheet
     if (event.clientY - dialog.getBoundingClientRect().top > 72) return;
     sheetDrag.current = { id: event.pointerId, y: event.clientY, t: event.timeStamp, dy: 0 };
     try {

@@ -24,21 +24,25 @@ interface SwipeRowProps {
   testId?: string;
 }
 
-const ACTION_WIDTH = 76;
+/** Size of the buttons and the space between them, as in shell.css. */
+const ACTION_WIDTH = 68;
+const STACKED_WIDTH = 84;
+const GAP = 8;
+const ROW_INSET = 4;
 /** Only one row is open at a time. */
 let closeOpenRow: (() => void) | null = null;
 
 /**
- * Swipe a row left to reveal its actions. Vertical movement always belongs to the page
+ * Swipe a row left to reveal its actions. They wait outside the row and come in beside it, so nothing of
+ * them can show around a card that is at rest or pressed. Vertical movement always belongs to the page
  * (`touch-action: pan-y`, and the row only takes over once the finger is clearly moving sideways).
  * Keyboard and screen-reader users reach the same buttons by tabbing: focusing one opens the row.
  */
 export function SwipeRow({ actions, children, className = '', style, disabled = false, stacked = false, testId }: SwipeRowProps) {
-  const width = (stacked ? Math.min(1, actions.length) : actions.length) * ACTION_WIDTH;
+  const card = className.includes('swipe-row--card');
+  const width = actions.length === 0 ? 0 : (stacked ? STACKED_WIDTH + GAP : actions.length * (ACTION_WIDTH + GAP)) + (card ? 0 : ROW_INSET);
   const surface = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
-  /** A whole card is opaque and slides off its actions. A row is see-through, so its actions come in beside it. */
-  const covers = className.includes('swipe-row--card');
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const gesture = useRef<{ id: number; x: number; y: number; base: number; offset: number; lastX: number; lastT: number; velocity: number; active: boolean } | null>(null);
@@ -47,11 +51,12 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
   const paint = (offset: number, settle: boolean) => {
     const element = surface.current;
     if (!element) return;
-    element.style.transition = settle ? '' : 'none';
+    root.current?.classList.toggle('is-dragged', !settle);
     element.style.transform = offset === 0 ? '' : `translate3d(${offset}px, 0, 0)`;
-    if (covers || !drawer.current) return;
-    drawer.current.style.transition = element.style.transition;
+    if (!drawer.current) return;
     drawer.current.style.transform = offset === 0 ? '' : `translate3d(${width + offset}px, 0, 0)`;
+    // Fully there a little before the row is all the way open.
+    drawer.current.style.setProperty('--shown', String(Math.min(1, Math.max(0, -offset / (width * 0.6)))));
   };
   const rest = (next: boolean) => {
     setOpen(next);
@@ -69,11 +74,15 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
       if (!(event.target instanceof Node) || !root.current?.contains(event.target)) mine();
     };
     document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('scroll', mine, { capture: true, passive: true });
+    // Tabbing to a button may scroll the page to it: that must not close the row again.
+    const scrolled = () => {
+      if (!drawer.current?.querySelector(':focus-visible')) mine();
+    };
+    document.addEventListener('scroll', scrolled, { capture: true, passive: true });
     return () => {
       if (closeOpenRow === mine) closeOpenRow = null;
       document.removeEventListener('pointerdown', outside, true);
-      document.removeEventListener('scroll', mine, true);
+      document.removeEventListener('scroll', scrolled, true);
     };
   }, [open]);
 
@@ -130,7 +139,14 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
 
   return (
     <div ref={root} className={`swipe-row${open ? ' is-open' : ''}${stacked ? ' swipe-row--stacked' : ''} ${className}`} style={style} data-testid={testId}>
-      <div ref={drawer} className="swipe-row__actions" style={{ width }}>
+      <div
+        ref={drawer}
+        className="swipe-row__actions"
+        style={{ width }}
+        onBlur={(event) => {
+          if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) rest(false);
+        }}
+      >
         {actions.map(({ label, name, icon: Icon, tone = 'neutral', onPress }) => (
           <button
             key={label}

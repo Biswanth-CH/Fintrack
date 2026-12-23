@@ -149,14 +149,27 @@ html[data-keyboard='open'] .app--with-nav {
   right: 0;
   bottom: 0;
   display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* A row keeps its buttons off the edges of the card around it, 24 - 4 = 20 at its corners. */
+  padding: 4px 4px 4px var(--space-2);
+  --action-radius: calc(var(--radius-lg) - 4px);
   /* Waits beside the row and comes in with it, so a row needs no background of its own over its card. */
   transform: translateX(100%);
   transition: transform 300ms var(--spring-soft);
 }
 
-/* A whole card is opaque: it covers its actions and slides off them. */
+/* Straight under the finger while it is dragged. */
+.swipe-row.is-dragged .swipe-row__surface,
+.swipe-row.is-dragged .swipe-row__actions,
+.swipe-row.is-dragged .swipe-row__action {
+  transition: none;
+}
+
+/* Next to a whole card they are cards themselves. */
 .swipe-row--card .swipe-row__actions {
-  transform: none;
+  padding: 0 0 0 var(--space-2);
+  --action-radius: var(--radius-lg);
 }
 
 /* In a card with padding, rows still reach its edges, and their text lines up with the rest. */
@@ -171,29 +184,41 @@ html[data-keyboard='open'] .app--with-nav {
 .swipe-row__action {
   display: flex;
   min-width: 0;
-  flex: 1;
+  height: 100%;
+  max-height: 136px;
+  flex: 1 1 0;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
+  padding: 0;
   border: 0;
-  --tone: var(--color-border-strong);
-  background: var(--tone);
-  /* Pulled too far, the colour goes on. */
-  box-shadow: 40px 0 0 var(--tone);
+  border-radius: var(--action-radius);
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  /* Grows in as the row makes room. */
+  opacity: var(--shown, 0);
+  transform: scale(calc(0.8 + 0.2 * var(--shown, 0)));
+  transition: transform 300ms var(--spring-soft), opacity 200ms var(--ease);
   color: var(--color-text);
   font-size: 0.75rem;
   font-weight: 650;
 }
 
 .swipe-row__action--brand {
-  --tone: var(--color-brand);
-  color: var(--color-brand-ink);
+  background: rgba(var(--color-brand-rgb), 0.2);
+}
+
+/* The icon carries the colour. The label stays readable with any accent. */
+.swipe-row__action--brand svg {
+  color: var(--color-brand);
+}
+
+.swipe-row__action--danger svg {
+  color: var(--color-danger);
 }
 
 .swipe-row__action--danger {
-  --tone: var(--color-danger);
-  color: #fff;
+  background: var(--color-danger-soft);
 }
 
 .swipe-row__action:focus-visible {

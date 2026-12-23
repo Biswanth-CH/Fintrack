@@ -10,7 +10,7 @@ export function lastTap(now = performance.now()): { x: number; y: number } | nul
 
 const PRESSABLE = 'button, a[href], [role="button"], [role="option"], label.stars__star, summary';
 /** Things that move by themselves while touched. */
-const OWN_MOTION = '.bottom-nav, .is-editing, .carousel, .swipe-row__actions, input, [data-no-press]';
+const OWN_MOTION = '.bottom-nav, .is-editing, .carousel, input, [data-no-press]';
 const SPRING = 'cubic-bezier(0.32, 1.6, 0.5, 1)';
 /** A finger that is about to scroll is not a press. */
 const SCROLL_WAIT_MS = 40;

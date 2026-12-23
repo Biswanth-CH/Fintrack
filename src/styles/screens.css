@@ -351,6 +351,13 @@ body:has(.form-footer) .toast-region {
 
 .swipe-row--stacked .swipe-row__actions {
   flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.swipe-row--stacked .swipe-row__action {
+  flex-direction: row;
+  gap: 6px;
 }
 
 .install-steps {
@@ -611,6 +618,8 @@ body:has(.form-footer) .toast-region {
 }
 
 .swipe-row--card {
+  /* The row cuts it off anyway, and while the card moves a piece of it would show at the corner. */
+  --shadow-card: 0 0 transparent;
   border-bottom: 0;
   border-radius: var(--radius-lg);
 }
