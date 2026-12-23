@@ -14,6 +14,7 @@ function emptyView(): View {
   return {
     profile: null,
     accounts: [account('cash', 100000), account('bank', 500000)],
+    subcategories: [],
     categories: [{ id: 'food', userId: USER, kind: 'expense', name: 'Food', description: '', icon: 'utensils', isDefault: true, archivedAt: null, version: 1, createdAt: '', updatedAt: '' }],
     notifications: [],
     recent: [],
@@ -39,6 +40,23 @@ describe('offline changes are shown at once (Phase 8 replay)', () => {
     expect(view.monthSummary[0]).toMatchObject({ categoryId: 'food', totalMinor: 25000, entryCount: 1, bucket: monthRange(today).from });
     expect(view.recent[0]).toMatchObject({ id: 'tx1', pending: true });
     expect(view.pendingRows.map((r) => r.id)).toEqual(['tx1']);
+  });
+
+  it('a subcategory shows at once, stays when an edit says nothing about it, and goes with its category', () => {
+    let view = emptyView();
+    const save = OPERATIONS['transaction.saveEntry'];
+    view = { ...view, ...OPERATIONS['subcategory.save'].apply(view, { input: { id: 's1', categoryId: 'food', name: 'Groceries' } }, USER) };
+    view = { ...view, ...save.apply(view, { id: 'tx1', entry: { ...entry(25000), subcategoryId: 's1' }, previous: null }, USER) };
+    expect(view.pendingRows[0]).toMatchObject({ categoryId: 'food', subcategoryId: 's1', subcategoryName: 'Groceries' });
+    expect(view.monthSummary[0]).toMatchObject({ categoryId: 'food', totalMinor: 25000 });
+    view = { ...view, ...save.apply(view, { id: 'tx1', entry: entry(30000), previous: view.pendingRows[0] ?? null }, USER) };
+    expect(view.pendingRows[0]?.subcategoryId).toBe('s1');
+    view = { ...view, ...save.apply(view, { id: 'tx1', entry: { ...entry(30000), categoryId: 'other' }, previous: view.pendingRows[0] ?? null }, USER) };
+    expect(view.pendingRows[0]?.subcategoryId).toBeNull();
+    view = { ...view, ...OPERATIONS['subcategory.save'].apply(view, { input: { id: 's1', categoryId: 'food', name: 'Market' } }, USER) };
+    expect(view.subcategories).toEqual([{ id: 's1', categoryId: 'food', name: 'Market' }]);
+    view = { ...view, ...OPERATIONS['subcategory.delete'].apply(view, { id: 's1' }, USER) };
+    expect(view.subcategories).toEqual([]);
   });
 
   it('editing then deleting a change made offline nets out exactly (no double counting)', () => {

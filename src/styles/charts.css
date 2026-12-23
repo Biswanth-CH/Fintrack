@@ -268,10 +268,60 @@
   from { transform: scaleY(0); }
 }
 
+/* ---------- A soft line, tinted below ---------- */
+.line-area {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  overflow: visible;
+  animation: line-draw 300ms var(--ease-move) backwards;
+}
+
+.line-area__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2.5px;
+}
+
+.line-area__dot {
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--color-surface-solid, var(--color-bg));
+  border-radius: 50%;
+}
+
+/* The point touched: a thin line down to its label instead of dimming the rest. */
+.bars--line.has-pick .bars__slot:not(.is-picked) {
+  opacity: 1;
+}
+
+.bars--line .bars__slot.is-picked::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--color-border-strong);
+  content: '';
+}
+
+@keyframes line-draw {
+  from { clip-path: inset(-8px 100% -8px 0); }
+  to { clip-path: inset(-8px 0 -8px 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line-area {
+    animation: none;
+  }
+}
+
 /* ---------- Bars by category: scroll sideways when there are many ---------- */
 .category-bars {
-  display: flex;
-  gap: var(--space-2);
   margin: 0 calc(var(--space-4) * -1);
   padding: 0 var(--space-4) var(--space-1);
   overflow: auto hidden;
@@ -281,6 +331,33 @@
 
 .category-bars::-webkit-scrollbar {
   display: none;
+}
+
+.category-bars__run {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  gap: var(--space-2);
+}
+
+/* Equal columns side by side, so the line runs through the middle of each. */
+.category-bars--line .category-bars__run {
+  gap: 0;
+}
+
+.category-bars--line .category-bars__slot {
+  max-width: none;
+  flex: 1 0 68px;
+}
+
+.category-bars--line .category-bars__plot {
+  position: relative;
+}
+
+.category-bars__value {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .category-bars__slot {
@@ -344,7 +421,7 @@
   line-height: 1.2;
 }
 
-.category-bars__label > span:last-child {
+.category-bars__label > span:last-of-type {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -365,6 +442,18 @@
 
 .chart__readout:empty {
   display: none;
+}
+
+.chart__pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chart__pick .button {
+  margin-left: auto;
 }
 
 /* ---------- Table ---------- */
@@ -430,16 +519,35 @@
   list-style: none;
 }
 
-.donut__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 8px 0;
+.donut__slice {
+  cursor: pointer;
+  transition: opacity 200ms var(--ease-move);
+}
+
+.donut.has-pick .donut__slice:not(.is-picked) {
+  opacity: 0.35;
+}
+
+.donut__legend li + li {
   border-top: 1px solid var(--color-border);
 }
 
-.donut__item:first-child {
-  border-top: 0;
+.donut__item {
+  display: flex;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  transition: opacity 200ms var(--ease-move);
+}
+
+.donut.has-pick .donut__item:not(.is-picked) {
+  opacity: 0.55;
 }
 
 .donut__text {

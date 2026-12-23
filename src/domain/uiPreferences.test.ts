@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moveItem, rubberBand, swipeRest } from '../utils/motion';
-import { accountsInTotal, arrangeCards, changedPreferences, DEFAULT_UI_PREFERENCES, mergePreferences, normalizeUiPreferences, orderIds, rankCategories, reorderWithin, suggestDescriptions, withAccountStyle, withBudgetGroup, withoutCategory } from './uiPreferences';
+import { accountsInTotal, arrangeCards, changedPreferences, chartKind, DEFAULT_UI_PREFERENCES, mergePreferences, normalizeUiPreferences, orderIds, rankCategories, reorderWithin, suggestDescriptions, withAccountStyle, withBudgetGroup, withChartKind, withoutCategory } from './uiPreferences';
 
 it('shows three budgets on Home until a number or all is chosen', () => {
   const rows = (homeBudgetRows?: unknown) => normalizeUiPreferences({ homeBudgetRows }).homeBudgetRows;
@@ -111,6 +111,28 @@ describe('gesture maths', () => {
   it('moves list items', () => {
     expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('how a chart is drawn', () => {
+  it('is bars until chosen, and one thing at a time', () => {
+    let kinds = { pieCharts: ['a'], lineCharts: [] as string[], barCharts: [] as string[] };
+    expect([chartKind(kinds, 'a'), chartKind(kinds, 'b')]).toEqual(['pie', 'bar']);
+    kinds = withChartKind(kinds, 'a', 'line');
+    expect(kinds).toEqual({ pieCharts: [], lineCharts: ['a'], barCharts: [] });
+    expect(withChartKind(kinds, 'a', 'bar')).toEqual({ pieCharts: [], lineCharts: [], barCharts: ['a'] });
+  });
+  it('is a line for income and expense, until bars are chosen', () => {
+    expect(chartKind(DEFAULT_UI_PREFERENCES, 'overview.compare')).toBe('line');
+    expect(chartKind(withChartKind(DEFAULT_UI_PREFERENCES, 'overview.compare', 'bar'), 'overview.compare')).toBe('bar');
+  });
+});
+
+describe('subcategories', () => {
+  it('are off until chosen, and anything odd is ignored', () => {
+    expect(DEFAULT_UI_PREFERENCES).toMatchObject({ subcategories: false });
+    expect(normalizeUiPreferences({ subcategories: true })).toMatchObject({ subcategories: true });
+    expect(normalizeUiPreferences({ subcategories: 'yes' })).toMatchObject({ subcategories: false });
   });
 });
 

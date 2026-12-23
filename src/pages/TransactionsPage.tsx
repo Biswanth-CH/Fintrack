@@ -16,10 +16,12 @@ import { DEFAULT_FILTERS, hasActiveFilters, SORT_LABELS, type SortOrder, type Tr
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { mergePending, queryLocal } from '../domain/localQuery';
 import { newId } from '../lib/ids';
+import { useSubcategories } from '../hooks/useSubcategories';
 import { deleteTransaction, getFinanceState, useFinance } from '../store/financeStore';
 import { lastSeen } from '../store/freshness';
 import { loadHistoryPage } from '../store/history';
 import { showToast } from '../store/toastStore';
+import { useUiPreferences } from '../store/uiPreferencesStore';
 import type { TransactionListItem } from '../types/finance';
 import type { PageProps } from './pageProps';
 
@@ -52,7 +54,15 @@ export function TransactionsPage({ navigate }: PageProps) {
   const revision = useFinance((s) => s.revision);
   const userId = useFinance((s) => s.userId);
   const categories = useFinance((s) => s.categories);
-  const [filters, setFilters] = useState<TransactionFilters>(rememberedFilters);
+  const withSubcategories = useUiPreferences((p) => p.subcategories);
+  const known = useFinance((s) => s.subcategories);
+  const [filters, setFilters] = useState<TransactionFilters>(() => {
+    // One that is switched off, deleted or moved meanwhile would filter without being seen.
+    const { categoryId, subcategoryId } = rememberedFilters;
+    if (subcategoryId && !(withSubcategories && known.some((each) => each.id === subcategoryId && each.categoryId === categoryId))) rememberedFilters = { ...rememberedFilters, subcategoryId: null };
+    return rememberedFilters;
+  });
+  const subcategories = useSubcategories(filters.categoryId);
   const [searchText, setSearchText] = useState(rememberedFilters.search);
   const [showFilters, setShowFilters] = useState(rememberedFilters.from !== null || rememberedFilters.to !== null || rememberedFilters.categoryId !== null);
   const [items, setItems] = useState<TransactionListItem[]>(firstRows);
@@ -136,7 +146,7 @@ export function TransactionsPage({ navigate }: PageProps) {
             role="radio"
             aria-checked={filters.type === type.value}
             className={`chip${filters.type === type.value ? ' is-selected' : ''}`}
-            onClick={() => update({ type: type.value, categoryId: null })}
+            onClick={() => update({ type: type.value, categoryId: null, subcategoryId: null })}
             data-testid={`type-${type.value}`}
           >
             {type.label}
@@ -160,7 +170,7 @@ export function TransactionsPage({ navigate }: PageProps) {
               <DateField id={`${fieldId}-to`} optional value={filters.to ?? ''} min={filters.from ?? undefined} onChange={(to) => update({ to: to || null })} testId="filter-to" />
             </div>
           </div>
-          <div className="field-pair">
+          <div className="field-pair filters__choices">
           {filters.type !== 'transfer' && (
             <div className="field">
               <label className="field__label" htmlFor={`${fieldId}-category`}>
@@ -170,8 +180,22 @@ export function TransactionsPage({ navigate }: PageProps) {
                 id={`${fieldId}-category`}
                 value={filters.categoryId ?? ''}
                 options={[{ value: '', label: 'All' }, ...visibleCategories.map((category) => ({ value: category.id, label: category.name, hint: category.archivedAt ? 'deleted' : filters.type === 'all' ? category.kind : undefined }))]}
-                onChange={(categoryId) => update({ categoryId: categoryId || null })}
+                onChange={(categoryId) => update({ categoryId: categoryId || null, subcategoryId: null })}
                 testId="filter-category"
+              />
+            </div>
+          )}
+          {subcategories.length > 0 && (
+            <div className="field">
+              <label className="field__label" htmlFor={`${fieldId}-subcategory`}>
+                Subcategory
+              </label>
+              <Select
+                id={`${fieldId}-subcategory`}
+                value={filters.subcategoryId ?? ''}
+                options={[{ value: '', label: 'All' }, ...subcategories.map((each) => ({ value: each.id, label: each.name }))]}
+                onChange={(subcategoryId) => update({ subcategoryId: subcategoryId || null })}
+                testId="filter-subcategory"
               />
             </div>
           )}

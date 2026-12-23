@@ -14,6 +14,7 @@ import { TransactionForm } from '../components/finance/TransactionForm';
 import { rowAmount, rowTitle } from '../components/finance/TransactionRow';
 import { SkeletonBlock } from '../components/ui/Skeleton';
 import { paymentLabel } from '../domain/ledger';
+import { useSubcategoryName } from '../hooks/useSubcategories';
 import { useTransaction } from '../hooks/useTransaction';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
@@ -41,6 +42,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
   const [goalOpen, setGoalOpen] = useState(false);
   const goals = useGoals();
   const cards = useCards(true);
+  const subcategory = useSubcategoryName(item?.subcategoryId);
 
   if (!item) {
     return (
@@ -68,6 +70,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
   } else {
     if (item.primary) rows.push(['Account', item.primary.accountName]);
     if (item.categoryName) rows.push(['Category', item.categoryName]);
+    if (subcategory) rows.push(['Subcategory', subcategory]);
     if (item.paymentMethod) rows.push(['Payment method', paymentLabel(item.paymentMethod)]);
   }
   if (item.notes) rows.push(['Notes', item.notes]);

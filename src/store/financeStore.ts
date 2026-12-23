@@ -10,6 +10,9 @@ import * as cardsApi from '../services/cloud/cardService';
 import * as plansApi from '../services/cloud/planService';
 import * as profileApi from '../services/cloud/profileService';
 import * as schedulesApi from '../services/cloud/scheduleService';
+import type { Axis, ReportRow } from '../domain/customChart';
+import type { SearchFilters, Sort } from '../domain/customQuery';
+import * as subcategoriesApi from '../services/cloud/subcategoryService';
 import { currentVersion } from '../services/cloud/syncService';
 import * as transactionsApi from '../services/cloud/transactionService';
 import { cachedTransactions, cacheTransactions, forgetTransactions, forgetUserData, kvGet, kvSet } from '../services/local/localDb';
@@ -65,6 +68,7 @@ export const EMPTY_DATA: DataSlice = {
   profile: null,
   accounts: [],
   categories: [],
+  subcategories: [],
   notifications: [],
   recent: [],
   monthTotals: [],
@@ -140,7 +144,7 @@ async function loadServerData(userId: string, email: string, caught: Promise<unk
   const mine = caught && baseline.profile?.id === userId ? baseline : null;
   const started = settings.begin();
   const month = monthRange(todayKey());
-  const [profile, accounts, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, categories, notifications] = await Promise.all([
+  const [profile, accounts, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, categories, subcategories, notifications] = await Promise.all([
     kept ? kept.profile : profileApi.fetchProfile(userId, email),
     accountsApi.listAccounts(),
     transactionsApi.recentTransactions(RECENT_LIMIT),
@@ -151,10 +155,11 @@ async function loadServerData(userId: string, email: string, caught: Promise<unk
     kept ? kept.cardDetails : cardsApi.listCardDetails(),
     mine ? mine.schedules : Promise.resolve(caught).then(() => schedulesApi.listSchedules()),
     kept ? kept.categories : categoriesApi.listCategories(),
+    kept ? kept.subcategories : subcategoriesApi.listSubcategories(),
     mine ? mine.notifications : Promise.resolve(caught).then(() => notificationsApi.listNotifications()),
   ]);
   if (!kept) settings.finish(started);
-  return { profile, accounts, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, categories, notifications };
+  return { profile, accounts, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, categories, subcategories, notifications };
 }
 
 /** The data a list of pending operations produces on top of a baseline (pure; unit-tested). */
@@ -171,8 +176,8 @@ export function replayOperations(base: DataSlice, ops: readonly Pick<QueuedOpera
 function replay(): void {
   const next = replayOperations(baseline, sync.pendingOperations(), state.userId ?? '');
   // What came back unchanged keeps its old reference, so only what changed is drawn again.
-  const { profile, accounts, categories, notifications, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, pendingRows, pendingDeletedIds } = state;
-  set(reuse({ profile, accounts, categories, notifications, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, pendingRows, pendingDeletedIds }, next));
+  const { profile, accounts, categories, subcategories, notifications, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, pendingRows, pendingDeletedIds } = state;
+  set(reuse({ profile, accounts, categories, subcategories, notifications, recent, monthTotals, monthSummary, budgets, goals, cardDetails, schedules, pendingRows, pendingDeletedIds }, next));
   applyProfileTheme(state.profile);
 }
 
@@ -259,7 +264,8 @@ export async function startFinance(userId: string, email: string): Promise<void>
   const snapshot = await kvGet<Snapshot>(snapshotKey(userId));
   if (mine !== session) return;
   if (snapshot?.version === 1 && snapshot.data.profile?.id === userId) {
-    baseline = snapshot.data;
+    // A copy saved by an older version of the app lacks what was added since.
+    baseline = { ...EMPTY_DATA, ...snapshot.data };
     replay();
     set({ status: 'ready', loadedAt: snapshot.savedAt, fromCache: true });
   }
@@ -587,16 +593,61 @@ export async function updateCategory(input: categoriesApi.CategoryUpdate): Promi
  * is never queued offline: the person confirms what the server has right now.
  */
 export async function deleteCategory(id: string, removal: categoriesApi.CategoryRemoval, operationId: string): Promise<void> {
+  await refile(() => categoriesApi.deleteCategory(id, removal, operationId), (item) => item.categoryId === id);
+}
+
+/** Changes the category of many transactions at once, on the server, then forgets the copies of them here. */
+async function refile(change: () => Promise<void>, touches: (item: TransactionListItem) => boolean): Promise<void> {
   const { userId } = requireUser();
   needsConnection('Deleting or moving transactions');
   await sync.syncNow();
   if (sync.pendingOperations().length > 0) throw new CloudError('Some changes are not synced yet. Go online and try again.', 'network');
-  await categoriesApi.deleteCategory(id, removal, operationId);
+  await change();
   settings.drop();
-  const affected = (await cachedTransactions(userId)).filter((item) => item.categoryId === id).map((item) => item.id);
+  const affected = (await cachedTransactions(userId)).filter(touches).map((item) => item.id);
   await forgetTransactions(userId, affected);
   set({ revision: state.revision + 1 });
   await refreshFinance({ force: true });
+}
+
+/** The custom report. Read from the server, after sending what is still waiting here, so nothing is missing. */
+async function fetchReport<T>(read: () => Promise<T | null>): Promise<T> {
+  requireUser();
+  needsConnection('Fetching');
+  if (sync.pendingOperations().length > 0) await sync.syncNow();
+  const found = await read();
+  if (found === null) throw new CloudError('This needs the latest database update.', 'unknown');
+  return found;
+}
+export const searchTransactions = (filters: SearchFilters, sort: Sort, offset: number): Promise<{ total: number; items: TransactionListItem[] }> => fetchReport(() => transactionsApi.searchTransactions(filters, sort, offset));
+export const reportTransactions = (filters: SearchFilters, axis: Axis): Promise<ReportRow[]> => fetchReport(() => transactionsApi.reportTransactions(filters, axis));
+
+/* ---------- Subcategories (Phase 16) ---------- */
+
+/** Whether they can be used at all; asked when they are switched on. */
+export async function checkSubcategories(): Promise<boolean> {
+  requireUser();
+  needsConnection('Turning this on');
+  return subcategoriesApi.canHaveSubcategories();
+}
+
+/** Adds one, or renames it when the id is already there. */
+export async function saveSubcategory(input: { id: string; categoryId: string; name: string }): Promise<void> {
+  await mutate('subcategory.save', { input }, crypto.randomUUID());
+}
+
+/** The category becomes a subcategory of another one. Its transactions, past ones too, go along. */
+export async function categoryToSubcategory(id: string, parentId: string, subcategoryId: string, operationId: string): Promise<void> {
+  await refile(() => subcategoriesApi.categoryToSubcategory(id, parentId, subcategoryId, operationId), (item) => item.categoryId === id);
+}
+
+/** The subcategory becomes a category of its own. Its transactions, past ones too, go along. */
+export async function subcategoryToCategory(id: string, categoryId: string, icon: string, operationId: string): Promise<void> {
+  await refile(() => subcategoriesApi.subcategoryToCategory(id, categoryId, icon, operationId), (item) => item.subcategoryId === id);
+}
+
+export async function deleteSubcategory(id: string): Promise<void> {
+  await mutate('subcategory.delete', { id }, crypto.randomUUID());
 }
 
 /* ---------- Notifications ---------- */

@@ -19,10 +19,12 @@ interface CategoryModalProps {
   existing: readonly Category[];
   onClose: () => void;
   onSaved: (category: Category) => void;
+  /** Offers to put it under another category. */
+  onMoveUnder?: () => void;
 }
 
 /** Add or edit a category: name, monthly limit (expenses), icon, description. */
-export function CategoryModal({ isOpen, kind, category = null, existing, onClose, onSaved }: CategoryModalProps) {
+export function CategoryModal({ isOpen, kind, category = null, existing, onClose, onSaved, onMoveUnder }: CategoryModalProps) {
   const budget = useFinance((s) => (category ? s.budgets.find((b) => b.categoryId === category.id) : undefined));
   const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
   const currency = budget?.currency ?? base;
@@ -124,6 +126,11 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
           </label>
           <input id={`${fid}-description`} className="field__input" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
+        {category && onMoveUnder && (
+          <button type="button" className="link-button" onClick={onMoveUnder} data-testid="to-subcategory">
+            Make it a subcategory
+          </button>
+        )}
         {error && (
           <p className="inline-alert" role="alert">
             {error}

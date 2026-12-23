@@ -18,11 +18,9 @@ import { Modal } from '../components/Modal';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { useThemePreference } from '../hooks/useTheme';
 import { errorMessage } from '../services/cloud/cloudErrors';
-import { countTransactions } from '../services/cloud/transactionService';
 import { totalInBase } from '../domain/ledger';
 import { accountsInTotal, NOTIFICATION_TOPICS, OPEN_SCREENS, type OpenScreen } from '../domain/uiPreferences';
 import { useBalanceText } from '../hooks/useBalanceText';
-import { useCloudQuery } from '../hooks/useCloudQuery';
 import { useLock } from '../store/lockStore';
 import { updateUiPreferences, useUiPreferences } from '../store/uiPreferencesStore';
 import { clearAvatar, forgetThisDevice, saveProfile, setAvatar, useFinance } from '../store/financeStore';
@@ -83,7 +81,6 @@ export function ProfilePage({ navigate }: PageProps) {
   const openOn = useUiPreferences((p) => p.openOn);
   const { lock } = useLock();
   const { balance } = useBalanceText();
-  const transactions = useCloudQuery('transaction-count', countTransactions);
   const counted = accountsInTotal(accounts, excluded);
   const total = totalInBase(counted.map((a) => ({ amountMinor: a.balanceMinor, currency: a.currency })), base, rates.quotes);
   const [theme, setTheme] = useThemePreference();
@@ -217,7 +214,7 @@ export function ProfilePage({ navigate }: PageProps) {
                     testId="profile-overview"
                     items={[
                       { label: 'Accounts', value: accounts.length },
-                      { label: 'Transactions', value: transactions.data === null ? '…' : transactions.data.toLocaleString('en-IN') },
+                      { label: 'Currency', value: base },
                       { label: 'Balance', value: total.hasValue && counted.length > 0 ? balance(total.totalMinor, base) : '—' },
                     ]}
                   />
@@ -245,9 +242,9 @@ export function ProfilePage({ navigate }: PageProps) {
                   <span className="tx-row__icon">
                     <AppWindow size={20} aria-hidden="true" />
                   </span>
-                  <span className="settings-row__label">Open app on</span>
+                  <span className="settings-row__label">Default view on app open</span>
                   <div className="settings-row__control">
-                    <Select compact ariaLabel="Open app on" value={openOn} options={OPEN_OPTIONS} onChange={(next) => updateUiPreferences(() => ({ openOn: next }))} testId="open-on" />
+                    <Select compact ariaLabel="Default view on app open" value={openOn} options={OPEN_OPTIONS} onChange={(next) => updateUiPreferences(() => ({ openOn: next }))} testId="open-on" />
                   </div>
                 </div>
                 <SettingsLink icon={Tags} label="Categories" value={categoryCount || undefined} onOpen={() => navigate({ name: 'categories' })} testId="open-categories" />

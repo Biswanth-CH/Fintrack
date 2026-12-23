@@ -36,6 +36,15 @@ describe('offline history (Phase 8)', () => {
     expect(matchesFilters(lunch, { ...DEFAULT_FILTERS, categoryId: 'food' })).toBe(true);
   });
 
+  it('filters by subcategory within its category, and finds one by name', () => {
+    const market = row('1', { subcategoryId: 'groceries', subcategoryName: 'Groceries' });
+    const inFood = { ...DEFAULT_FILTERS, categoryId: 'food', subcategoryId: 'groceries' };
+    expect(matchesFilters(market, inFood)).toBe(true);
+    expect(matchesFilters(row('2'), inFood)).toBe(false);
+    expect(matchesFilters(row('2'), { ...DEFAULT_FILTERS, subcategoryId: 'groceries' })).toBe(true); // means nothing without a category
+    expect(matchesFilters(market, { ...DEFAULT_FILTERS, search: 'grocer' })).toBe(true);
+  });
+
   it('pages and sorts cached rows', () => {
     const items = Array.from({ length: PAGE_SIZE + 5 }, (_, i) => row(String(i + 1), { occurredOn: `2026-12-${String((i % 28) + 1).padStart(2, '0')}`, primary: { accountId: 'cash', accountName: 'Cash', amountMinor: -(i + 1) * 100, currency: 'INR' } }));
     const first = queryLocal(items, DEFAULT_FILTERS, 0);

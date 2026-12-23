@@ -4,9 +4,8 @@ import type { MinorUnits } from '../../types/money';
 import { ensureOk } from './cloudErrors';
 import { asRows, int, minor, str, strOrNull, type Row } from './rows';
 
-const COLUMNS =
-  'id, user_id, name, kind, amount_minor, currency, account_id, category_id, description, payment_method, goal_id, frequency, start_on, end_on, ' +
-  'anchor_day, next_run_on, last_run_on, time_zone, status, version, created_at, updated_at';
+/** All of them: naming the subcategory would fail until the Phase 16 migration has run. */
+const COLUMNS = '*';
 
 const FREQUENCIES: readonly Frequency[] = ['daily', 'weekly', 'monthly', 'yearly'];
 
@@ -22,6 +21,7 @@ function toSchedule(row: Row): RecurringSchedule {
     currency: str(row, 'currency'),
     accountId: str(row, 'account_id'),
     categoryId: str(row, 'category_id'),
+    subcategoryId: strOrNull(row, 'subcategory_id'),
     description: str(row, 'description'),
     paymentMethod: strOrNull(row, 'payment_method') as PaymentMethod | null,
     goalId: strOrNull(row, 'goal_id'),
@@ -66,6 +66,8 @@ export interface ScheduleInput {
   amountMinor: MinorUnits;
   accountId: string;
   categoryId: string;
+  /** Left out: the schedule keeps what it has. */
+  subcategoryId?: string | null;
   description: string;
   paymentMethod: PaymentMethod | null;
   goalId: string | null;
@@ -76,8 +78,10 @@ export interface ScheduleInput {
 }
 
 export async function saveSchedule(input: ScheduleInput, expectedVersion: number | null, operationId: string): Promise<void> {
+  const subcategory = input.subcategoryId === undefined ? null : { p_subcategory_id: input.subcategoryId };
   ensureOk(
-    await getSupabase().rpc('save_schedule', {
+    await getSupabase().rpc(subcategory ? 'save_recurring' : 'save_schedule', {
+      ...subcategory,
       p_id: input.id,
       p_name: input.name,
       p_kind: input.kind,

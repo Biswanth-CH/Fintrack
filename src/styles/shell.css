@@ -53,6 +53,37 @@ html:has(.app-scroll) body {
   scroll-padding-bottom: calc(var(--nav-space) + var(--footer-height) + 16px);
 }
 
+/* ---------- Switching login (lib/loginSlide.ts) ---------- */
+html[data-arriving] #root,
+html[data-arriving] .app-lock {
+  visibility: hidden;
+}
+
+.leaving {
+  display: contents;
+  pointer-events: none;
+}
+
+/* The page that leaves takes its own colours and background with it. */
+.leaving__page {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  background:
+    radial-gradient(70vmax 46vmax at 105% -8%, rgba(var(--color-brand-rgb), var(--glow-strength)), transparent 70%),
+    radial-gradient(60vmax 50vmax at -25% 60%, rgba(var(--color-brand-rgb), calc(var(--glow-strength) * 0.4)), transparent 70%),
+    var(--color-bg);
+  color: var(--color-text);
+  will-change: transform;
+}
+
+.leaving *,
+.leaving *::before,
+.leaving *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 .modal-backdrop,
 .modal {
   overscroll-behavior: contain;

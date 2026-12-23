@@ -8,6 +8,7 @@ import { UpdatePopup } from './components/UpdatePopup';
 import { ConnectivityBanner } from './components/StatusBanners';
 import { TopBar } from './components/TopBar';
 import { SkeletonScreen } from './components/ui/Skeleton';
+import { useLoginSlide } from './hooks/useLoginSlide';
 import { useGoalCheers } from './hooks/useGoalCheers';
 import { useGoogleReturn } from './hooks/useGoogleReturn';
 import { useHashRoute } from './hooks/useHashRoute';
@@ -210,6 +211,7 @@ export function AppShell() {
   if (user) loadLock(user.id);
   const { lock, open } = useLock();
   const ready = useFinance((s) => s.status === 'ready');
+  const waiting = useFinance((s) => s.status === 'idle' || s.status === 'loading');
   // The device copy shows first. Reports are fetched once the server has answered, not twice.
   const fresh = useFinance((s) => s.status === 'ready' && !s.fromCache);
   const toast = useAppToast();
@@ -237,6 +239,7 @@ export function AppShell() {
   const tab = lockTabOf(route);
   const lockedTab = tab !== null && lock?.tabs.includes(tab) === true && !open.has(tab) ? tab : null;
   const appLocked = lock?.app === true && !open.has('app');
+  useLoginSlide(!waiting || appLocked);
   useGoalCheers(appLocked || (lock?.tabs.includes('home') === true && !open.has('home')), (id) => navigate({ name: 'goal', id }));
   // Holding the Profile tab. With that tab locked, its PIN comes first, and leaving it forgets the wish.
   const profileLocked = lock?.tabs.includes('profile') === true && !open.has('profile');

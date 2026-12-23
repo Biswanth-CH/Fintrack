@@ -34,6 +34,7 @@ import { FormFooter } from '../FormFooter';
 import { DateField } from '../ui/DateField';
 import { AccountCarousel } from './AccountPicker';
 import { CategoryField } from './CategoryField';
+import { SubcategoryField } from './SubcategoryField';
 import { DescriptionInput } from './DescriptionInput';
 import { refuse } from '../../utils/shake';
 import { AmountInput } from '../ui/AmountInput';
@@ -65,12 +66,13 @@ interface Draft {
   paymentMethod: PaymentMethod | null;
   accountId: string | null;
   categoryId: string | null;
+  subcategoryId: string | null;
 }
 let parkedDraft: (Draft & { userId: string | null }) | null = null;
 
 /** The next new transaction starts as this kind (Home's "Add" on Income and Spent). */
 export function startNewAs(userId: string | null, mode: 'income' | 'expense'): void {
-  parkedDraft = { userId, mode, amountText: '', description: '', occurredOn: todayKey(), paymentMethod: null, accountId: null, categoryId: null };
+  parkedDraft = { userId, mode, amountText: '', description: '', occurredOn: todayKey(), paymentMethod: null, accountId: null, categoryId: null, subcategoryId: null };
 }
 
 type AllErrors = FieldErrors<keyof EntryDraft | keyof TransferDraft> & { form?: string };
@@ -101,6 +103,12 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
   const [accountId, setAccountId] = useState<string | null>(item?.primary?.accountId ?? draft?.accountId ?? defaultAccountFor(firstMethod, accounts, null)?.id ?? null);
   const [toAccountId, setToAccountId] = useState<string | null>(item?.counter?.accountId ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(item?.categoryId ?? draft?.categoryId ?? null);
+  const [subcategoryId, setSubcategoryId] = useState<string | null>(item?.subcategoryId ?? draft?.subcategoryId ?? null);
+  const withSubcategories = useUiPreferences((p) => p.subcategories);
+  const chooseCategory = (next: string | null) => {
+    if (next !== categoryId) setSubcategoryId(null);
+    setCategoryId(next);
+  };
   // No longer asked for (the description says it). Notes saved earlier are kept as they are.
   const notes = item?.notes ?? '';
   const [errors, setErrors] = useState<AllErrors>({});
@@ -156,7 +164,7 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
   const chooseMode = (next: Mode) => {
     if (next === mode) return;
     setMode(next);
-    setCategoryId(null);
+    chooseCategory(null);
     setErrors({});
     if (next === 'transfer') {
       const from = transferAccounts.find((a) => a.id === accountId) ?? transferAccounts[0];
@@ -185,8 +193,10 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
       const draft: EntryDraft = { kind: mode, amountText, description, occurredOn, paymentMethod, accountId, categoryId, notes };
       const result = validateEntry(draft, accounts, categories);
       if (!result.ok) return setErrors(refuse(result.errors));
-      key = JSON.stringify(result.value);
-      run = () => saveEntry(ids.current.transaction, result.value, item, ids.current.operation);
+      // Switched off, the transaction keeps the one it has.
+      const entry = withSubcategories ? { ...result.value, subcategoryId } : result.value;
+      key = JSON.stringify(entry);
+      run = () => saveEntry(ids.current.transaction, entry, item, ids.current.operation);
       message = editing ? 'Transaction updated' : mode === 'income' ? 'Income saved' : 'Expense saved';
     }
     // A changed draft is a new request; an identical retry reuses the operation id.
@@ -372,13 +382,13 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
               existing={categories}
               invalid={Boolean(errors.categoryId)}
               onChange={(next) => {
-                setCategoryId(next);
+                chooseCategory(next);
                 setErrors((e) => ({ ...e, categoryId: undefined }));
               }}
               onEdit={
                 onEditCategories &&
                 (() => {
-                  parkedDraft = { userId, mode, amountText, description, occurredOn, paymentMethod, accountId, categoryId };
+                  parkedDraft = { userId, mode, amountText, description, occurredOn, paymentMethod, accountId, categoryId, subcategoryId };
                   onEditCategories();
                 })
               }
@@ -394,6 +404,8 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
           {errors.occurredOn && <span className="field__error">{errors.occurredOn}</span>}
         </div>
       </div>
+
+      {mode !== 'transfer' && <SubcategoryField categoryId={categoryId} value={subcategoryId} onChange={setSubcategoryId} />}
 
       <div className="field">
         <label htmlFor={id('description')} className="field__label">

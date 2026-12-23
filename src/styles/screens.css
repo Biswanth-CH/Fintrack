@@ -1211,6 +1211,218 @@ label.settings-row {
   justify-content: space-between;
 }
 
+@media (max-width: 350px) {
+  .profile-overview .facts--row {
+    gap: var(--space-2);
+  }
+
+  .profile-overview .facts--row .facts__value {
+    font-size: 0.88rem;
+    letter-spacing: -0.02em;
+    overflow-wrap: normal;
+  }
+
+  /* Four names fit without their icons. */
+  .custom-report__types .segmented__option svg {
+    display: none;
+  }
+}
+
+/* ---------- Subcategories ---------- */
+.category-line {
+  display: flex;
+  align-items: center;
+}
+
+.category-line > .account-row {
+  min-width: 0;
+  flex: 1;
+  border-bottom: 0;
+}
+
+/* Under the name, past the icon. */
+.category-line__subs {
+  padding-bottom: var(--space-3);
+}
+
+/* ---------- Custom report (Reports) ---------- */
+.custom-report__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.custom-report__saved {
+  margin: 0 calc(var(--space-1) * -1) var(--space-3);
+  padding: var(--space-1);
+}
+
+.custom-report__types {
+  margin-bottom: var(--space-4);
+}
+
+.custom-report__axes {
+  margin-bottom: var(--space-4);
+}
+
+.custom-report__axes .field {
+  min-width: 0;
+}
+
+.custom-report__status {
+  margin-top: var(--space-4);
+}
+
+.custom-report__chart {
+  margin-top: var(--space-4);
+}
+
+.custom-report__chart[aria-busy='true'] {
+  opacity: 0.55;
+}
+
+.custom-filters {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.custom-filter__head {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Ends where the fields end, before the button that removes the filter. */
+.custom-filter__mode {
+  position: relative;
+  min-height: 24px;
+  margin-right: 36px;
+  padding: 0;
+  font-size: 0.82rem;
+}
+
+.custom-filter__mode::after {
+  position: absolute;
+  inset: -10px -8px;
+  content: '';
+}
+
+.custom-filter__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.custom-filter__line > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+/* Side by side on every phone: the fields are short. */
+.custom-filter__range {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.custom-filter__line > .icon-button {
+  margin-right: calc(var(--space-2) * -1);
+  color: var(--color-text-muted);
+}
+
+.custom-table__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.custom-table {
+  margin-top: var(--space-1);
+}
+
+.custom-table[aria-busy='true'] .custom-table__scroll {
+  opacity: 0.55;
+}
+
+/* As wide as its columns need. It scrolls by itself, from edge to edge of the card. */
+.custom-table__scroll {
+  margin: 0 calc(var(--space-4) * -1);
+  padding: 0 var(--space-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  transition: opacity 200ms var(--ease);
+}
+
+.custom-table table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.custom-table th,
+.custom-table td {
+  height: 44px;
+  padding: 0 var(--space-4) 0 0;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.custom-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.custom-table .is-number {
+  text-align: right;
+}
+
+.custom-table td.is-number {
+  font-weight: 600;
+}
+
+.custom-table th button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.custom-table th[aria-sort] button {
+  color: var(--color-brand);
+}
+
+/* Holds its place, so a column keeps its width when it gets the arrow. */
+.custom-table th .is-idle {
+  visibility: hidden;
+}
+
+.custom-table__open {
+  max-width: 180px;
+  min-height: 44px;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
 .theme-dots {
   display: inline-flex;
   align-items: center;

@@ -39,7 +39,7 @@ export function DateField({ id, value, onChange, min, max, optional = false, inv
   const allowed = (day: string) => (!min || day >= min) && (!max || day <= max);
 
   const show = () => {
-    const start = valid ? value : min && min > today ? min : today;
+    const start = valid ? value : min && min > today ? min : max && max < today ? max : today;
     setShown(monthOf(start));
     setCursor(start);
     setPicking('day');

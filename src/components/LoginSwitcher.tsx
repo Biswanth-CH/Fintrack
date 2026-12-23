@@ -16,11 +16,11 @@ let running = false;
 let passed: string | null = null;
 
 /** Opens a saved login, or with null, the sign-in screen for another one. False, with a message, when it can't. */
-async function openLogin(id: string | null): Promise<boolean> {
+async function openLogin(id: string | null, slide = false): Promise<boolean> {
   if (running) return false;
   running = true;
   try {
-    if (await switchLogin(id)) return true;
+    if (await switchLogin(id, { slide })) return true;
     showToast('Sign in to that login again.', 'error');
   } catch {
     showToast('No room to save another login.', 'error');
@@ -38,7 +38,7 @@ export function switchToNextLogin(currentId: string): boolean {
   passed = login.session ? null : login.id;
   if (login.session) {
     showToast(`Switching to ${name}`, 'info', undefined, login);
-    void openLogin(login.id);
+    void openLogin(login.id, true);
   } else showToast(`${name} has to sign in again`, 'info', { label: 'Sign in', onPress: () => void openLogin(null), lasts: 6000 }, login);
   return true;
 }

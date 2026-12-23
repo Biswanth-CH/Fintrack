@@ -42,8 +42,9 @@ In the SQL Editor, run each file in `supabase/migrations/` in file-name order. A
 | `20261223110000_phase13_clear_notifications.sql` | cleared or deleted notifications stay cleared, the same alert is not written again |
 | `20261223120000_phase14_budget_and_goal_alerts.sql` | budget alerts for groups too, one alert when an expense reaches both limits. Alerts and reminders for goals that follow an account |
 | `20261223130000_phase15_delete_any_category.sql` | the categories everyone starts with can be deleted too |
+| `20261224100000_phase16_subcategories_and_search.sql` | subcategories, turning a category into a subcategory and back, the custom report in Reports |
 
-Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs`, `supabase/tests/phase8to9.check.mjs`, `supabase/tests/phase10.check.mjs`, `supabase/tests/phase11.check.mjs`, `supabase/tests/phase12.check.mjs`, `supabase/tests/phase13.check.mjs`, `supabase/tests/phase14.check.mjs` and `supabase/tests/phase15.check.mjs` (headers explain how; they use PGlite, never a live database).
+Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs`, `supabase/tests/phase8to9.check.mjs`, `supabase/tests/phase16.check.mjs`, `supabase/tests/phase10.check.mjs`, `supabase/tests/phase11.check.mjs`, `supabase/tests/phase12.check.mjs`, `supabase/tests/phase13.check.mjs`, `supabase/tests/phase14.check.mjs` and `supabase/tests/phase15.check.mjs` (headers explain how; they use PGlite, never a live database).
 
 Check: sign up in the app, then Table Editor → `profiles` shows your row with your full name, `INR`, `system`.
 

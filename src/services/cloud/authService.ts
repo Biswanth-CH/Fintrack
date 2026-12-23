@@ -2,6 +2,7 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { getSupabase, throwawayClient } from '../../lib/supabaseClient';
 import { getAppUrl } from '../../lib/supabaseConfig';
 import { openLogin, parkCurrentLogin } from '../../lib/logins';
+import { keepLeavingPage } from '../../lib/loginSlide';
 import { CloudError, toCloudError } from './cloudErrors';
 import { googleErrorMessage, takePendingGoogleAction, type GoogleAction } from './googleAuth';
 
@@ -57,9 +58,9 @@ export async function signOut(): Promise<void> {
 /**
  * Switches to a saved login, or with null, opens the sign-in screen for another one. Nobody is signed
  * out. The app restarts, so nothing of the previous login is left in memory. False: that login has to
- * sign in again.
+ * sign in again. `slide`: this page slides out as the other login's comes in.
  */
-export async function switchLogin(id: string | null): Promise<boolean> {
+export async function switchLogin(id: string | null, { slide = false } = {}): Promise<boolean> {
   const { auth } = getSupabase();
   // A renewal under way finishes first, so the session put aside is the newest one.
   await Promise.race([auth.stopAutoRefresh().then(() => auth.getSession()), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => undefined);
@@ -67,6 +68,7 @@ export async function switchLogin(id: string | null): Promise<boolean> {
     void auth.startAutoRefresh();
     return false;
   }
+  if (slide) keepLeavingPage();
   window.history.replaceState(null, '', `${window.location.pathname}#/`);
   window.location.reload();
   return true;

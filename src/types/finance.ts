@@ -111,6 +111,13 @@ export interface Category extends Versioned {
   archivedAt: Timestamp | null;
 }
 
+/** An extra label within one category (Phase 16). Totals and budgets go by the category. */
+export interface Subcategory {
+  id: Uuid;
+  categoryId: Uuid;
+  name: string;
+}
+
 /* ---------- Budgets and goals (Phase 4) ---------- */
 
 export type BudgetRule = { mode: 'fixed'; amountMinor: MinorUnits } | { mode: 'percent'; basisPoints: number };
@@ -171,6 +178,7 @@ export interface RecurringSchedule extends Versioned {
   currency: CurrencyCode;
   accountId: Uuid;
   categoryId: Uuid;
+  subcategoryId?: Uuid | null;
   description: string;
   paymentMethod: PaymentMethod | null;
   goalId: Uuid | null;
@@ -221,6 +229,8 @@ export interface TransactionListItem {
   categoryId: Uuid | null;
   categoryName: string | null;
   categoryIcon: string | null;
+  subcategoryId?: Uuid | null;
+  subcategoryName?: string | null;
   paymentMethod: PaymentMethod | null;
   /** Destination units per 1 source unit for a cross-currency transfer. */
   transferRate: string | null;

@@ -8,12 +8,14 @@ export interface TransactionFilters {
   search: string;
   type: TypeFilter;
   categoryId: string | null;
+  /** Of that category; ignored without one. */
+  subcategoryId: string | null;
   from: DateKey | null;
   to: DateKey | null;
   sort: SortOrder;
 }
 
-export const DEFAULT_FILTERS: TransactionFilters = { search: '', type: 'all', categoryId: null, from: null, to: null, sort: 'newest' };
+export const DEFAULT_FILTERS: TransactionFilters = { search: '', type: 'all', categoryId: null, subcategoryId: null, from: null, to: null, sort: 'newest' };
 export const PAGE_SIZE = 20;
 
 export const SORT_LABELS: Record<SortOrder, string> = {
@@ -28,6 +30,7 @@ export interface ListQueryPlan {
   search: string | null;
   kinds: TransactionKind[] | null;
   categoryId: string | null;
+  subcategoryId: string | null;
   from: DateKey | null;
   to: DateKey | null;
   order: { column: 'occurred_on' | 'created_at' | 'abs_amount_minor' | 'id'; ascending: boolean }[];
@@ -63,11 +66,13 @@ export function planListQuery(filters: TransactionFilters, page: number): ListQu
       : filters.sort === 'oldest'
         ? [{ column: 'occurred_on', ascending: true }, { column: 'created_at', ascending: true }, tieBreak]
         : [{ column: 'abs_amount_minor', ascending: filters.sort === 'amount_asc' }, { column: 'occurred_on', ascending: false }, tieBreak];
+  const categoryId = filters.type === 'transfer' ? null : filters.categoryId;
   const start = Math.max(0, Math.floor(page)) * PAGE_SIZE;
   return {
     search: search || null,
     kinds,
-    categoryId: filters.type === 'transfer' ? null : filters.categoryId,
+    categoryId,
+    subcategoryId: categoryId ? filters.subcategoryId : null,
     from,
     to,
     order,

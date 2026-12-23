@@ -137,10 +137,10 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
     onSelect(tab);
   };
 
-  const tap = (tab: NavTabId) => {
-    const now = performance.now();
-    const twice = tab === 'profile' && now - profileTap.current < DOUBLE_TAP_MS;
-    profileTap.current = tab === 'profile' && !twice ? now : -Infinity;
+  /** `at` is when the finger tapped, not when a busy phone got round to it: the first tap opens Profile, which takes a moment. */
+  const tap = (tab: NavTabId, at: number) => {
+    const twice = tab === 'profile' && at - profileTap.current < DOUBLE_TAP_MS;
+    profileTap.current = tab === 'profile' && !twice ? at : -Infinity;
     if (twice && onDoubleTapProfile()) haptic('tap');
     else select(tab);
   };
@@ -303,7 +303,7 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
           if (!tab && !suppressClick.current) return;
           event.preventDefault();
           event.stopPropagation();
-          if (tab && !held.current && !suppressClick.current) tap(tab);
+          if (tab && !held.current && !suppressClick.current) tap(tab, event.timeStamp);
         }}
         onContextMenu={(event) => event.preventDefault()}
         data-active-index={activeIndex}

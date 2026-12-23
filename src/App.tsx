@@ -6,6 +6,7 @@ import { SkeletonScreen } from './components/ui/Skeleton';
 import { savedSessionUser } from './lib/sessionFetch';
 import { SUPABASE_CONFIG } from './lib/supabaseConfig';
 import { openingRoute } from './utils/openingScreen';
+import { useLoginSlide } from './hooks/useLoginSlide';
 import { AuthPage, ResetPasswordPage } from './pages/AuthPage';
 import { SetupRequiredPage } from './pages/SetupRequiredPage';
 
@@ -76,6 +77,8 @@ function useShell(needed: boolean): ComponentType | null {
 function Gate() {
   const { status } = useAuth();
   const Shell = useShell(status === 'signed-in');
+  // After a switch the app itself says when it is drawn; here only when it turns out to need signing in.
+  useLoginSlide(status === 'signed-out' || status === 'recovery');
   useEffect(() => {
     if (status !== 'signed-in') document.title = 'FinTrack';
     // Every new sign-in is a fresh opening (a reload of a signed-in session keeps its page).

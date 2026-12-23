@@ -38,6 +38,32 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Switching login: the page that leaves, laid over the restarted app until it slides away (lib/loginSlide.ts).
+      (function () {
+        try {
+          var kept = sessionStorage.getItem('fintrack-leaving');
+          sessionStorage.removeItem('fintrack-leaving');
+          var page = kept && JSON.parse(kept);
+          if (!page || !(Date.now() - page.at < 8000)) return;
+          var leaving = document.createElement('div');
+          leaving.id = 'leaving';
+          leaving.className = 'leaving';
+          leaving.setAttribute('aria-hidden', 'true');
+          leaving.setAttribute('inert', '');
+          leaving.setAttribute('style', page.colours);
+          leaving.innerHTML = '<div class="leaving__page">' + page.page + '</div>' + page.nav;
+          document.body.appendChild(leaving);
+          document.documentElement.dataset.arriving = '';
+          leaving.firstChild.firstChild.scrollTop = page.top;
+          // Whatever goes wrong, the app is never left covered.
+          setTimeout(function () {
+            delete document.documentElement.dataset.arriving;
+            leaving.remove();
+          }, 6000);
+        } catch (e) {}
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

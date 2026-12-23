@@ -7,9 +7,10 @@ import * as notificationsApi from '../services/cloud/notificationService';
 import * as plansApi from '../services/cloud/planService';
 import * as profileApi from '../services/cloud/profileService';
 import * as schedulesApi from '../services/cloud/scheduleService';
+import * as subcategoriesApi from '../services/cloud/subcategoryService';
 import type { VersionedTable } from '../services/cloud/syncService';
 import * as transactionsApi from '../services/cloud/transactionService';
-import type { AppNotification, Category, CategoryBudget, CreditCardDetails, PeriodTotal, RecurringSchedule, SavingsGoal, SummaryRow, TransactionListItem, UserProfile } from '../types/finance';
+import type { AppNotification, Category, CategoryBudget, CreditCardDetails, PeriodTotal, RecurringSchedule, SavingsGoal, Subcategory, SummaryRow, TransactionListItem, UserProfile } from '../types/finance';
 import type { MinorUnits } from '../types/money';
 import { addMinor, subtractMinor } from '../utils/money';
 
@@ -27,6 +28,8 @@ export interface DataSlice {
   profile: UserProfile | null;
   accounts: AccountWithBalance[];
   categories: Category[];
+  /** Deleted ones left out. */
+  subcategories: Subcategory[];
   notifications: AppNotification[];
   recent: TransactionListItem[];
   monthTotals: PeriodTotal[];
@@ -303,6 +306,8 @@ export const OPERATIONS = {
     apply: (view, { id, entry, previous }) => {
       const before = currentRow(view, previous);
       const category = view.categories.find((c) => c.id === entry.categoryId);
+      const kept = before?.categoryId === entry.categoryId ? before.subcategoryId : null;
+      const subcategory = view.subcategories.find((s) => s.id === (entry.subcategoryId === undefined ? kept : entry.subcategoryId));
       const signed = entryEffect(entry.kind, entry.amountMinor);
       const accounts = withBalanceChanges(view.accounts, [...reversal(before), { accountId: entry.accountId, deltaMinor: signed }]);
       const afterUncount = { ...view, ...uncount(view, before) };
@@ -316,6 +321,8 @@ export const OPERATIONS = {
         categoryId: entry.categoryId,
         categoryName: category?.name ?? null,
         categoryIcon: category?.icon ?? null,
+        subcategoryId: subcategory?.id ?? null,
+        subcategoryName: subcategory?.name ?? null,
         paymentMethod: entry.paymentMethod,
         transferRate: null,
         version: (before?.version ?? 0) + 1,
@@ -432,6 +439,25 @@ export const OPERATIONS = {
       budgets: view.budgets.filter((b) => b.categoryId !== id),
     }),
     run: ({ id }) => categoriesApi.archiveCategory(id),
+  }),
+
+  // Sent through a function that takes the same request twice, so an answer that got lost is no problem.
+  'subcategory.save': define<{ input: Subcategory }>({
+    entityType: 'subcategory',
+    entityId: (p) => p.input.id,
+    ledger: true, // history shows the name
+    apply: (view, { input }) => ({
+      subcategories: view.subcategories.some((s) => s.id === input.id) ? view.subcategories.map((s) => (s.id === input.id ? input : s)) : [...view.subcategories, input],
+    }),
+    run: ({ input }) => subcategoriesApi.saveSubcategory(input),
+  }),
+
+  'subcategory.delete': define<{ id: string }>({
+    entityType: 'subcategory',
+    entityId: (p) => p.id,
+    ledger: true,
+    apply: (view, { id }) => ({ subcategories: view.subcategories.filter((s) => s.id !== id) }),
+    run: ({ id }) => subcategoriesApi.deleteSubcategory(id),
   }),
 
   'notification.read': define<{ ids: string[]; at: string }>({
@@ -616,6 +642,7 @@ export const OPERATIONS = {
       const today = todayKey();
       const next: RecurringSchedule = {
         ...input,
+        subcategoryId: input.subcategoryId === undefined ? (existing?.categoryId === input.categoryId ? existing.subcategoryId : null) : input.subcategoryId,
         name: input.name.trim(),
         currency: nameOf(view, input.accountId).currency || existing?.currency || '',
         anchorDay: Number(input.startOn.slice(8, 10)),
@@ -668,6 +695,8 @@ export const OPERATION_LABEL: Record<OpType, string> = {
   'category.create': 'New category',
   'category.update': 'Edited category',
   'category.archive': 'Deleted category',
+  'subcategory.save': 'Subcategory',
+  'subcategory.delete': 'Deleted subcategory',
   'notification.read': 'Notifications read',
   'notification.delete': 'Deleted notification',
   'notification.clear': 'Cleared notifications',

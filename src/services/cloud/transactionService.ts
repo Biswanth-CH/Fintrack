@@ -1,13 +1,14 @@
 import { planListQuery, type TransactionFilters } from '../../domain/transactionQuery';
+import { isTime, type Axis, type ReportRow } from '../../domain/customChart';
+import { TABLE_PAGE, type SearchFilters, type Sort } from '../../domain/customQuery';
 import type { ValidEntry, ValidTransfer } from '../../domain/ledger';
 import { getSupabase } from '../../lib/supabaseClient';
 import type { DateKey, PaymentMethod, PeriodTotal, TransactionKind, TransactionListItem } from '../../types/finance';
 import { ensureOk, isMissingRelationError } from './cloudErrors';
 import { asRow, asRows, decimalText, int, minor, minorOrNull, str, strOrNull, type Row } from './rows';
 
-const LIST_COLUMNS =
-  'id, kind, occurred_on, description, notes, category_id, category_name, category_icon, payment_method, transfer_rate, version, created_at, ' +
-  'primary_account_id, primary_amount_minor, primary_currency, primary_account_name, counter_account_id, counter_amount_minor, counter_currency, counter_account_name';
+/** Everything the view has: naming the subcategory columns would fail until the Phase 16 migration has run. */
+const LIST_COLUMNS = '*';
 
 function side(row: Row, prefix: 'primary' | 'counter'): TransactionListItem['primary'] {
   const accountId = strOrNull(row, `${prefix}_account_id`);
@@ -27,6 +28,8 @@ function toItem(row: Row): TransactionListItem {
     categoryId: strOrNull(row, 'category_id'),
     categoryName: strOrNull(row, 'category_name'),
     categoryIcon: strOrNull(row, 'category_icon'),
+    subcategoryId: strOrNull(row, 'subcategory_id'),
+    subcategoryName: strOrNull(row, 'subcategory_name'),
     paymentMethod: strOrNull(row, 'payment_method') as PaymentMethod | null,
     transferRate: decimalText(row, 'transfer_rate'),
     version: int(row, 'version'),
@@ -38,8 +41,11 @@ function toItem(row: Row): TransactionListItem {
 
 /** Creates or edits an income / expense (one database transaction, retry-safe by operation id). */
 export async function saveEntry(id: string, entry: ValidEntry, expectedVersion: number | null, operationId: string): Promise<void> {
+  // Without a word about the subcategory the older function is used, which leaves it alone.
+  const subcategory = entry.subcategoryId === undefined ? null : { p_subcategory_id: entry.subcategoryId };
   ensureOk(
-    await getSupabase().rpc('save_transaction', {
+    await getSupabase().rpc(subcategory ? 'save_entry' : 'save_transaction', {
+      ...subcategory,
       p_id: id,
       p_kind: entry.kind,
       p_account_id: entry.accountId,
@@ -87,6 +93,7 @@ export async function listTransactions(filters: TransactionFilters, page: number
   if (plan.search) query = query.ilike('search_text', `%${plan.search}%`);
   if (plan.kinds) query = query.in('kind', plan.kinds);
   if (plan.categoryId) query = query.eq('category_id', plan.categoryId);
+  if (plan.subcategoryId) query = query.eq('subcategory_id', plan.subcategoryId);
   if (plan.from) query = query.gte('occurred_on', plan.from);
   if (plan.to) query = query.lte('occurred_on', plan.to);
   for (const { column, ascending } of plan.order) query = query.order(column, { ascending });
@@ -138,11 +145,36 @@ export async function getTransaction(id: string): Promise<TransactionListItem | 
   return data ? toItem(asRow(data)) : null;
 }
 
-/** How many transactions the person has. */
-export async function countTransactions(): Promise<number> {
-  const result = await getSupabase().from('transaction_list').select('id', { count: 'exact' }).limit(1);
-  ensureOk(result, 'Could not count transactions.');
-  return result.count ?? 0;
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+/** The custom report as a chart: counted by the database, by day or by group. Null until the Phase 16 migration has run. */
+export async function reportTransactions(filters: SearchFilters, axis: Axis): Promise<ReportRow[] | null> {
+  const result = await getSupabase().rpc('report_transactions', { p_filters: filters, p_group: isTime(axis) ? 'day' : axis, p_time_zone: timeZone() });
+  if (result.error && isMissingRelationError(result.error)) return null;
+  return asRows(ensureOk(result, 'Could not fetch the report.')).map((row) => ({
+    key: strOrNull(row, 'key'),
+    label: strOrNull(row, 'label'),
+    icon: strOrNull(row, 'icon'),
+    kind: str(row, 'kind') as TransactionKind,
+    currency: str(row, 'currency'),
+    count: int(row, 'entry_count'),
+    totalMinor: minor(row, 'total_minor'),
+  }));
+}
+
+/** One page of the custom report, and how many there are in all. Null until the Phase 16 migration has run. */
+export async function searchTransactions(filters: SearchFilters, sort: Sort, offset: number): Promise<{ total: number; items: TransactionListItem[] } | null> {
+  const result = await getSupabase().rpc('search_transactions', {
+    p_filters: filters,
+    p_sort: sort.column,
+    p_descending: sort.descending,
+    p_time_zone: timeZone(),
+    p_limit: TABLE_PAGE,
+    p_offset: offset,
+  });
+  if (result.error && isMissingRelationError(result.error)) return null;
+  const found = asRow(ensureOk(result, 'Could not fetch transactions.'));
+  return { total: int(found, 'total'), items: asRows(found.rows).map(toItem) };
 }
 
 /** Income and expense totals per currency for a date range (transfers never count). */

@@ -4,8 +4,10 @@ import { CalendarRange, LayoutGrid, PiggyBank, Target, TrendingDown, TrendingUp 
 import { EmptyAction, EmptyNote } from '../components/EmptyNote';
 import { BarChart, type ChartPoint, type ChartSeries } from '../components/charts/BarChart';
 import { BreakdownList } from '../components/charts/BreakdownList';
+import { moneyScale } from '../components/charts/scale';
 import { CategoryChart } from '../components/charts/CategoryChart';
 import { CardHead } from '../components/finance/CardHead';
+import { CustomReport } from '../components/finance/CustomReport';
 import { CustomCards, type CustomCard } from '../components/finance/CustomCards';
 import { Facts } from '../components/finance/Facts';
 import { GoalCard } from '../components/finance/GoalCard';
@@ -171,18 +173,19 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               </section>
             ),
           },
-          { id: 'expense.category', title: 'Expense by category', content: <section className="card"><CategoryChart id="expense.category" title="Expense by category" items={figures.expenseByCategory} currency={base} noun="spending" emptyText="No expense in this period" /></section> },
+          { id: 'expense.category', title: 'Expense by category', content: <section className="card"><CategoryChart id="expense.category" range={range} title="Expense by category" items={figures.expenseByCategory} currency={base} noun="spending" emptyText="No expense in this period" /></section> },
           {
             id: 'expense.trend',
             title: 'Expense over time',
             content: (
               <section className="card">
                 <BarChart
+                  id="expense.trend"
                   key={span}
                   title="Expense over time"
                   series={[EXPENSE]}
                   points={span === 'year' ? trendPoints : span === 'month' ? recentPoints : toWeek(recentPoints)}
-                  currency={base}
+                  scale={moneyScale(base)}
                   periodLabel={shownSpan.period}
                   emptyText={`Nothing spent in the ${shownSpan.period.toLowerCase()}`}
                   aside={
@@ -218,7 +221,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               </section>
             ),
           },
-          { id: 'overview.compare', title: 'Income and expense', content: <section className="card"><BarChart title="Income and expense" series={[INCOME, EXPENSE]} points={lastSix} currency={base} periodLabel="Last 6 months" /></section> },
+          { id: 'overview.compare', title: 'Income and expense', content: <section className="card"><BarChart id="overview.compare" title="Income and expense" series={[INCOME, EXPENSE]} points={lastSix} scale={moneyScale(base)} periodLabel="Last 6 months" /></section> },
           {
             id: 'overview.months',
             title: 'Month by month',
@@ -255,6 +258,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               </section>
             ),
           },
+          { id: 'overview.custom', title: 'Custom report', content: <CustomReport onOpen={(id) => navigate({ name: 'transaction', id })} /> },
         ];
       case 'income':
         return [
@@ -268,9 +272,9 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               </section>
             ),
           },
-          { id: 'income.source', title: 'Income by source', content: <section className="card"><CategoryChart id="income.source" green title="Income by source" items={figures.incomeByCategory} currency={base} noun="income" emptyText="No income in this period" /></section> },
+          { id: 'income.source', title: 'Income by source', content: <section className="card"><CategoryChart id="income.source" range={range} green title="Income by source" items={figures.incomeByCategory} currency={base} noun="income" emptyText="No income in this period" /></section> },
           { id: 'income.account', title: 'Income by account', content: <BreakdownList title="Income by account" items={figures.incomeByAccount} currency={base} emptyText="No income in this period" /> },
-          { id: 'income.year', title: 'Income over time', content: <section className="card"><BarChart title="Income over time" series={[INCOME]} points={trendPoints} currency={base} periodLabel="Last 12 months" /></section> },
+          { id: 'income.year', title: 'Income over time', content: <section className="card"><BarChart id="income.year" title="Income over time" series={[INCOME]} points={trendPoints} scale={moneyScale(base)} periodLabel="Last 12 months" /></section> },
         ];
       case 'budgets': {
         const limited = lines.filter((line) => line.limitMinor !== null).sort((a, b) => b.usedBasisPoints - a.usedBasisPoints);
@@ -347,7 +351,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               </section>
             ),
           },
-          { id: 'savings.year', title: 'Last 12 months', content: <section className="card"><BarChart title="Savings over time" series={[SAVINGS]} points={trendPoints} currency={base} periodLabel="Last 12 months" /></section> },
+          { id: 'savings.year', title: 'Last 12 months', content: <section className="card"><BarChart id="savings.year" title="Savings over time" series={[SAVINGS]} points={trendPoints} scale={moneyScale(base)} periodLabel="Last 12 months" /></section> },
         ];
     }
   };

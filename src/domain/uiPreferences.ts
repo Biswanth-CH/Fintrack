@@ -4,6 +4,8 @@
  * These never change financial data: hiding an account from the total leaves the account alone.
  */
 
+import { normalizeSavedReports, type SavedReport } from './savedReports';
+
 export interface CardLayout {
   /** Card ids in the chosen order. Cards missing here (new in an update) keep their default place. */
   order: string[];
@@ -56,18 +58,23 @@ export type CardScreen = (typeof CARD_SCREENS)[number];
 export interface UiPreferences extends Record<CardScreen, CardLayout> {
   /** Accounts left OUT of the total balance, so a new account counts until someone says otherwise. */
   excludedAccountIds: string[];
-  /** Charts switched to a pie by hand, by card id. Every other chart shows bars. */
+  /** Charts switched by hand, by card id. Every other chart shows bars, or a line when it is one of LINE_FIRST. */
   pieCharts: string[];
+  lineCharts: string[];
+  barCharts: string[];
   /** `smart`: most used first. `manual`: the order from Edit categories. */
   categorySort: CategorySort;
   categoryOrder: string[];
   /** Categories kept out of the pickers. They still count everywhere. */
   hiddenCategoryIds: string[];
+  /** Shows subcategories. Off, the ones there are stay as they are, out of sight. */
+  subcategories: boolean;
   /** Last month (YYYY-MM) whose budgets were celebrated, so it happens once. */
   cheeredMonth: string | null;
   /** Colour, owner name and last digits on each account's card, by account id. */
   accountStyles: Record<string, AccountStyle>;
   budgetGroups: BudgetGroup[];
+  savedReports: SavedReport[];
   /** Topics switched off, so a kind added later starts switched on. */
   mutedTopics: NotificationTopic[];
   /** Shows dots instead of what accounts, cards and goals hold. */
@@ -91,12 +98,16 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   ...layouts(() => ({ order: [], hidden: [] })),
   excludedAccountIds: [],
   pieCharts: [],
+  lineCharts: [],
+  barCharts: [],
   categorySort: 'smart',
   categoryOrder: [],
   hiddenCategoryIds: [],
+  subcategories: false,
   cheeredMonth: null,
   accountStyles: {},
   budgetGroups: [],
+  savedReports: [],
   mutedTopics: [],
   hideBalances: false,
   followingGoalIds: [],
@@ -184,6 +195,22 @@ export function withoutCategory(preferences: UiPreferences, id: string): Partial
   };
 }
 
+export type ChartKind = 'bar' | 'line' | 'pie';
+type ChartKinds = Pick<UiPreferences, 'pieCharts' | 'lineCharts' | 'barCharts'>;
+
+/** Charts that are a line until someone chooses bars: Income and expense. */
+const LINE_FIRST: readonly string[] = ['overview.compare'];
+
+export function chartKind(preferences: ChartKinds, id: string): ChartKind {
+  if (preferences.pieCharts.includes(id)) return 'pie';
+  if (preferences.lineCharts.includes(id)) return 'line';
+  return LINE_FIRST.includes(id) && !preferences.barCharts.includes(id) ? 'line' : 'bar';
+}
+
+export function withChartKind(preferences: ChartKinds, id: string, kind: ChartKind): ChartKinds {
+  return { pieCharts: toggleId(preferences.pieCharts, id, kind === 'pie'), lineCharts: toggleId(preferences.lineCharts, id, kind === 'line'), barCharts: toggleId(preferences.barCharts, id, kind === 'bar') };
+}
+
 /** Reads saved preferences of any age: unknown or damaged parts fall back to the default. */
 export function normalizeUiPreferences(value: unknown): UiPreferences {
   const source = (typeof value === 'object' && value !== null ? value : {}) as Partial<Record<keyof UiPreferences, unknown>>;
@@ -191,12 +218,16 @@ export function normalizeUiPreferences(value: unknown): UiPreferences {
     ...layouts((screen) => layout(source[screen])),
     excludedAccountIds: ids(source.excludedAccountIds),
     pieCharts: ids(source.pieCharts),
+    lineCharts: ids(source.lineCharts),
+    barCharts: ids(source.barCharts),
     categorySort: source.categorySort === 'manual' ? 'manual' : 'smart',
     categoryOrder: ids(source.categoryOrder),
     hiddenCategoryIds: ids(source.hiddenCategoryIds),
+    subcategories: source.subcategories === true,
     cheeredMonth: typeof source.cheeredMonth === 'string' && /^\d{4}-\d{2}$/.test(source.cheeredMonth) ? source.cheeredMonth : null,
     accountStyles: accountStyles(source.accountStyles),
     budgetGroups: normalizeBudgetGroups(source.budgetGroups),
+    savedReports: normalizeSavedReports(source.savedReports),
     mutedTopics: NOTIFICATION_TOPICS.filter((topic) => ids(source.mutedTopics).includes(topic)),
     hideBalances: source.hideBalances === true,
     followingGoalIds: ids(source.followingGoalIds),

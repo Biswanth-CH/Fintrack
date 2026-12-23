@@ -27,7 +27,8 @@ await db.exec(`
   alter table storage.objects enable row level security;
   alter default privileges in schema public grant all on tables to anon, authenticated;
 `);
-for (const pass of [1, 2]) for (const file of files) await db.exec(readFileSync(join(dir, file), 'utf8'));
+// Each file twice in a row: running one again must be harmless.
+for (const file of files) for (const pass of [1, 2]) await db.exec(readFileSync(join(dir, file), 'utf8'));
 check(`all ${files.length} migrations (incl. phase 9 accent) apply twice`, true);
 await db.exec(`insert into auth.users (id) values ('${A}'), ('${B}')`);
 

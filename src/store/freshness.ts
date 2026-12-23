@@ -3,7 +3,7 @@ import type { OpType } from './operations';
 /**
  * Which server answers may be reused, and for how long. Money (balances, history, totals, budgets,
  * goals, schedules) is always read again after a change. Only two kinds of reuse exist:
- *  - Settings that rarely change (profile, categories, card limits) for a few minutes, dropped the
+ *  - Settings that rarely change (profile, categories, subcategories, card limits) for a few minutes, dropped the
  *    moment this device changes one of them.
  *  - The same report asked for again within a minute (switching tabs), dropped by any change or
  *    reload of the data.
@@ -14,7 +14,7 @@ export const REPORT_FRESH_MS = 60_000;
 export const CATCH_UP_MS = 10 * 60_000;
 export const RATES_FRESH_MS = 6 * 60 * 60_000;
 
-const CHANGES_SETTINGS = /^(profile|category|card|account)\./;
+const CHANGES_SETTINGS = /^(profile|category|subcategory|card|account)\./;
 
 export function changesSettings(type: OpType | string): boolean {
   return CHANGES_SETTINGS.test(type);

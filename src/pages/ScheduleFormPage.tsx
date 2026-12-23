@@ -4,6 +4,7 @@ import { EmptyNote } from '../components/EmptyNote';
 import { EmptyState } from '../components/EmptyState';
 import { AccountCarousel } from '../components/finance/AccountPicker';
 import { CategoryField } from '../components/finance/CategoryField';
+import { SubcategoryField } from '../components/finance/SubcategoryField';
 import { Segmented } from '../components/motion/PillBar';
 import { FormFooter } from '../components/FormFooter';
 import { DateField } from '../components/ui/DateField';
@@ -16,6 +17,7 @@ import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { saveSchedule, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
+import { useUiPreferences } from '../store/uiPreferencesStore';
 import type { AccountKind, Frequency, PaymentMethod, RecurringSchedule } from '../types/finance';
 import { formatMoney, parseAmount, toDecimalString } from '../utils/money';
 import { formatDay } from '../components/finance/format';
@@ -51,6 +53,8 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
   const account = accounts.find((a) => a.id === accountId);
   const [amount, setAmount] = useState(existing ? toDecimalString(existing.amountMinor, existing.currency) : '');
   const [categoryId, setCategoryId] = useState(existing?.categoryId ?? '');
+  const [subcategoryId, setSubcategoryId] = useState(existing?.subcategoryId ?? null);
+  const withSubcategories = useUiPreferences((p) => p.subcategories);
   const [description, setDescription] = useState(existing?.description ?? '');
   const [frequency, setFrequency] = useState<Frequency>(existing?.frequency ?? 'monthly');
   const [startOn, setStartOn] = useState(existing?.startOn ?? todayKey());
@@ -90,6 +94,7 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
       amountMinor: parsed.amountMinor,
       accountId: account.id,
       categoryId,
+      ...(withSubcategories ? { subcategoryId } : {}),
       description: description.trim(),
       paymentMethod: METHOD_FOR[account.kind],
       goalId: kind === 'income' && goalId ? goalId : null,
@@ -157,10 +162,11 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
             <label htmlFor={f('category')} className="field__label">
               Category
             </label>
-            <CategoryField id={f('category')} kind={kind} value={categoryId || null} categories={kindCategories} existing={categories} invalid={Boolean(errors.categoryId)} onChange={setCategoryId} testId="schedule-category" />
+            <CategoryField id={f('category')} kind={kind} value={categoryId || null} categories={kindCategories} existing={categories} invalid={Boolean(errors.categoryId)} onChange={(next) => (next !== categoryId && setSubcategoryId(null), setCategoryId(next))} testId="schedule-category" />
             {errors.categoryId && <span className="field__error">{errors.categoryId}</span>}
           </div>
         </div>
+        <SubcategoryField categoryId={categoryId || null} value={subcategoryId} onChange={setSubcategoryId} />
         <div className="field">
           <span className="field__label">Repeats</span>
           <Segmented label="Frequency" testPrefix="frequency-" value={frequency} onChange={setFrequency} options={FREQUENCIES.map((value) => ({ value, label: FREQUENCY_LABEL[value] }))} />

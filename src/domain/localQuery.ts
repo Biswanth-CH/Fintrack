@@ -7,9 +7,9 @@ import { PAGE_SIZE, planListQuery, type TransactionFilters } from './transaction
  * Same rules as planListQuery / the transaction_list view, so online and offline agree.
  */
 
-/** What the server's search_text holds: description, notes, category and account names. */
+/** What the server's search_text holds: description, notes, category, subcategory and account names. */
 export function searchTextOf(item: TransactionListItem): string {
-  return [item.description, item.notes, item.categoryName, item.primary?.accountName, item.counter?.accountName].filter(Boolean).join(' ').toLowerCase();
+  return [item.description, item.notes, item.categoryName, item.subcategoryName, item.primary?.accountName, item.counter?.accountName].filter(Boolean).join(' ').toLowerCase();
 }
 
 function absAmount(item: TransactionListItem): number {
@@ -20,6 +20,7 @@ export function matchesFilters(item: TransactionListItem, filters: TransactionFi
   const plan = planListQuery(filters, 0);
   if (plan.kinds && !plan.kinds.includes(item.kind)) return false;
   if (plan.categoryId && item.categoryId !== plan.categoryId) return false;
+  if (plan.subcategoryId && item.subcategoryId !== plan.subcategoryId) return false;
   if (plan.from && item.occurredOn < plan.from) return false;
   if (plan.to && item.occurredOn > plan.to) return false;
   if (plan.search && !plan.search.split(' ').every((word) => searchTextOf(item).includes(word))) return false;

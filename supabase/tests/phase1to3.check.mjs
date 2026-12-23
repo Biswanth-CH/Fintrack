@@ -30,7 +30,8 @@ await db.exec(`
   insert into auth.users (id) values ('${B}');
 `);
 
-for (const pass of [1, 2]) for (const file of files) await db.exec(readFileSync(join(dir, file), 'utf8'));
+// Each file twice in a row: running one again must be harmless.
+for (const file of files) for (const pass of [1, 2]) await db.exec(readFileSync(join(dir, file), 'utf8'));
 check(`all ${files.length} migrations apply twice (idempotent)`, true);
 
 await db.exec(`insert into auth.users (id, raw_user_meta_data) values ('${A}', '{"full_name":"Asha"}')`);

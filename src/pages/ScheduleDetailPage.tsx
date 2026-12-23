@@ -13,6 +13,7 @@ import { SkeletonBlock, SkeletonRows } from '../components/ui/Skeleton';
 import { todayKey } from '../domain/ledger';
 import { FREQUENCY_LABEL, upcomingRuns } from '../domain/plans';
 import { useCardMorph } from '../hooks/useCardMorph';
+import { useSubcategoryName } from '../hooks/useSubcategories';
 import { useCloudQuery } from '../hooks/useCloudQuery';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
@@ -27,6 +28,7 @@ export function ScheduleDetailPage({ id, navigate, goBack }: PageProps & { id: s
   const status = useFinance((s) => s.status);
   const account = useFinance((s) => s.accounts.find((a) => a.id === schedule?.accountId));
   const category = useFinance((s) => s.categories.find((c) => c.id === schedule?.categoryId));
+  const subcategory = useSubcategoryName(schedule?.subcategoryId);
   const goal = useFinance((s) => s.goals.find((g) => g.id === schedule?.goalId));
   const runs = useCloudQuery(`runs:${id}`, () => listRuns(id));
   const [editing, setEditing] = useState(false);
@@ -64,6 +66,7 @@ export function ScheduleDetailPage({ id, navigate, goBack }: PageProps & { id: s
     ['Ends', schedule.endOn ? formatDay(schedule.endOn, today) : 'Never'],
     [schedule.kind === 'income' ? 'Paid into' : 'Paid from', account?.name ?? 'Removed account'],
     ['Category', category?.name ?? '—'],
+    ...(subcategory ? [['Subcategory', subcategory] as [string, string]] : []),
     schedule.status === 'active' && schedule.nextRunOn ? ['Next run', formatDay(schedule.nextRunOn, today)] : ['Status', scheduleStatusText(schedule)],
     ['Time zone', schedule.timeZone],
   ];

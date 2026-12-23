@@ -1,92 +1,34 @@
-import { useMemo, useState } from 'react';
-import { ChartColumn, ChartPie } from 'lucide-react';
-import { topSlices, type BreakdownItem } from '../../domain/analytics';
+import { useMemo } from 'react';
+import type { BreakdownItem, PeriodRange } from '../../domain/analytics';
+import type { SearchFilters } from '../../domain/customQuery';
 import { formatPercent } from '../../domain/plans';
-import { toggleId } from '../../domain/uiPreferences';
-import { updateUiPreferences, useUiPreferences } from '../../store/uiPreferencesStore';
-import { useFinance } from '../../store/financeStore';
-import { formatMoney } from '../../utils/money';
-import { byAge, greenSlices, SLICE_COLORS, sliceColors } from '../../utils/sliceColors';
-import { CategoryBadge } from '../finance/icons';
-import { Segmented } from '../motion/PillBar';
-import { amountLength } from './BarChart';
-import { SwipeHint } from '../SwipeHint';
+import { chartKind } from '../../domain/uiPreferences';
+import { useUiPreferences } from '../../store/uiPreferencesStore';
+import { CategoryPlot } from './CategoryPlot';
 import { ChartFrame } from './ChartFrame';
-import { DonutChart } from './DonutChart';
+import { ChartKindSwitch } from './ChartKindSwitch';
+import { moneyScale } from './scale';
 
-const PLOT = 170;
-const CHART_KINDS = [
-  { value: 'bar', label: <><ChartColumn size={17} aria-hidden="true" /> <span className="visually-hidden">Bars</span></> },
-  { value: 'pie', label: <><ChartPie size={17} aria-hidden="true" /> <span className="visually-hidden">Pie</span></> },
-] as const;
-
-/**
- * Totals by category, largest first. Bars are the default: the amount runs up the bar when it fits
- * and stands on top of it when it doesn't. Many categories scroll sideways instead of shrinking.
- * All bars share one colour: green for income, red for expense. A pie gives each expense its own colour
- * and income shades of green.
- */
-export function CategoryChart({ id, title, items, currency, emptyText, noun, green = false }: { /** Its card, which remembers bars or pie. */ id: string; green?: boolean; title: string; items: BreakdownItem[]; currency: string; emptyText: string; /** "spending" or "income", for the share of the bar touched. */ noun: string }) {
-  const kind = useUiPreferences((p) => p.pieCharts.includes(id)) ? 'pie' : 'bar';
-  const [picked, setPicked] = useState<string | null>(null);
-  const categories = useFinance((s) => s.categories);
-  const order = useMemo(() => byAge(categories), [categories]);
-  const slices = topSlices(items, SLICE_COLORS - 1);
-  const colors = green ? greenSlices(slices.map((slice) => slice.key)) : sliceColors(slices.map((slice) => slice.key), order);
-  const bar = green ? 1 : 2;
-  const largest = items[0]?.totalMinor ?? 0;
-  const chosen = items.find((item) => item.key === picked);
+/** Totals by category as bars (the default), a line or a pie, remembered for each card. */
+export function CategoryChart({ id, title, items, currency, emptyText, noun, range, green = false }: { /** The period the items are of. */ range: Pick<PeriodRange, 'from' | 'to'>; /** Its card, which remembers how it is drawn. */ id: string; green?: boolean; title: string; items: BreakdownItem[]; currency: string; emptyText: string; /** "spending" or "income", for the share of the bar touched. */ noun: string }) {
+  const kind = useUiPreferences((p) => chartKind(p, id));
+  const scale = moneyScale(currency);
+  const { from, to } = range;
+  const measure = green ? 'income' : 'expense';
+  const details = useMemo(() => {
+    const filters: SearchFilters = { type: [measure], ...(from || to ? { date: [{ from, to }] } : {}) };
+    return { filters, measure } as const;
+  }, [from, to, measure]);
   return (
     <ChartFrame
       title={title}
       hasData={items.length > 0}
       emptyText={emptyText}
       columns={['Category', 'Amount', 'Share']}
-      rows={items.map((item) => ({ key: item.key, cells: [item.label, formatMoney(item.totalMinor, currency), formatPercent(item.shareBasisPoints)] }))}
-      corner={
-        <Segmented
-          className="segmented--compact chart-switch"
-          label="Chart type"
-          testPrefix="chart-"
-          value={kind}
-          onChange={(next) => updateUiPreferences((p) => ({ pieCharts: toggleId(p.pieCharts, id, next === 'pie') }))}
-          options={CHART_KINDS}
-        />
-      }
+      rows={items.map((item) => ({ key: item.key, cells: [item.label, scale.full(item.totalMinor), formatPercent(item.shareBasisPoints)] }))}
+      corner={<ChartKindSwitch id={id} value={kind} kinds={['bar', 'line', 'pie']} />}
     >
-      {kind === 'pie' ? (
-        <DonutChart label={title} currency={currency} slices={slices.map((item, index) => ({ ...item, colorVar: colors[index] ?? '--series-other' }))} />
-      ) : (
-        <>
-          <div className={`category-bars${chosen ? ' has-pick' : ''}`} data-gesture="" role="list" aria-label={title} data-testid="category-bars">
-            {items.map((item, index) => {
-              const amount = formatMoney(item.totalMinor, currency);
-              const height = Math.max(4, (item.totalMinor / largest) * PLOT);
-              const inside = height >= amountLength(amount, 7);
-              return (
-                <div key={item.key} role="listitem" className="category-bars__slot">
-                  <button type="button" className={`category-bars__column${picked === item.key ? ' is-picked' : ''}`} onClick={() => setPicked((current) => (current === item.key ? null : item.key))} aria-pressed={picked === item.key} aria-label={`${item.label}: ${amount}, ${formatPercent(item.shareBasisPoints)}`} data-testid="category-bar">
-                    <span className="category-bars__plot" style={{ height: PLOT }}>
-                      {!inside && <span className="category-bars__amount">{amount}</span>}
-                      <span className="category-bars__bar" style={{ height, ['--bar' as string]: `var(--series-${bar})`, ['--bar-ink' as string]: `var(--series-ink-${bar})`, animationDelay: `${Math.min(index * 30, 240)}ms` }}>
-                        {inside && <span className="category-bars__amount">{amount}</span>}
-                      </span>
-                    </span>
-                    <span className="category-bars__label">
-                      <CategoryBadge icon={item.icon} size={17} />
-                      <span>{item.label}</span>
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          {items.length > 5 && <SwipeHint>Swipe the bars for more categories</SwipeHint>}
-          <p className="chart__readout" role="status">
-            {chosen && `${chosen.label} is ${formatPercent(chosen.shareBasisPoints)} of this ${noun}.`}
-          </p>
-        </>
-      )}
+      <CategoryPlot kind={kind} title={title} items={items} scale={scale} tone={measure} whole={`this ${noun}`} icons details={details} />
     </ChartFrame>
   );
 }

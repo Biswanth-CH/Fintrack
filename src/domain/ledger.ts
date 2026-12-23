@@ -113,6 +113,8 @@ export interface ValidEntry {
   paymentMethod: PaymentMethod | null;
   accountId: string;
   categoryId: string | null;
+  /** Left out: the transaction keeps what it has. */
+  subcategoryId?: string | null;
   notes: string;
 }
 
