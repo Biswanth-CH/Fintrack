@@ -4,10 +4,13 @@ import {
   canChangeCurrency,
   canRemoveAccount,
   defaultAccountFor,
+  defaultPaymentMethod,
+  inPaymentOrder,
   eligibleAccounts,
   entryEffect,
   impliedRate,
   monthRange,
+  onlyHasCash,
   totalInBase,
   validateEntry,
   validateTransfer,
@@ -43,14 +46,14 @@ describe('payment methods choose eligible accounts', () => {
     expect(defaultAccountFor('cash', accounts, 'bank')?.id).toBe('cash');
   });
   it('Bank and UPI are one choice, and older entries of either kind read the same', () => {
-    expect(PAYMENT_METHODS.map((each) => each.value)).toEqual(['cash', 'upi', 'credit_card']);
+    expect(PAYMENT_METHODS.map((each) => each.value)).toEqual(['upi', 'credit_card', 'cash']);
     expect(paymentLabel('bank')).toBe(paymentLabel('upi'));
     expect(paymentChoice('bank')).toBe('upi');
     expect(paymentChoice(null)).toBeNull();
   });
 
   it('UPI offers bank and wallet accounts, never cash or archived ones', () => {
-    expect(eligibleAccounts('upi', accounts).map((a) => a.id)).toEqual(['bank', 'wallet', 'usd']);
+    expect(eligibleAccounts('upi', accounts).map((a) => a.id)).toEqual(['bank', 'usd', 'wallet']);
     expect(defaultAccountFor('upi', accounts, 'wallet')?.id).toBe('wallet');
     expect(defaultAccountFor('upi', accounts, 'cash')?.id).toBe('bank');
   });
@@ -177,5 +180,27 @@ describe('history queries', () => {
   it('month ranges handle month lengths', () => {
     expect(monthRange('2028-02-10')).toEqual({ from: '2028-02-01', to: '2028-02-29' });
     expect(monthRange('2026-12-20')).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+  });
+});
+
+describe('what a new transaction starts with', () => {
+  const card: AccountWithBalance = { ...bank, id: 'card', name: 'Card', kind: 'credit_card' };
+  it('is Bank, else the next one the person has', () => {
+    expect(defaultPaymentMethod('expense', [cash, card, bank])).toBe('upi');
+    expect(defaultPaymentMethod('expense', [cash, card])).toBe('credit_card');
+    expect(defaultPaymentMethod('income', [cash, card])).toBe('cash');
+    expect(defaultPaymentMethod('expense', [cash, { ...bank, archivedAt: 'x' }])).toBe('cash');
+    expect(defaultPaymentMethod('expense', [])).toBe('cash');
+    expect(inPaymentOrder([cash, card, wallet, bank]).map((each) => each.id)).toEqual(['bank', 'wallet', 'card', 'cash']);
+  });
+});
+
+describe('someone who just started', () => {
+  it('has nothing but cash', () => {
+    expect(onlyHasCash([cash])).toBe(true);
+    expect(onlyHasCash([])).toBe(false); // not loaded yet
+    expect(onlyHasCash([cash, bank])).toBe(false);
+    expect(onlyHasCash([cash, { ...bank, archivedAt: 'x' }])).toBe(false);
+    expect(onlyHasCash([cash, { ...bank, kind: 'credit_card' }])).toBe(false);
   });
 });

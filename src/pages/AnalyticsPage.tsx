@@ -18,6 +18,7 @@ import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
 import { breakdown, changeBasisPoints, rowsOfDay, summarize, timeSeries, type PeriodChoice, type PeriodRange, type SeriesPoint } from '../domain/analytics';
 import { isValidDateKey, monthRange, todayKey } from '../domain/ledger';
 import { formatPercent } from '../domain/plans';
+import { useGoals } from '../hooks/useGoals';
 import { useBudgets } from '../hooks/useBudgets';
 import { useCloudQuery } from '../hooks/useCloudQuery';
 import { periodQuery, previousQuery, recentQuery, trendQuery } from '../store/analyticsQueries';
@@ -91,7 +92,7 @@ const VIEW_TABS = ANALYTICS_VIEWS.map((value) => ({ value, label: VIEW_LABEL[val
 export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsView }) {
   const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
   const rates = useFinance((s) => s.rates);
-  const goals = useFinance((s) => s.goals);
+  const goals = useGoals();
   const { lines, overview: budgetTotals } = useBudgets();
   const today = todayKey();
   const [choice, setChoice] = useState<PeriodChoice>({ kind: 'month' });

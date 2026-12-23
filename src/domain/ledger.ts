@@ -15,6 +15,11 @@ export interface AccountWithBalance extends Account {
   entryCount: number;
 }
 
+/** Someone who just started: nothing but the cash account everyone gets. False while nothing is loaded. */
+export function onlyHasCash(accounts: readonly AccountWithBalance[]): boolean {
+  return accounts.length > 0 && accounts.every((account) => account.kind === 'cash');
+}
+
 /* ---------- Payment methods ---------- */
 
 /**
@@ -22,9 +27,9 @@ export interface AccountWithBalance extends Account {
  * 'upi' (which the database allows for bank and wallet accounts). Older entries saved as 'bank' read the same.
  */
 export const PAYMENT_METHODS: readonly { value: PaymentMethod; label: string }[] = [
-  { value: 'cash', label: 'Cash' },
   { value: 'upi', label: 'Bank / UPI' },
   { value: 'credit_card', label: 'Credit Card' },
+  { value: 'cash', label: 'Cash' },
 ];
 
 /** The choice a saved method belongs to. */
@@ -55,12 +60,24 @@ export function isPaymentMethodAvailable(method: PaymentMethod, kind: CategoryKi
   return !(method === 'credit_card' && kind === 'income');
 }
 
-/** Active accounts that can be used with `method`, default Cash first. */
+const KIND_ORDER: readonly AccountKind[] = ['bank', 'wallet', 'credit_card', 'cash'];
+
+/** Accounts in the order of the payment methods: banks first, cash last. Otherwise as they were. */
+export function inPaymentOrder<T extends Account>(accounts: readonly T[]): T[] {
+  return [...accounts].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+}
+
+/** What a new transaction starts with: the first method the person has an account for. */
+export function defaultPaymentMethod(kind: CategoryKind, accounts: readonly Account[]): PaymentMethod {
+  return PAYMENT_METHODS.find(({ value }) => isPaymentMethodAvailable(value, kind) && eligibleAccounts(value, accounts).length > 0)?.value ?? 'cash';
+}
+
+/** Active accounts that can be used with `method`: banks before wallets, default Cash first. */
 export function eligibleAccounts<T extends Account>(method: PaymentMethod, accounts: readonly T[]): T[] {
   const kinds = accountKindsFor(method);
   return accounts
     .filter((account) => account.archivedAt === null && kinds.includes(account.kind))
-    .sort((a, b) => Number(b.isDefaultCash) - Number(a.isDefaultCash) || a.name.localeCompare(b.name));
+    .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || Number(b.isDefaultCash) - Number(a.isDefaultCash) || a.name.localeCompare(b.name));
 }
 
 /**

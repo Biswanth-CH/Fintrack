@@ -16,6 +16,7 @@ export type StackedRoute =
   | { name: 'notification-settings' }
   | { name: 'theme' }
   | { name: 'security' }
+  | { name: 'login' }
   | { name: 'feedback' }
   | { name: 'accounts' }
   | { name: 'account-new' }

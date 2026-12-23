@@ -1,8 +1,7 @@
-import { Trophy } from 'lucide-react';
+import { Link2, Trophy } from 'lucide-react';
 import { todayKey } from '../../domain/ledger';
-import { formatPercent, goalProgress } from '../../domain/plans';
+import { formatPercent, goalProgress, type ShownGoal } from '../../domain/plans';
 import { useCardMorph } from '../../hooks/useCardMorph';
-import type { SavingsGoal } from '../../types/finance';
 import { useBalanceText } from '../../hooks/useBalanceText';
 import { formatMoney } from '../../utils/money';
 import { formatDay } from './format';
@@ -16,7 +15,7 @@ export function dueText(daysLeft: number | null, dueOn: string | null): string {
 }
 
 /** Goal summary: a progress ring, then name, saved of target, what is left and the due date. */
-export function GoalCard({ goal, onOpen }: { goal: SavingsGoal; onOpen: () => void }) {
+export function GoalCard({ goal, onOpen }: { goal: ShownGoal; onOpen: () => void }) {
   const { balance } = useBalanceText();
   const progress = goalProgress(goal, todayKey());
   const ref = useCardMorph<HTMLButtonElement>(`goal:${goal.id}`);
@@ -30,8 +29,13 @@ export function GoalCard({ goal, onOpen }: { goal: SavingsGoal; onOpen: () => vo
         <span className="goal-card__value">
           {balance(goal.savedMinor, goal.currency)} <span className="goal-card__meta">of {formatMoney(goal.targetMinor, goal.currency)}</span>
         </span>
-        <span className="goal-card__meta">{progress.achieved ? 'Goal reached' : `${formatMoney(progress.remainingMinor, goal.currency)} to go`}</span>
-        <span className="goal-card__meta">{dueText(progress.daysLeft, goal.dueOn)}</span>
+        <span className="goal-card__meta">{progress.achieved ? 'Goal reached' : `${balance(progress.remainingMinor, goal.currency)} to go`}</span>
+        {goal.follows && (
+          <span className="goal-card__meta goal-card__link">
+            <Link2 size={14} aria-hidden="true" /> {goal.follows.name}
+          </span>
+        )}
+        {(goal.dueOn || !goal.follows) && <span className="goal-card__meta">{dueText(progress.daysLeft, goal.dueOn)}</span>}
       </span>
     </button>
   );

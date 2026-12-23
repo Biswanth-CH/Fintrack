@@ -12,6 +12,8 @@ interface BottomNavProps {
   onSelect: (tab: NavTabId) => void;
   /** The Profile tab was pressed and held. */
   onHoldProfile: () => void;
+  /** The Profile tab was tapped twice. True when that did something, so the second tap is not one of its own. */
+  onDoubleTapProfile: () => boolean;
 }
 
 const LABEL: Record<NavTabId, string> = {
@@ -29,6 +31,8 @@ const TRACK_INSET = 5;
 /** How long Profile is held before it opens the logins, and how far the finger may drift meanwhile. */
 const HOLD_MS = 450;
 const HOLD_DRIFT = 10;
+/** Two taps on Profile this close together are a double tap. */
+const DOUBLE_TAP_MS = 350;
 /** A quick tap still shows the bar growing. */
 const TOUCH_MIN_MS = 140;
 
@@ -47,10 +51,11 @@ interface DragState {
  * Floating Liquid Glass tab bar (reused from GymTrack; five FinTrack tabs, Add in the centre). Tap a tab, or press anywhere on the bar and slide: the glass pill
  * follows the finger 1:1 (no React render per frame), stretches with the speed of the slide,
  * lights up the tab under it, and when the finger lifts it springs onto the nearest tab and
- * opens it. The bar is a little larger while it is touched. Holding Profile offers the other logins.
+ * opens it. The bar is a little larger while it is touched. Holding Profile offers the other logins,
+ * tapping it twice opens the next one. The first of the two opens Profile at once.
  * Keyboard and screen readers use the tabs as normal buttons.
  */
-export function BottomNav({ page, activeTab, onSelect, onHoldProfile }: BottomNavProps) {
+export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTapProfile }: BottomNavProps) {
   const barRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const drag = useRef<DragState | null>(null);
@@ -68,6 +73,7 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile }: BottomNa
   const holdTimer = useRef(0);
   /** This press has already opened the logins: letting go does nothing more. */
   const held = useRef(false);
+  const profileTap = useRef(-Infinity);
   /** The tab the finger went down on. The bar grows under it, so the finger can lift over the next one. */
   const pressed = useRef<NavTabId | null>(null);
   const tabs = NAV_TABS;
@@ -129,6 +135,14 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile }: BottomNa
     if (tab !== active) haptic('tap');
     else scrollAppToTop(); // tapping the open tab returns to the top
     onSelect(tab);
+  };
+
+  const tap = (tab: NavTabId) => {
+    const now = performance.now();
+    const twice = tab === 'profile' && now - profileTap.current < DOUBLE_TAP_MS;
+    profileTap.current = tab === 'profile' && !twice ? now : -Infinity;
+    if (twice && onDoubleTapProfile()) haptic('tap');
+    else select(tab);
   };
 
   const track = () => {
@@ -289,7 +303,7 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile }: BottomNa
           if (!tab && !suppressClick.current) return;
           event.preventDefault();
           event.stopPropagation();
-          if (tab && !held.current && !suppressClick.current) select(tab);
+          if (tab && !held.current && !suppressClick.current) tap(tab);
         }}
         onContextMenu={(event) => event.preventDefault()}
         data-active-index={activeIndex}

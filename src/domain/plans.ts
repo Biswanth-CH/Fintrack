@@ -80,11 +80,13 @@ export interface BudgetLine {
   missingCurrencies: CurrencyCode[];
   /** Only on a group: the categories that share the limit. */
   members?: Category[];
+  /** Only on a category with its own budget inside a group. The group's limit already covers it in totals. */
+  within?: { id: string; name: string };
 }
 
 /**
- * Joins the lines of grouped categories into one line with the group's own limit. A member's own
- * budget is left as it is and counts again once the group is gone.
+ * Joins the lines of grouped categories into one line with the group's own limit. A member with its
+ * own budget keeps its line as well, marked `within`, so its spending counts towards both.
  */
 function joinGroups(lines: readonly BudgetLine[], groups: readonly GroupLimit[], monthRows: readonly SummaryRow[], rates: readonly RateQuote[]): BudgetLine[] {
   const grouped = new Set<string>();
@@ -109,7 +111,10 @@ function joinGroups(lines: readonly BudgetLine[], groups: readonly GroupLimit[],
       },
     ];
   });
-  return [...joined, ...lines.filter((line) => !grouped.has(line.category.id))];
+  const own = groups.flatMap((group) =>
+    lines.filter((line) => line.budget !== null && group.categoryIds.includes(line.category.id)).map((line) => ({ ...line, within: { id: group.id, name: group.name } })),
+  );
+  return [...joined, ...lines.filter((line) => !grouped.has(line.category.id)), ...own];
 }
 
 function usedShare(spentMinor: MinorUnits, limitMinor: MinorUnits | null): number {
@@ -151,8 +156,10 @@ export function budgetLines(
         missingCurrencies: [...new Set([...spent.missingCurrencies, ...(income?.missingCurrencies ?? [])])].sort(),
       };
     });
-  return joinGroups(lines, groups, monthRows, rates)
+  const sorted = joinGroups(lines, groups, monthRows, rates)
     .sort((a, b) => Number(b.limitMinor !== null) - Number(a.limitMinor !== null) || b.spentMinor - a.spentMinor || a.category.name.localeCompare(b.category.name));
+  // What has its own budget inside a group comes right after that group.
+  return sorted.filter((line) => !line.within).flatMap((line) => [line, ...sorted.filter((each) => each.within?.id === line.category.id)]);
 }
 
 export interface BudgetOverview {
@@ -164,9 +171,12 @@ export interface BudgetOverview {
   missingCurrencies: CurrencyCode[];
 }
 
-/** Month totals in the base currency: income, total allocated, spent in budgeted categories, remaining. */
+/**
+ * Month totals in the base currency: income, total allocated, spent in budgeted categories, remaining.
+ * Everything counts once: a budget inside a group is part of that group's limit.
+ */
 export function budgetOverview(lines: readonly BudgetLine[], monthRows: readonly SummaryRow[], baseCurrency: CurrencyCode, rates: readonly RateQuote[]): BudgetOverview {
-  const budgeted = lines.filter((line) => line.limitMinor !== null);
+  const budgeted = lines.filter((line) => line.limitMinor !== null && !line.within);
   const income = sumInCurrency(monthRows.filter((row) => row.kind === 'income'), baseCurrency, rates);
   const allocated = sumInCurrency(budgeted.map((line) => ({ totalMinor: line.limitMinor ?? 0, currency: line.currency })), baseCurrency, rates);
   const spent = sumInCurrency(budgeted.map((line) => ({ totalMinor: line.spentMinor, currency: line.currency })), baseCurrency, rates);
@@ -181,6 +191,44 @@ export function budgetOverview(lines: readonly BudgetLine[], monthRows: readonly
 }
 
 /* ---------- Goals ---------- */
+
+/** A goal as every screen shows it. */
+export interface ShownGoal extends SavingsGoal {
+  /** The account whose balance is the saved amount, or null when money is added by hand. */
+  follows: AccountWithBalance | null;
+  /** What was added by hand. Kept while the goal follows an account, and shown again without it. */
+  byHandMinor: MinorUnits;
+}
+
+/** Why a goal can't follow this account, or null when it can. Credit cards hold no savings. */
+export function followProblem(account: AccountWithBalance, goalId: string | null, currency: CurrencyCode, goals: readonly ShownGoal[]): string | null {
+  const other = goals.find((goal) => goal.id !== goalId && goal.follows?.id === account.id);
+  if (other) return `${other.name} already follows this account`;
+  if (account.currency !== currency) return `This account is in ${account.currency}, the goal in ${currency}`;
+  return account.kind === 'credit_card' || account.archivedAt !== null ? 'This account can’t be followed' : null;
+}
+
+/**
+ * Gives goals that follow an account its balance as their saved amount, worked out here and never
+ * stored. One goal per account, so no money counts twice. Without a usable account (removed, other
+ * currency) a goal goes back to what was added by hand.
+ */
+export function followGoals(goals: readonly SavingsGoal[], accounts: readonly AccountWithBalance[], followingIds: readonly string[]): ShownGoal[] {
+  const shown: ShownGoal[] = [];
+  for (const goal of goals) {
+    const account = followingIds.includes(goal.id) ? accounts.find((each) => each.id === goal.accountId) : undefined;
+    const follows = account && followProblem(account, goal.id, goal.currency, shown) === null ? account : null;
+    shown.push({ ...goal, byHandMinor: goal.savedMinor, follows, savedMinor: follows ? Math.max(0, follows.balanceMinor) : goal.savedMinor });
+  }
+  return shown;
+}
+
+/** Which goals have just reached their target, and the list to remember so each time is celebrated once. */
+export function goalCheers(goals: readonly ShownGoal[], cheeredIds: readonly string[]): { reached: ShownGoal[]; cheeredIds: string[] } {
+  const full = goals.filter((goal) => goal.follows && goal.savedMinor >= goal.targetMinor);
+  const reached = full.filter((goal) => !cheeredIds.includes(goal.id));
+  return { reached, cheeredIds: [...cheeredIds.filter((id) => full.some((goal) => goal.id === id)), ...reached.map((goal) => goal.id)] };
+}
 
 export interface GoalProgress {
   savedMinor: MinorUnits;

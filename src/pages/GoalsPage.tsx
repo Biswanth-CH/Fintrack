@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Pencil, PiggyBank, Plus, Target, Trash2 } from 'lucide-react';
-import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Check, Pencil, PiggyBank, Plus, Target, Trash2 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
+import { ClearGoalDialog } from '../components/finance/ClearGoalDialog';
 import { ContributionModal } from '../components/finance/ContributionModal';
 import { CardHead } from '../components/finance/CardHead';
 import { GoalCard } from '../components/finance/GoalCard';
@@ -12,17 +12,15 @@ import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow } from '../components/motion/SwipeRow';
 import { goalsOverview } from '../domain/plans';
 import { useCardMorph } from '../hooks/useCardMorph';
-import { newId } from '../lib/ids';
-import { errorMessage } from '../services/cloud/cloudErrors';
-import { deleteGoal, useFinance } from '../store/financeStore';
-import { showToast } from '../store/toastStore';
+import { useGoals } from '../hooks/useGoals';
+import { useFinance } from '../store/financeStore';
 import { useBalanceText } from '../hooks/useBalanceText';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
 
 /** Manage savings goals. Swipe a goal for quick actions, tap it for its history. */
 export function GoalsPage({ navigate, goBack }: PageProps) {
-  const goals = useFinance((s) => s.goals);
+  const goals = useGoals();
   const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
   const rates = useFinance((s) => s.rates);
   const overview = useMemo(() => goalsOverview(goals, base, rates.quotes), [goals, base, rates]);
@@ -78,17 +76,24 @@ export function GoalsPage({ navigate, goBack }: PageProps) {
             },
             ...goals.map((goal) => ({
               id: `goal:${goal.id}`, title: goal.name, content: (
+                <>
                 <SwipeRow
                   className="swipe-row--card"
                   testId="goal-swipe"
                   actions={[
-                    { label: 'Save', icon: PiggyBank, tone: 'brand', onPress: () => setTarget({ id: goal.id, action: 'save' }) },
+                    ...(goal.follows ? [] : [{ label: 'Save', icon: PiggyBank, tone: 'brand' as const, onPress: () => setTarget({ id: goal.id, action: 'save' }) }]),
                     { label: 'Edit', icon: Pencil, onPress: () => setTarget({ id: goal.id, action: 'edit' }) },
-                    { label: 'Delete', icon: Trash2, tone: 'danger', onPress: () => setTarget({ id: goal.id, action: 'delete' }) },
+                    { label: goal.savedMinor >= goal.targetMinor ? 'Clear' : 'Delete', icon: Trash2, tone: 'danger', onPress: () => setTarget({ id: goal.id, action: 'delete' }) },
                   ]}
                 >
                   <GoalCard goal={goal} onOpen={() => navigate({ name: 'goal', id: goal.id })} />
                 </SwipeRow>
+                {goal.savedMinor >= goal.targetMinor && (
+                  <button type="button" className="button button--primary button--small goal-clear" onClick={() => setTarget({ id: goal.id, action: 'delete' })} aria-label={`Clear ${goal.name}`} data-testid="clear-goal">
+                    <Check size={16} aria-hidden="true" /> Clear goal
+                  </button>
+                )}
+                </>
               )
             })),
           ]}
@@ -100,21 +105,7 @@ export function GoalsPage({ navigate, goBack }: PageProps) {
         <>
           <GoalModal isOpen={target?.action === 'edit'} goal={chosen} onClose={close} />
           <ContributionModal isOpen={target?.action === 'save'} goal={chosen} onClose={close} />
-          <ConfirmDialog
-            isOpen={target?.action === 'delete'}
-            title={`Delete ${chosen.name}?`}
-            description="Your transactions stay."
-            confirmLabel="Delete goal"
-            destructive
-            onCancel={close}
-            onConfirm={() => {
-              close();
-              deleteGoal(chosen.id, newId()).then(
-                () => showToast('Goal deleted'),
-                (cause: unknown) => showToast(errorMessage(cause), 'error'),
-              );
-            }}
-          />
+          <ClearGoalDialog goal={chosen} isOpen={target?.action === 'delete'} onClose={close} />
         </>
       )}
     </div>

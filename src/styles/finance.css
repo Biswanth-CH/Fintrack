@@ -898,6 +898,10 @@ button.choice-row:hover {
   border-bottom: 0;
 }
 
+.list--swipe .swipe-row__surface > .budget-card--within {
+  padding-left: calc(var(--space-4) + var(--space-5));
+}
+
 .budget-card__head {
   display: flex;
   align-items: center;
@@ -1011,6 +1015,17 @@ button.choice-row:hover {
   gap: 4px;
   min-width: 0;
   font-weight: 650;
+}
+
+.goal-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.goal-clear {
+  width: 100%;
+  margin-top: var(--space-2);
 }
 
 .goal-card__percent {

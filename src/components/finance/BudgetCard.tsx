@@ -36,12 +36,13 @@ export function BudgetCard({ line, monthIncomeMinor, onEdit, onEditCategory, onO
     return { items: items.slice(0, PAGE_SIZE) };
   });
   return (
-    <article className={`budget-card budget-card--${line.status}`} data-testid="budget-card">
+    <article className={`budget-card budget-card--${line.status}${line.within ? ' budget-card--within' : ''}`} data-testid="budget-card">
       <button type="button" className="budget-card__head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <CategoryBadge icon={category.icon} />
         <span className="budget-card__text">
           <span className="budget-card__name">{category.name}</span>
           {members && <span className="budget-card__members">{members.map((member) => member.name).join(', ')}</span>}
+          {line.within && <span className="budget-card__members">Also in {line.within.name}</span>}
           <span className="budget-card__spent">{formatMoney(line.spentMinor, currency)}</span>
           <span className="budget-card__meta">{line.limitMinor === null ? 'spent, no limit' : `of ${formatMoney(line.limitMinor, currency)}`}</span>
         </span>

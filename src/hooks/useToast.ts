@@ -14,6 +14,8 @@ export interface ToastMessage {
   message: string;
   tone: ToastTone;
   action?: ToastAction;
+  /** Shown with their picture instead of an icon. */
+  person?: { name: string; email: string; photo?: string };
 }
 
 const TOAST_DURATION_MS = 2600;

@@ -66,6 +66,7 @@ async function run(forUser: string, pull: boolean): Promise<void> {
     const remote = await fetchPreferences(forUser);
     if (userId !== forUser) return;
     supported = remote.supported;
+    emit(state); // now known, see usePreferencesKnown
     if (!remote.supported) {
       setUnsaved(new Set());
       return;
@@ -97,6 +98,11 @@ export async function forgetSavedUiPreferences(forUser: string): Promise<void> {
   if (unsaved.size > 0) await syncUiPreferences({ pull: supported !== true });
   // Without the server table this device holds the only copy, so it stays for the next sign-in.
   if (supported && unsaved.size === 0) forgetUiPreferences(forUser);
+}
+
+/** Whether the settings from the person's other devices have arrived, so a choice made there is respected. */
+export function usePreferencesKnown(): boolean {
+  return useUiPreferences(() => supported !== null);
 }
 
 /** Selectors must return stored values (not new arrays/objects), as with useFinance. */

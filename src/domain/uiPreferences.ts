@@ -46,6 +46,10 @@ export type BudgetRows = number | 'all';
 export type CategorySort = 'smart' | 'manual';
 
 /** Screens whose cards can be moved and hidden. A detail screen has one layout for all its items. */
+/** Screens the app can open on: the tabs, then the sections behind them. */
+export const OPEN_SCREENS = ['home', 'analytics', 'add', 'transactions', 'profile', 'accounts', 'cards', 'budgets', 'goals', 'recurring'] as const;
+export type OpenScreen = (typeof OPEN_SCREENS)[number];
+
 export const CARD_SCREENS = ['home', 'analytics', 'accounts', 'account', 'cards', 'card', 'budgets', 'goals', 'goal', 'recurring', 'schedule', 'profile'] as const;
 export type CardScreen = (typeof CARD_SCREENS)[number];
 
@@ -68,7 +72,15 @@ export interface UiPreferences extends Record<CardScreen, CardLayout> {
   mutedTopics: NotificationTopic[];
   /** Shows dots instead of what accounts, cards and goals hold. */
   hideBalances: boolean;
+  /** Goals whose progress is the balance of the account they are linked to (domain/plans.ts, followGoals). */
+  followingGoalIds: string[];
+  /** Those of them whose reaching the target was celebrated, until they fall below it again. */
+  cheeredGoalIds: string[];
   homeBudgetRows: BudgetRows;
+  /** The screen the app opens on (utils/openingScreen.ts). */
+  openOn: OpenScreen;
+  /** Home no longer asks for a first account. */
+  firstAccountSkipped: boolean;
 }
 
 function layouts(read: (screen: CardScreen) => CardLayout): Record<CardScreen, CardLayout> {
@@ -87,7 +99,11 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   budgetGroups: [],
   mutedTopics: [],
   hideBalances: false,
+  followingGoalIds: [],
+  cheeredGoalIds: [],
   homeBudgetRows: 3,
+  openOn: 'home',
+  firstAccountSkipped: false,
 };
 
 export type PreferenceKey = keyof UiPreferences;
@@ -159,6 +175,15 @@ function budgetRows(value: unknown): BudgetRows {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_BUDGET_ROWS ? value : DEFAULT_UI_PREFERENCES.homeBudgetRows;
 }
 
+/** What is left of the settings once a category is gone. A group without categories goes too. */
+export function withoutCategory(preferences: UiPreferences, id: string): Partial<UiPreferences> {
+  return {
+    categoryOrder: preferences.categoryOrder.filter((each) => each !== id),
+    hiddenCategoryIds: preferences.hiddenCategoryIds.filter((each) => each !== id),
+    budgetGroups: preferences.budgetGroups.map((group) => ({ ...group, categoryIds: group.categoryIds.filter((each) => each !== id) })).filter((group) => group.categoryIds.length > 0),
+  };
+}
+
 /** Reads saved preferences of any age: unknown or damaged parts fall back to the default. */
 export function normalizeUiPreferences(value: unknown): UiPreferences {
   const source = (typeof value === 'object' && value !== null ? value : {}) as Partial<Record<keyof UiPreferences, unknown>>;
@@ -174,7 +199,11 @@ export function normalizeUiPreferences(value: unknown): UiPreferences {
     budgetGroups: normalizeBudgetGroups(source.budgetGroups),
     mutedTopics: NOTIFICATION_TOPICS.filter((topic) => ids(source.mutedTopics).includes(topic)),
     hideBalances: source.hideBalances === true,
+    followingGoalIds: ids(source.followingGoalIds),
+    cheeredGoalIds: ids(source.cheeredGoalIds),
     homeBudgetRows: budgetRows(source.homeBudgetRows),
+    openOn: OPEN_SCREENS.find((screen) => screen === source.openOn) ?? 'home',
+    firstAccountSkipped: source.firstAccountSkipped === true,
   };
 }
 

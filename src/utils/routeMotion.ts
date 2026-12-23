@@ -16,6 +16,7 @@ export function routeDepth(route: Route): number {
     case 'notification-settings':
     case 'theme':
     case 'security':
+    case 'login':
     case 'feedback':
     case 'accounts':
     case 'transaction':

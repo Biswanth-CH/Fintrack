@@ -1,5 +1,5 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
-import { getSupabase } from '../../lib/supabaseClient';
+import { getSupabase, throwawayClient } from '../../lib/supabaseClient';
 import { getAppUrl } from '../../lib/supabaseConfig';
 import { openLogin, parkCurrentLogin } from '../../lib/logins';
 import { CloudError, toCloudError } from './cloudErrors';
@@ -14,6 +14,9 @@ function friendlyAuthError(error: unknown, fallback: string): CloudError {
   if (/invalid login credentials/i.test(message)) return new CloudError('Incorrect email or password.', 'auth');
   if (/email not confirmed/i.test(message)) return new CloudError('Confirm your email first. Check your inbox for the link.', 'auth');
   if (/already registered|already exists/i.test(message)) return new CloudError('An account with this email already exists. Try signing in.', 'conflict');
+  const seconds = /after (\d+) second/i.exec(message)?.[1];
+  if (seconds) return new CloudError(`Wait ${seconds} seconds, then try again.`, 'auth');
+  if ((error as { code?: unknown })?.code === 'over_email_send_rate_limit' || /email rate limit/i.test(message)) return new CloudError('Too many emails were sent. Try again in an hour.', 'auth');
   if (/rate limit|too many/i.test(message)) return new CloudError('Too many attempts. Please wait a minute and try again.', 'auth');
   if (/password/i.test(message) && /least|weak|short/i.test(message)) return new CloudError(message, 'validation');
   return toCloudError(error, fallback);
@@ -45,14 +48,8 @@ export async function signUp(email: string, password: string, fullName = ''): Pr
 /**
  * Signs out THIS device; the person's other phones and browsers stay signed in. (supabase-js signs
  * out everywhere by default, which logged people out of devices they never touched.)
- * `everywhere` is for a changed password. If the server can't be reached for that, this device is
- * still signed out.
  */
-export async function signOut({ everywhere = false } = {}): Promise<void> {
-  if (everywhere) {
-    const { error } = await getSupabase().auth.signOut({ scope: 'global' });
-    if (!error) return;
-  }
+export async function signOut(): Promise<void> {
   const local = await getSupabase().auth.signOut({ scope: 'local' });
   if (local.error) throw friendlyAuthError(local.error, 'Could not sign out.');
 }
@@ -99,10 +96,36 @@ export async function updatePassword(password: string): Promise<void> {
   if (/session.*missing|not authenticated|jwt|expired/i.test(message) || error.status === 401 || error.status === 403) {
     throw new CloudError(RECOVERY_SESSION_EXPIRED_MESSAGE, 'auth');
   }
-  if (/different from the old|same.*password|should be different/i.test(message)) {
-    throw new CloudError('Choose a password that is different from your current one.', 'validation');
+  throw newPasswordError(error);
+}
+
+function newPasswordError(error: unknown): CloudError {
+  const message = String((error as { message?: unknown }).message ?? '');
+  if (/different from the old|same.*password|should be different/i.test(message)) return new CloudError('Choose a password that is different from your current one.', 'validation');
+  return friendlyAuthError(error, 'Could not update the password.');
+}
+
+export const WRONG_PASSWORD_MESSAGE = 'Your current password is wrong.';
+
+/**
+ * Changes the password of the login in use, which stays signed in. The current password is checked by
+ * signing in with it on the side, so it is checked whatever the project's settings are. Supabase signs
+ * out the person's other devices when a password changes.
+ */
+export async function changePassword(email: string, current: string, next: string): Promise<void> {
+  const check = throwawayClient().auth;
+  const { error: refused } = await check.signInWithPassword({ email, password: current });
+  if (refused) {
+    if (refused.code === 'invalid_credentials' || /invalid login credentials/i.test(refused.message)) throw new CloudError(WRONG_PASSWORD_MESSAGE, 'validation');
+    throw friendlyAuthError(refused, 'Could not check your password.');
   }
-  throw friendlyAuthError(error, 'Could not update the password.');
+  const { error } = await getSupabase().auth.updateUser({ password: next, current_password: current });
+  // Only the check is ended, not the login in use.
+  await check.signOut({ scope: 'local' }).catch(() => undefined);
+  if (!error) return;
+  if (error.code === 'current_password_invalid') throw new CloudError(WRONG_PASSWORD_MESSAGE, 'validation');
+  if (error.code === 'reauthentication_needed') throw new CloudError('You signed in too long ago for this. Use the email link below.', 'auth');
+  throw newPasswordError(error);
 }
 
 /* ---------- Password recovery callback handling ---------- */
@@ -112,7 +135,6 @@ export const RECOVERY_LINK_INVALID_MESSAGE =
 export const RECOVERY_SESSION_EXPIRED_MESSAGE = 'This link has expired. Request a new one.';
 export const RECOVERY_WRONG_BROWSER_MESSAGE =
   'That link was already used or opened in another browser. Try signing in, or request a new link here.';
-export const PASSWORD_UPDATED_MESSAGE = 'Password updated. Sign in with your new password.';
 
 /** What an auth redirect put in the URL. Never contains tokens beyond the one-time token hash. */
 export interface AuthRedirectInfo {

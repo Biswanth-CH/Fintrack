@@ -9,6 +9,9 @@ import {
   budgetStatus,
   cardSummary,
   firstIndexOnOrAfter,
+  followGoals,
+  followProblem,
+  goalCheers,
   goalProgress,
   goalsOverview,
   nextDueDate,
@@ -80,11 +83,51 @@ describe('budgets', () => {
     const rows = [row('expense', 300_000), row('expense', 200_000, { categoryId: 'bills' }), row('expense', 1_000, { categoryId: 'fun' })];
     const group = { id: 'g', name: 'Living', icon: '', categoryIds: ['food', 'bills'], currency: 'INR', limitMinor: 1_000_000 };
     const lines = budgetLines(categories, [fixed('food', 100_000), fixed('fun', 5_000)], rows, 'INR', rates, [group]);
-    expect(lines.map((l) => l.category.name)).toEqual(['Living', 'Fun']);
+    expect(lines.map((l) => l.category.name)).toEqual(['Living', 'Food', 'Fun']);
     expect(lines[0]).toMatchObject({ spentMinor: 500_000, limitMinor: 1_000_000, usedBasisPoints: 5_000, status: 'ok' });
     expect(budgetOverview(lines, rows, 'INR', rates)).toMatchObject({ allocatedMinor: 1_005_000, spentMinor: 501_000 });
+    // Food's own budget stands next to the group's and adds nothing to the totals.
+    expect(lines[1]).toMatchObject({ limitMinor: 100_000, spentMinor: 300_000, status: 'over', within: { id: 'g', name: 'Living' } });
+    // Without the group, or with Food taken out of it, that budget is still there.
+    expect(budgetLines(categories, [fixed('food', 100_000)], rows, 'INR', rates, []).find((l) => l.category.id === 'food')).toMatchObject({ limitMinor: 100_000, spentMinor: 300_000 });
+    expect(budgetOverview(budgetLines(categories, [fixed('food', 100_000)], rows, 'INR', rates, [{ ...group, categoryIds: ['bills', 'fun'] }]), rows, 'INR', rates)).toMatchObject({ allocatedMinor: 1_100_000, spentMinor: 501_000 });
     // Its categories are gone: the group shows nothing instead of an empty limit.
     expect(budgetLines([category('fun', 'Fun')], [], rows, 'INR', rates, [group])).toHaveLength(1);
+  });
+});
+
+describe('goals that follow an account', () => {
+  const account = (id: string, balanceMinor: number, more: object = {}) => ({ id, balanceMinor, currency: 'INR', kind: 'bank', archivedAt: null, ...more }) as AccountWithBalance;
+  const goal = (id: string, accountId: string | null, more: object = {}) => ({ id, name: id, accountId, currency: 'INR', targetMinor: 550_000, savedMinor: 20_000, dueOn: null, ...more }) as SavingsGoal;
+
+  it('goes up and down with the balance, never below nothing', () => {
+    const at = (balance: number) => followGoals([goal('trip', 'bank')], [account('bank', balance)], ['trip'])[0]!;
+    expect(goalProgress(at(500_000), '2026-12-23')).toMatchObject({ savedMinor: 500_000, remainingMinor: 50_000, achieved: false });
+    expect(goalProgress(at(400_000), '2026-12-23')).toMatchObject({ savedMinor: 400_000, remainingMinor: 150_000 });
+    expect(goalProgress(at(600_000), '2026-12-23')).toMatchObject({ percentBasisPoints: 10_000, remainingMinor: 0, achieved: true });
+    expect(goalProgress(at(-5_000), '2026-12-23')).toMatchObject({ savedMinor: 0, percentBasisPoints: 0 });
+    expect(at(500_000).byHandMinor).toBe(20_000);
+  });
+
+  it('keeps to what was added by hand without a usable account', () => {
+    const saved = (accounts: AccountWithBalance[], following = ['trip']) => followGoals([goal('trip', 'bank')], accounts, following)[0]!;
+    for (const shown of [saved([account('bank', 500_000)], []), saved([]), saved([account('bank', 500_000, { archivedAt: 'x' })]), saved([account('bank', 500_000, { currency: 'USD' })]), saved([account('bank', 500_000, { kind: 'credit_card' })])]) {
+      expect(shown).toMatchObject({ savedMinor: 20_000, follows: null });
+    }
+  });
+
+  it('lets one goal follow an account, so money counts once', () => {
+    const shown = followGoals([goal('trip', 'bank'), goal('car', 'bank')], [account('bank', 500_000)], ['trip', 'car']);
+    expect(shown.map((each) => each.savedMinor)).toEqual([500_000, 20_000]);
+    expect(followProblem(account('bank', 0), 'car', 'INR', shown)).toContain('trip');
+    expect(followProblem(account('bank', 0), 'trip', 'INR', shown)).toBeNull();
+  });
+
+  it('cheers once each time the target is reached', () => {
+    const at = (balance: number, cheered: string[]) => goalCheers(followGoals([goal('trip', 'bank')], [account('bank', balance)], ['trip']), cheered);
+    expect(at(600_000, [])).toMatchObject({ reached: [{ id: 'trip' }], cheeredIds: ['trip'] });
+    expect(at(700_000, ['trip'])).toEqual({ reached: [], cheeredIds: ['trip'] });
+    expect(at(400_000, ['trip'])).toEqual({ reached: [], cheeredIds: [] });
   });
 });
 

@@ -1,4 +1,5 @@
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import { ProfileAvatar } from './ProfileAvatar';
 import type { ToastMessage } from '../hooks/useToast';
 import { dismissToast } from '../store/toastStore';
 
@@ -11,7 +12,7 @@ export function Toast({ toast }: { toast: ToastMessage | null }) {
     <div className="toast-region" role="status" aria-live="polite">
       {toast && Icon && (
         <div key={toast.id} className={`toast toast--${toast.tone}`}>
-          <Icon size={18} aria-hidden="true" />
+          {toast.person ? <ProfileAvatar name={toast.person.name || toast.person.email} photoUrl={toast.person.photo} size={24} /> : <Icon size={18} aria-hidden="true" />}
           <span>{toast.message}</span>
           {toast.action && (
             <button

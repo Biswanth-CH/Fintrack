@@ -3,7 +3,9 @@ import { ArrowLeftRight, CreditCard, type LucideIcon, TrendingDown, TrendingUp, 
 import { EmptyAction, EmptyNote } from '../EmptyNote';
 import {
   defaultAccountFor,
+  defaultPaymentMethod,
   eligibleAccounts,
+  inPaymentOrder,
   impliedRate,
   isPaymentMethodAvailable,
   paymentChoice,
@@ -94,8 +96,9 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
   const [receivedText, setReceivedText] = useState(item?.counter ? toDecimalString(item.counter.amountMinor, item.counter.currency) : '');
   const [description, setDescription] = useState(item ? item.description : (draft?.description ?? ''));
   const [occurredOn, setOccurredOn] = useState(item?.occurredOn ?? draft?.occurredOn ?? todayKey());
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(item ? paymentChoice(item.paymentMethod) : (draft?.paymentMethod ?? 'cash'));
-  const [accountId, setAccountId] = useState<string | null>(item?.primary?.accountId ?? draft?.accountId ?? defaultAccountFor('cash', accounts, null)?.id ?? null);
+  const [firstMethod] = useState(() => defaultPaymentMethod(mode === 'income' ? 'income' : 'expense', accounts));
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(item ? paymentChoice(item.paymentMethod) : (draft?.paymentMethod ?? firstMethod));
+  const [accountId, setAccountId] = useState<string | null>(item?.primary?.accountId ?? draft?.accountId ?? defaultAccountFor(firstMethod, accounts, null)?.id ?? null);
   const [toAccountId, setToAccountId] = useState<string | null>(item?.counter?.accountId ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(item?.categoryId ?? draft?.categoryId ?? null);
   // No longer asked for (the description says it). Notes saved earlier are kept as they are.
@@ -115,7 +118,7 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
   const fieldId = useId();
 
   const activeAccounts = accounts.filter((a) => a.archivedAt === null || a.id === accountId || a.id === toAccountId);
-  const transferAccounts = activeAccounts.filter((a) => a.kind !== 'credit_card');
+  const transferAccounts = inPaymentOrder(activeAccounts.filter((a) => a.kind !== 'credit_card'));
   const accountOptions = mode === 'transfer' ? transferAccounts : paymentMethod ? eligibleAccounts(paymentMethod, activeAccounts) : activeAccounts.filter((a) => a.kind !== 'credit_card');
   const account = accounts.find((a) => a.id === accountId);
   const toAccount = accounts.find((a) => a.id === toAccountId);
@@ -160,7 +163,7 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
       setAccountId(from?.id ?? null);
       setToAccountId(transferAccounts.find((a) => a.id !== from?.id)?.id ?? null);
     } else if (next === 'income' && (!paymentMethod || paymentMethod === 'credit_card')) {
-      choosePayment('upi');
+      choosePayment(defaultPaymentMethod('income', accounts));
     } else if (paymentMethod) {
       setAccountId(defaultAccountFor(paymentMethod, accounts, accountId)?.id ?? null);
     }
@@ -273,23 +276,19 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
             {mode === 'expense' ? 'Paid with' : 'Received via'}
           </span>
           <div className="chips" role="radiogroup" aria-labelledby={id('method-label')}>
-            {PAYMENT_METHODS.map((method) => {
-              const available = isPaymentMethodAvailable(method.value, mode === 'income' ? 'income' : 'expense');
-              return (
+            {PAYMENT_METHODS.filter((method) => method.value === paymentMethod || isPaymentMethodAvailable(method.value, mode)).map((method) => (
                 <button
                   key={method.value}
                   type="button"
                   role="radio"
                   aria-checked={paymentMethod === method.value}
                   className={`chip${paymentMethod === method.value ? ' is-selected' : ''}`}
-                  onClick={() => available && choosePayment(method.value)}
-                  disabled={!available}
+                  onClick={() => choosePayment(method.value)}
                   data-testid={`method-${method.value}`}
                 >
                   {method.label}
                 </button>
-              );
-            })}
+            ))}
           </div>
           {errors.paymentMethod && <span className="field__error">{errors.paymentMethod}</span>}
         </div>

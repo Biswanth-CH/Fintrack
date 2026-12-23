@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   INITIAL_AUTH_REDIRECT,
   INITIAL_GOOGLE_ACTION,
-  PASSWORD_UPDATED_MESSAGE,
   RECOVERY_SESSION_EXPIRED_MESSAGE,
   RECOVERY_WRONG_BROWSER_MESSAGE,
   cleanAuthParamsFromUrl,
@@ -10,11 +9,13 @@ import {
   onAuthChange,
   setRecoveryPending,
   signOut as signOutRequest,
+  switchLogin,
   verifyRecoveryToken,
 } from '../services/cloud/authService';
-import { forgetLogin } from '../lib/logins';
+import { forgetLogin, readLogins } from '../lib/logins';
 import { bindRequests, savedSessionUser, SESSION_KEY } from '../lib/sessionFetch';
 import { errorMessage } from '../services/cloud/cloudErrors';
+import { showToast } from '../store/toastStore';
 import { googleErrorMessage } from '../services/cloud/googleAuth';
 
 export type AuthStatus = 'loading' | 'signed-out' | 'signed-in' | 'recovery';
@@ -41,8 +42,8 @@ interface AuthContextValue {
   setNotice: (notice: AuthNotice | null) => void;
   /** Logout: signs out of Supabase (Phase 8 also stops sync and clears this user's local cache). */
   signOut: () => Promise<void>;
-  /** After the new password is saved: sign out and return to Sign In with a success message. */
-  completePasswordRecovery: () => Promise<void>;
+  /** After the new password is saved: the app opens, signed in. */
+  completePasswordRecovery: () => void;
   /** Leave the Reset Password screen without changing the password. */
   cancelPasswordRecovery: (reason?: 'expired') => Promise<void>;
 }
@@ -158,7 +159,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     recoveryTokenVerification ??= verifyRecoveryToken(tokenHash);
     recoveryTokenVerification
       .catch((error: unknown) => {
-        if (!cancelled) setNotice({ tone: 'error', message: errorMessage(error, 'This password reset link could not be used.') });
+        if (cancelled) return;
+        const message = errorMessage(error, 'This password reset link could not be used.');
+        // The sign-in screen shows the notice. Someone still signed in never sees that screen.
+        if (statusRef.current === 'signed-in') showToast(message, 'error');
+        else setNotice({ tone: 'error', message });
       })
       .finally(() => {
         if (!cancelled) setVerifyingRecoveryLink(false);
@@ -169,14 +174,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const endSession = useCallback(async (nextNotice: AuthNotice | null, everywhere = false) => {
+  const endSession = useCallback(async (nextNotice: AuthNotice | null) => {
     manualSignOut.current = true;
     setRecoveryPending(false);
     // Before the request: the sign-in screen lists the saved logins as soon as the session ends.
     const leaving = savedSessionUser()?.id;
     if (leaving) forgetLogin(leaving);
     try {
-      await signOutRequest({ everywhere });
+      await signOutRequest();
     } finally {
       setUser(null);
       setStatus('signed-out');
@@ -186,14 +191,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => endSession(null), [endSession]);
 
-  const completePasswordRecovery = useCallback(
-    () => endSession({ tone: 'success', message: PASSWORD_UPDATED_MESSAGE }, true).catch(() => undefined),
-    [endSession],
-  );
+  // The link proved who it is. Supabase has signed out their other devices.
+  const completePasswordRecovery = useCallback(() => {
+    setRecoveryPending(false);
+    setNotice(null);
+    setStatus('signed-in');
+  }, []);
 
   const cancelPasswordRecovery = useCallback(
-    (reason?: 'expired') =>
-      endSession(reason === 'expired' ? { tone: 'error', message: RECOVERY_SESSION_EXPIRED_MESSAGE } : null).catch(() => undefined),
+    async (reason?: 'expired') => {
+      // Signed in here before the link was opened: that login goes on as it was.
+      const id = savedSessionUser()?.id;
+      const before = reason ? undefined : readLogins().find((login) => login.id === id && login.session);
+      if (before) {
+        manualSignOut.current = true;
+        setRecoveryPending(false);
+        await signOutRequest().catch(() => undefined);
+        if (await switchLogin(before.id).catch(() => false)) return;
+      }
+      await endSession(reason === 'expired' ? { tone: 'error', message: RECOVERY_SESSION_EXPIRED_MESSAGE } : null).catch(() => undefined);
+    },
     [endSession],
   );
 

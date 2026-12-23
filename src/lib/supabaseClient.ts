@@ -9,6 +9,15 @@ export const AVATAR_BUCKET = 'fintrack-avatars';
 
 let client: SupabaseClient | null = null;
 
+/** A client that remembers nothing, to check a password without touching the login in use. */
+export function throwawayClient(): SupabaseClient {
+  if (!SUPABASE_CONFIG.ok) throw new Error('Supabase is not configured.');
+  return createClient(SUPABASE_CONFIG.config.url, SUPABASE_CONFIG.config.publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'fintrack-check' },
+    global: { fetch: withTimeout(fetch) },
+  });
+}
+
 /**
  * The single Supabase client of FinTrack. Only modules under `src/services/cloud` may import
  * this: components and hooks go through those services (enforced by `architecture.test.ts`).

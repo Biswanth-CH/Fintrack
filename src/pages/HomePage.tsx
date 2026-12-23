@@ -21,6 +21,7 @@ import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
 import { todayKey, totalInBase } from '../domain/ledger';
 import { MAX_BUDGET_ROWS, toggleId } from '../domain/uiPreferences';
 import { formatPercent, goalsOverview, recurringOverview, shareBasisPoints, sumInCurrency } from '../domain/plans';
+import { useGoals } from '../hooks/useGoals';
 import { useBudgets } from '../hooks/useBudgets';
 import { useCardBills } from '../hooks/useCardBills';
 import { useCardMorph } from '../hooks/useCardMorph';
@@ -35,6 +36,7 @@ import { updateUiPreferences, useUiPreferences } from '../store/uiPreferencesSto
 import type { Route } from '../types/routes';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
+import { FirstAccountCard } from '../components/finance/FirstAccountCard';
 import { formatDate } from '../utils/intl';
 
 export function HomePage(props: PageProps) {
@@ -144,7 +146,7 @@ function CardsSummary({ onOpen, onAdd }: { onOpen: () => void; onAdd: () => void
 }
 
 function GoalsSummary({ onOpen }: { onOpen: () => void }) {
-  const goals = useFinance((s) => s.goals);
+  const goals = useGoals();
   const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
   const rates = useFinance((s) => s.rates);
   const overview = useMemo(() => goalsOverview(goals, base, rates.quotes), [goals, base, rates]);
@@ -362,6 +364,7 @@ function HomeContent({ navigate }: PageProps) {
           </button>
         )}
       </div>
+      {!editing && <FirstAccountCard onAdd={open({ name: 'account-new' })} />}
       {!editing && <SwipeHint on="card" />}
       <CustomCards screen="home" cards={cards} editing={editing} onDone={() => setEditing(false)} settings={<BudgetRowsSetting />} />
     </div>

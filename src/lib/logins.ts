@@ -78,6 +78,26 @@ export function forgetLogin(id: string): void {
   }
 }
 
+/** The login after the one in use, in the order they were added, starting again after the last. */
+export function nextLogin(list: readonly SavedLogin[], currentId: string, after: string | null = null): SavedLogin | null {
+  const others = list.filter((login) => login.id !== currentId);
+  const from = list.findIndex((login) => login.id === (after ?? currentId));
+  return [...list.slice(from + 1), ...list.slice(0, from + 1)].find((login) => others.includes(login)) ?? null;
+}
+
+const ARRIVED_KEY = 'fintrack-switched';
+
+/** Said once by the restarted app: which login it is on now. */
+export function takeArrival(userId: string): SavedLogin | null {
+  try {
+    const arrived = window.sessionStorage.getItem(ARRIVED_KEY);
+    window.sessionStorage.removeItem(ARRIVED_KEY);
+    return arrived === userId ? (readLogins().find((login) => login.id === userId) ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Puts the session in use aside. The session itself stays signed in. */
 export function parkCurrentLogin(): void {
   const user = savedSessionUser();
@@ -92,6 +112,13 @@ export function openLogin(id: string | null): boolean {
   parkCurrentLogin();
   if (target?.session) window.localStorage.setItem(SESSION_KEY, target.session);
   else window.localStorage.removeItem(SESSION_KEY);
-  if (target) write(withLogin(readLogins(), { ...target, session: null }));
+  if (target) {
+    write(withLogin(readLogins(), { ...target, session: null }));
+    try {
+      window.sessionStorage.setItem(ARRIVED_KEY, target.id);
+    } catch {
+      // Only the message about it is missing.
+    }
+  }
   return true;
 }

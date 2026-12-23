@@ -9,8 +9,9 @@ import { FormFooter } from '../components/FormFooter';
 import { DateField } from '../components/ui/DateField';
 import { Select } from '../components/ui/Select';
 import { PageHeader } from '../components/finance/PageHeader';
-import { isValidDateKey, todayKey } from '../domain/ledger';
+import { inPaymentOrder, isValidDateKey, todayKey } from '../domain/ledger';
 import { deviceTimeZone, FREQUENCY_LABEL, upcomingRuns } from '../domain/plans';
+import { useGoals } from '../hooks/useGoals';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { saveSchedule, useFinance } from '../store/financeStore';
@@ -42,8 +43,8 @@ export function ScheduleFormPage({ kind: newKind, id, navigate, goBack }: PagePr
 function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'navigate' | 'goBack'> & { kind: 'income' | 'expense'; existing: RecurringSchedule | null }) {
   const accounts = useFinance((s) => s.accounts);
   const categories = useFinance((s) => s.categories);
-  const goals = useFinance((s) => s.goals);
-  const eligible = accounts.filter((a) => (a.archivedAt === null || a.id === existing?.accountId) && (kind === 'expense' || a.kind !== 'credit_card'));
+  const goals = useGoals();
+  const eligible = inPaymentOrder(accounts.filter((a) => (a.archivedAt === null || a.id === existing?.accountId) && (kind === 'expense' || a.kind !== 'credit_card')));
   const kindCategories = categories.filter((c) => c.kind === kind && (c.archivedAt === null || c.id === existing?.categoryId));
   const [name, setName] = useState(existing?.name ?? '');
   const [accountId, setAccountId] = useState(existing?.accountId ?? eligible.find((a) => a.kind === 'bank')?.id ?? eligible[0]?.id ?? '');
@@ -60,7 +61,7 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
   const ids = useRef({ schedule: existing?.id ?? newId(), op: newId(), key: '' });
   const fid = useId();
   const f = (n: string) => `${fid}-${n}`;
-  const goalChoices = goals.filter((g) => account && g.currency === account.currency);
+  const goalChoices = goals.filter((g) => account && g.currency === account.currency && (!g.follows || g.id === existing?.goalId));
 
   const preview = useMemo(() => {
     if (!isValidDateKey(startOn)) return [];

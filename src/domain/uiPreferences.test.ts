@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moveItem, rubberBand, swipeRest } from '../utils/motion';
-import { accountsInTotal, arrangeCards, changedPreferences, DEFAULT_UI_PREFERENCES, mergePreferences, normalizeUiPreferences, orderIds, rankCategories, reorderWithin, suggestDescriptions, withAccountStyle, withBudgetGroup } from './uiPreferences';
+import { accountsInTotal, arrangeCards, changedPreferences, DEFAULT_UI_PREFERENCES, mergePreferences, normalizeUiPreferences, orderIds, rankCategories, reorderWithin, suggestDescriptions, withAccountStyle, withBudgetGroup, withoutCategory } from './uiPreferences';
 
 it('shows three budgets on Home until a number or all is chosen', () => {
   const rows = (homeBudgetRows?: unknown) => normalizeUiPreferences({ homeBudgetRows }).homeBudgetRows;
@@ -111,5 +111,13 @@ describe('gesture maths', () => {
   it('moves list items', () => {
     expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('settings after a category is deleted', () => {
+  it('forgets it, and a group that held nothing else', () => {
+    const group = (id: string, categoryIds: string[]) => ({ id, name: id, icon: '', categoryIds, currency: 'INR', limitMinor: 1 });
+    const left = withoutCategory({ ...DEFAULT_UI_PREFERENCES, hiddenCategoryIds: ['a', 'b'], categoryOrder: ['b', 'a'], budgetGroups: [group('one', ['a']), group('two', ['a', 'b'])] }, 'a');
+    expect(left).toEqual({ hiddenCategoryIds: ['b'], categoryOrder: ['b'], budgetGroups: [group('two', ['b'])] });
   });
 });

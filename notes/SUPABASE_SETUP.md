@@ -19,7 +19,9 @@ Restart `npm run dev` after changing it.
 - Authentication → URL Configuration:
   - Site URL: your deployed URL (or `http://localhost:5173/` while developing).
   - Redirect URLs: add `http://localhost:5173/**` and the deployed URL with `/**`.
-- Password recovery works with the default template (PKCE link, same browser). For links that work in any browser, change the Reset Password template's link to `{{ .SiteURL }}?token_hash={{ .TokenHash }}&type=recovery` (same approach as GymTrack).
+- Password reset link: Authentication → Email Templates → Reset Password. Set the link to `<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a>`. It then works in any browser, also when the app is installed on the iPhone home screen (the email opens in Safari, which shares nothing with the installed app). With the default template the link only works in the browser that asked for it.
+- After a password change the login that changed it stays signed in. Supabase signs out the person's other devices.
+- Supabase's built-in email service sends only 2 emails an hour for the whole project. Custom SMTP lifts that.
 
 ## 4. Apply the database migrations (after review)
 In the SQL Editor, run each file in `supabase/migrations/` in file-name order. All are additive and safe to run twice.
@@ -38,8 +40,10 @@ In the SQL Editor, run each file in `supabase/migrations/` in file-name order. A
 | `20261222110000_phase11_performance.sql` | indexes (replaces one older index), `recent_account_transactions`, faster card reminders |
 | `20261223100000_phase12_feedback.sql` | `feedback`, `submit_feedback`; emails it once the two secrets are set (`FEEDBACK_EMAIL.md`) |
 | `20261223110000_phase13_clear_notifications.sql` | cleared or deleted notifications stay cleared, the same alert is not written again |
+| `20261223120000_phase14_budget_and_goal_alerts.sql` | budget alerts for groups too, one alert when an expense reaches both limits. Alerts and reminders for goals that follow an account |
+| `20261223130000_phase15_delete_any_category.sql` | the categories everyone starts with can be deleted too |
 
-Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs`, `supabase/tests/phase8to9.check.mjs`, `supabase/tests/phase10.check.mjs`, `supabase/tests/phase11.check.mjs`, `supabase/tests/phase12.check.mjs` and `supabase/tests/phase13.check.mjs` (headers explain how; they use PGlite, never a live database).
+Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs`, `supabase/tests/phase8to9.check.mjs`, `supabase/tests/phase10.check.mjs`, `supabase/tests/phase11.check.mjs`, `supabase/tests/phase12.check.mjs`, `supabase/tests/phase13.check.mjs`, `supabase/tests/phase14.check.mjs` and `supabase/tests/phase15.check.mjs` (headers explain how; they use PGlite, never a live database).
 
 Check: sign up in the app, then Table Editor → `profiles` shows your row with your full name, `INR`, `system`.
 
@@ -79,5 +83,5 @@ The Google button appears in FinTrack once step 2 is saved. Do the steps in this
    open FinTrack at, with `/**`.
 
 Then check, with a test account first: sign in with Google; sign in with a password and connect a
-different Google address in Profile; log out and sign in with that Google address (same data);
+different Google address in Profile, Account and password; log out and sign in with that Google address (same data);
 cancel once on Google's page; disconnect.

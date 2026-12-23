@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Eye, HandCoins, Pencil, Plus, Target, Trash2, Trophy } from 'lucide-react';
+import { Check, Eye, HandCoins, Pencil, Plus, Target, Trash2, Trophy, Wallet } from 'lucide-react';
 import { EmptyNote } from '../components/EmptyNote';
-import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
+import { ClearGoalDialog } from '../components/finance/ClearGoalDialog';
 import { ContributionModal } from '../components/finance/ContributionModal';
 import { formatDay } from '../components/finance/format';
 import { GoalModal } from '../components/finance/GoalModal';
@@ -19,10 +19,10 @@ import { todayKey } from '../domain/ledger';
 import { formatPercent, goalProgress } from '../domain/plans';
 import { useCardMorph } from '../hooks/useCardMorph';
 import { useCloudQuery } from '../hooks/useCloudQuery';
-import { newId } from '../lib/ids';
+import { useGoals } from '../hooks/useGoals';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { listContributions } from '../services/cloud/planService';
-import { deleteContribution, deleteGoal, useFinance } from '../store/financeStore';
+import { deleteContribution, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
 import { useBalanceText } from '../hooks/useBalanceText';
 import { formatMoney } from '../utils/money';
@@ -31,7 +31,7 @@ import type { PageProps } from './pageProps';
 const SOURCE_LABEL = { starting: 'Already saved', manual: 'Manual', transaction: 'From a transaction', recurring: 'From a schedule' } as const;
 
 export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: string }) {
-  const goal = useFinance((s) => s.goals.find((g) => g.id === id));
+  const goal = useGoals().find((g) => g.id === id);
   const status = useFinance((s) => s.status);
   const account = useFinance((s) => s.accounts.find((a) => a.id === goal?.accountId));
   const { data: contributions, error } = useCloudQuery(`goal:${id}`, () => listContributions(id));
@@ -80,16 +80,27 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
                 <Facts
                   items={[
                     { label: 'Target', value: formatMoney(goal.targetMinor, goal.currency) },
-                    { label: 'Still to save', value: formatMoney(progress.remainingMinor, goal.currency) },
+                    { label: 'Still to save', value: balance(progress.remainingMinor, goal.currency) },
                     { label: 'Due', value: goal.dueOn ? formatDay(goal.dueOn, todayKey()) : 'No due date' },
                     progress.daysLeft !== null && !progress.achieved && { label: progress.daysLeft < 0 ? 'Days overdue' : 'Days left', value: String(Math.abs(progress.daysLeft)) },
-                    account && { label: 'Saved in', value: account.name },
+                    account && { label: goal.follows ? 'Follows' : 'Saved in', value: account.name },
                   ]}
                 />
                 <div className="action-row">
-                  <button type="button" className="button button--primary button--small" onClick={() => setContributeOpen(true)} data-testid="add-contribution">
-                    <Plus size={16} aria-hidden="true" /> Add contribution
-                  </button>
+                  {progress.achieved && (
+                    <button type="button" className="button button--primary button--small" onClick={() => setDeleteOpen(true)} data-testid="clear-goal">
+                      <Check size={16} aria-hidden="true" /> Clear goal
+                    </button>
+                  )}
+                  {goal.follows ? (
+                    <button type="button" className="button button--ghost button--small" onClick={() => account && navigate({ name: 'account', id: account.id })} data-testid="goal-open-account">
+                      <Wallet size={16} aria-hidden="true" /> Open account
+                    </button>
+                  ) : (
+                    <button type="button" className={`button button--${progress.achieved ? 'ghost' : 'primary'} button--small`} onClick={() => setContributeOpen(true)} data-testid="add-contribution">
+                      <Plus size={16} aria-hidden="true" /> Add contribution
+                    </button>
+                  )}
                   <button type="button" className="button button--ghost button--small" onClick={() => setEditOpen(true)} data-testid="edit-goal">
                     <Pencil size={16} aria-hidden="true" /> Edit
                   </button>
@@ -97,7 +108,8 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
               </section>
             ),
           },
-          {
+          // Contributions don't count while the goal follows an account. They come back without it.
+          ...(goal.follows ? [] : [{
             id: 'history',
             title: 'Contribution history',
             content: (
@@ -139,34 +151,21 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
                 </SkeletonHandoff>
               </section>
             ),
-          },
+          }]),
         ]}
       />
 
-      <section className="card settings-list">
+      {/* A reached goal is cleared, with the button above. */}
+      {!progress.achieved && <section className="card settings-list">
         <button type="button" className="settings-row settings-row--danger" onClick={() => setDeleteOpen(true)} data-testid="delete-goal">
           <Trash2 size={18} aria-hidden="true" />
           <span className="settings-row__label">Delete goal</span>
         </button>
-      </section>
+      </section>}
 
       <GoalModal isOpen={editOpen} goal={goal} onClose={() => setEditOpen(false)} />
       <ContributionModal isOpen={contributeOpen} goal={goal} onClose={() => setContributeOpen(false)} />
-      <ConfirmDialog
-        isOpen={deleteOpen}
-        title={`Delete ${goal.name}?`}
-        description="Your transactions stay."
-        confirmLabel="Delete goal"
-        destructive
-        onCancel={() => setDeleteOpen(false)}
-        onConfirm={() => {
-          setDeleteOpen(false);
-          deleteGoal(goal.id, newId()).then(() => {
-            showToast('Goal deleted');
-            goBack();
-          }, fail);
-        }}
-      />
+      <ClearGoalDialog goal={goal} isOpen={deleteOpen} onClose={() => setDeleteOpen(false)} onDone={goBack} />
     </div>
   );
 }

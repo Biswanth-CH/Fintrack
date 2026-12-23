@@ -42,8 +42,8 @@ export function CategoriesPage({ goBack }: PageProps) {
   const limitText = (category: Category): string | null => {
     if (category.kind === 'income') return null;
     const group = groups.find((each) => each.categoryIds.includes(category.id));
-    if (group) return `Shares the ${group.name} limit`;
     const budget = budgets.find((b) => b.categoryId === category.id);
+    if (group && !budget) return `Shares the ${group.name} limit`;
     return budget ? `${formatMoney(budgetLimit(budget, incomeIn(budget.currency)), budget.currency)} monthly limit` : 'No monthly limit';
   };
   const actionsFor = (category: Category): SwipeAction[] => {
@@ -51,7 +51,7 @@ export function CategoriesPage({ goBack }: PageProps) {
     return [
       { label: 'Edit', icon: Pencil, tone: 'brand', onPress: () => setTarget({ id: category.id, action: 'edit' }) },
       { label: isHidden ? 'Show' : 'Hide', icon: isHidden ? Eye : EyeOff, onPress: () => setHidden(category, !isHidden) },
-      ...(category.isDefault ? [] : [{ label: 'Delete', icon: Trash2, tone: 'danger' as const, onPress: () => setTarget({ id: category.id, action: 'delete' }) }]),
+      { label: 'Delete', icon: Trash2, tone: 'danger', onPress: () => setTarget({ id: category.id, action: 'delete' }) },
     ];
   };
   const row = (category: Category) => {

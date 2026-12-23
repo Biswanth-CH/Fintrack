@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, Group, Pencil, PiggyBank, Plus, SlidersHorizontal, Trash2, Trophy, Ungroup } from 'lucide-react';
+import { Group, Pencil, PiggyBank, Plus, SlidersHorizontal, Trash2, Trophy, Ungroup } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
+import { AddBudgetModal } from '../components/finance/AddBudgetModal';
 import { BudgetCard } from '../components/finance/BudgetCard';
 import { BudgetGroupModal } from '../components/finance/BudgetGroupModal';
 import { BudgetModal } from '../components/finance/BudgetModal';
 import { BudgetOverviewCard } from '../components/finance/BudgetOverviewCard';
 import { CategoryModal } from '../components/finance/CategoryModal';
-import { DeleteCategoryDialog } from '../components/finance/DeleteCategoryDialog';
 import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
 import { SwipeHint } from '../components/SwipeHint';
@@ -14,12 +14,13 @@ import { SwipeRow } from '../components/motion/SwipeRow';
 import { previousRange } from '../domain/analytics';
 import { monthRange, todayKey } from '../domain/ledger';
 import { budgetLines, budgetOverview, type BudgetLine } from '../domain/plans';
-import { toggleId } from '../domain/uiPreferences';
 import { useBudgets } from '../hooks/useBudgets';
 import { useCardMorph } from '../hooks/useCardMorph';
 import { useCloudQuery } from '../hooks/useCloudQuery';
 import { ledgerSummary } from '../services/cloud/planService';
-import { useFinance } from '../store/financeStore';
+import { newId } from '../lib/ids';
+import { errorMessage } from '../services/cloud/cloudErrors';
+import { deleteBudget, getFinanceState, setBudget, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
 import { updateUiPreferences, useUiPreferences } from '../store/uiPreferencesStore';
 import { celebrate } from '../utils/celebrate';
@@ -44,17 +45,18 @@ function useKeptLastMonth(): { month: string; name: string } | null {
   }, [data, range?.from, categories, budgets, base, rates, groups]);
 }
 
-/** All expense categories with this month's budget, spending and progress. */
+/** The budgets the person has set, for categories and groups, with this month's spending and progress. */
 export function BudgetsPage({ navigate, goBack }: PageProps) {
-  const { lines, overview, base, incomeIn } = useBudgets();
+  const { lines: all, overview, base, incomeIn } = useBudgets();
+  const lines = all.filter((line) => line.limitMinor !== null);
   const categories = useFinance((s) => s.categories);
-  const hiddenIds = useUiPreferences((p) => p.hiddenCategoryIds);
   const cheered = useUiPreferences((p) => p.cheeredMonth);
-  const [showHidden, setShowHidden] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const budgets = useFinance((s) => s.budgets);
+  const [adding, setAdding] = useState<'budget' | 'category' | null>(null);
   const [groupOpen, setGroupOpen] = useState<{ id: string | null } | null>(null);
-  const [target, setTarget] = useState<{ id: string; action: 'budget' | 'category' | 'delete' | null } | null>(null);
-  const chosen = lines.find((line) => line.category.id === target?.id) ?? null;
+  const [target, setTarget] = useState<{ id: string; action: 'budget' | 'category' | null } | null>(null);
+  const chosen = categories.find((category) => category.id === target?.id);
+  const chosenBudget = budgets.find((budget) => budget.categoryId === target?.id) ?? null;
   const close = () => setTarget((t) => t && { ...t, action: null });
   const [editing, setEditing] = useState(false);
   const overviewRef = useCardMorph<HTMLElement>('section:budgets');
@@ -68,11 +70,21 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
     celebrate();
   }, [keptMonth, cheered]);
 
-  const shown = lines.filter((line) => !hiddenIds.includes(line.category.id));
-  const hidden = lines.filter((line) => hiddenIds.includes(line.category.id));
   const ungroup = (line: BudgetLine) => {
     updateUiPreferences((p) => ({ budgetGroups: p.budgetGroups.filter((group) => group.id !== line.category.id) }));
     showToast(`${line.category.name} ungrouped`, 'info');
+  };
+  const remove = async ({ category, budget }: BudgetLine) => {
+    if (!budget) return;
+    const undo = () => {
+      setBudget({ id: newId(), categoryId: category.id, currency: budget.currency, rule: budget.rule }, newId()).catch((cause: unknown) => showToast(errorMessage(cause), 'error'));
+    };
+    try {
+      await deleteBudget(category.id, newId());
+      showToast(`${category.name} budget removed`, 'info', { label: 'Undo', onPress: undo, lasts: 6000 });
+    } catch (cause) {
+      showToast(errorMessage(cause), 'error');
+    }
   };
   const card = (line: BudgetLine) => {
     if (line.members) {
@@ -83,22 +95,13 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
         </SwipeRow>
       );
     }
-    const isHidden = hiddenIds.includes(line.category.id);
     return (
       <SwipeRow
         key={line.category.id}
         testId="budget-swipe"
         actions={[
           { label: 'Limit', icon: Pencil, tone: 'brand', onPress: () => setTarget({ id: line.category.id, action: 'budget' }) },
-          {
-            label: isHidden ? 'Show' : 'Hide',
-            icon: isHidden ? Eye : EyeOff,
-            onPress: () => {
-              updateUiPreferences((p) => ({ hiddenCategoryIds: toggleId(p.hiddenCategoryIds, line.category.id, !isHidden) }));
-              showToast(isHidden ? `${line.category.name} is back` : `${line.category.name} hidden. It still counts in totals.`, 'info');
-            },
-          },
-          ...(line.category.isDefault ? [] : [{ label: 'Delete', icon: Trash2, tone: 'danger' as const, onPress: () => setTarget({ id: line.category.id, action: 'delete' }) }]),
+          { label: 'Remove', icon: Trash2, tone: 'danger', onPress: () => void remove(line) },
         ]}
       >
         <BudgetCard
@@ -119,7 +122,7 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
         onBack={goBack}
         onRearrange={editing ? undefined : () => setEditing(true)}
         action={
-          <button type="button" className="button button--primary button--small" onClick={() => setAdding(true)} data-testid="add-budget-category">
+          <button type="button" className="button button--primary button--small" onClick={() => setAdding('budget')} data-testid="add-budget-category">
             <Plus size={18} aria-hidden="true" /> Add
           </button>
         }
@@ -146,11 +149,11 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
           },
           {
             id: 'categories',
-            title: 'Categories',
+            title: 'Your budgets',
             content: (
               <div className="group">
                 <div className="toolbar">
-                  <h2 className="group__title">Categories</h2>
+                  <h2 className="group__title">Your budgets</h2>
                   <div className="toolbar__actions">
                   <button type="button" className="link-button" onClick={() => setGroupOpen({ id: null })} aria-label="Group categories under one limit" data-testid="group-categories">
                     <Group size={16} aria-hidden="true" /> Group
@@ -163,45 +166,50 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
                 </div>
                 {lines.length === 0 ? (
                   <section className="card">
-                    <EmptyState icon={<PiggyBank size={28} aria-hidden="true" />} title="No expense categories" message="Add a category to start budgeting." />
+                    <EmptyState icon={<PiggyBank size={28} aria-hidden="true" />} title="No budgets yet" message="Pick a category and set a limit." action={<button type="button" className="button button--primary button--small" onClick={() => setAdding('budget')} data-testid="first-budget"><Plus size={18} aria-hidden="true" /> Add budget</button>} />
                   </section>
                 ) : (
                   <div className="hinted">
                   <SwipeHint on="budget" />
-                  <section className="card list--swipe cascade" aria-label="Category budgets">
-                    {shown.map(card)}
-                    {showHidden && hidden.map(card)}
+                  <section className="card list--swipe cascade" aria-label="Your budgets">
+                    {lines.map(card)}
                   </section>
                   </div>
-                )}
-                {hidden.length > 0 && (
-                  <button type="button" className="link-button" onClick={() => setShowHidden((v) => !v)} aria-expanded={showHidden} data-testid="toggle-hidden-budgets">
-                    {showHidden ? 'Leave out hidden categories' : `Show ${hidden.length} hidden ${hidden.length === 1 ? 'category' : 'categories'}`}
-                  </button>
                 )}
               </div>
             ),
           },
         ]}
       />
+      <AddBudgetModal
+        isOpen={adding === 'budget'}
+        onClose={() => setAdding(null)}
+        onPick={(category) => {
+          setAdding(null);
+          setTarget({ id: category.id, action: 'budget' });
+        }}
+        onNewCategory={() => setAdding('category')}
+      />
       <CategoryModal
-        isOpen={adding}
+        isOpen={adding === 'category'}
         kind="expense"
         existing={categories}
-        onClose={() => setAdding(false)}
+        onClose={() => setAdding(null)}
         onSaved={(category) => {
-          setAdding(false);
+          setAdding(null);
           showToast(`${category.name} added`);
+          // Made here to budget it, so ask for the limit when it was left out.
+          if (!getFinanceState().budgets.some((budget) => budget.categoryId === category.id)) setTarget({ id: category.id, action: 'budget' });
         }}
       />
       <BudgetGroupModal isOpen={groupOpen !== null} groupId={groupOpen?.id ?? null} onClose={() => setGroupOpen(null)} />
-      {chosen && !chosen.members && (
+      {chosen && (
         <>
-          <BudgetModal isOpen={target?.action === 'budget'} category={chosen.category} budget={chosen.budget} currency={base} monthIncomeMinor={incomeIn(chosen.budget?.currency ?? base)} onClose={close} />
+          <BudgetModal isOpen={target?.action === 'budget'} category={chosen} budget={chosenBudget} currency={base} monthIncomeMinor={incomeIn(chosenBudget?.currency ?? base)} onClose={close} />
           <CategoryModal
             isOpen={target?.action === 'category'}
             kind="expense"
-            category={chosen.category}
+            category={chosen}
             existing={categories}
             onClose={close}
             onSaved={(category) => {
@@ -209,7 +217,6 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
               showToast(`${category.name} saved`);
             }}
           />
-          <DeleteCategoryDialog category={chosen.category} isOpen={target?.action === 'delete'} onClose={close} />
         </>
       )}
     </div>

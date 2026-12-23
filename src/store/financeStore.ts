@@ -582,10 +582,6 @@ export async function updateCategory(input: categoriesApi.CategoryUpdate): Promi
   await mutate('category.update', { input, expectedVersion: existing?.version ?? null }, crypto.randomUUID());
 }
 
-export async function archiveCategory(id: string): Promise<void> {
-  await mutate('category.archive', { id }, crypto.randomUUID());
-}
-
 /**
  * Deletes a category and moves or permanently deletes its transactions. Unlike other changes this
  * is never queued offline: the person confirms what the server has right now.

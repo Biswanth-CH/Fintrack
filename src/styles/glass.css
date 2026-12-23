@@ -375,6 +375,7 @@ body:has(.form-footer) .bottom-nav::before {
   }
 
   .swipe-row__surface,
+  .swipe-row__actions,
   .sortable__item,
   .form-footer,
   .search-expand {

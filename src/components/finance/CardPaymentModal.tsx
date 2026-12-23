@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { isValidDateKey, todayKey } from '../../domain/ledger';
+import { inPaymentOrder, isValidDateKey, todayKey } from '../../domain/ledger';
 import { validateCardPayment } from '../../domain/plans';
 import type { CardView } from '../../hooks/useCards';
 import { newId } from '../../lib/ids';
@@ -22,7 +22,7 @@ import { AmountInput } from '../ui/AmountInput';
  */
 export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { isOpen: boolean; card: CardView; previous?: TransactionListItem | null; onClose: () => void }) {
   const accounts = useFinance((s) => s.accounts);
-  const sources = accounts.filter((a) => a.kind !== 'credit_card' && (a.archivedAt === null || a.id === previous?.primary?.accountId));
+  const sources = inPaymentOrder(accounts.filter((a) => a.kind !== 'credit_card' && (a.archivedAt === null || a.id === previous?.primary?.accountId)));
   const c = card.account.currency;
   // When editing, this payment's own amount is owed again for the check.
   const owed = previous?.counter ? addMinor(card.summary.outstandingMinor, previous.counter.amountMinor) : card.summary.outstandingMinor;

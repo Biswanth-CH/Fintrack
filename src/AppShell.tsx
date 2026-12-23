@@ -1,13 +1,14 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useAuth } from './auth/AuthProvider';
 import { BottomNav } from './components/BottomNav';
-import { LoginSheet } from './components/LoginSwitcher';
+import { LoginSheet, switchToNextLogin } from './components/LoginSwitcher';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageLayer } from './components/PageLayer';
 import { UpdatePopup } from './components/UpdatePopup';
 import { ConnectivityBanner } from './components/StatusBanners';
 import { TopBar } from './components/TopBar';
 import { SkeletonScreen } from './components/ui/Skeleton';
+import { useGoalCheers } from './hooks/useGoalCheers';
 import { useGoogleReturn } from './hooks/useGoogleReturn';
 import { useHashRoute } from './hooks/useHashRoute';
 import { SCROLLER_ID, useKeyboardInset, useRubberBand, useScreenInPlace, useScrollMemory } from './hooks/useScrollShell';
@@ -18,16 +19,18 @@ import type { PageProps } from './pages/pageProps';
 import { EditTransactionPage, TransactionDetailPage } from './pages/TransactionDetailPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { refreshFinance, startFinance, stopFinance, useFinance } from './store/financeStore';
-import { useAppToast } from './store/toastStore';
+import { showToast, useAppToast } from './store/toastStore';
 import { ProfilePage } from './pages/ProfilePage';
 import type { Route } from './types/routes';
 import { routeDirection } from './utils/routeMotion';
+import { openingRoute } from './utils/openingScreen';
+import { savedSessionUser } from './lib/sessionFetch';
 import { isTabRoot, routeToHash } from './utils/routes';
 import { tabRoute } from './utils/navTabs';
 import { lockTabOf } from './domain/lock';
 import { AppLock, TabLock } from './components/LockScreen';
 import { useNotifications } from './hooks/useNotifications';
-import { rememberLogin, rememberPhoto } from './lib/logins';
+import { rememberLogin, rememberPhoto, takeArrival } from './lib/logins';
 import { loadLock, useLock } from './store/lockStore';
 import { thumbnail } from './utils/thumbnail';
 import { lazyPage } from './utils/lazyPage';
@@ -39,6 +42,7 @@ const AccountDetailPage = lazyPage(() => import('./pages/AccountDetailPage').the
 const CategoriesPage = lazyPage(() => import('./pages/CategoriesPage').then((m) => m.CategoriesPage));
 const NotificationSettingsPage = lazyPage(() => import('./pages/NotificationSettingsPage').then((m) => m.NotificationSettingsPage));
 const SecurityPage = lazyPage(() => import('./pages/SecurityPage').then((m) => m.SecurityPage));
+const LoginPage = lazyPage(() => import('./pages/LoginPage').then((m) => m.LoginPage));
 const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage').then((m) => m.FeedbackPage));
 const SyncPage = lazyPage(() => import('./pages/SyncPage').then((m) => m.SyncPage));
 const ThemePage = lazyPage(() => import('./pages/ThemePage').then((m) => m.ThemePage));
@@ -58,8 +62,12 @@ const ScheduleFormPage = lazyPage(() => import('./pages/ScheduleFormPage').then(
 
 /** Fetches the lazy screens once the app is idle, then the Analytics figures, so opening one never waits. */
 function preloadScreens(fresh: boolean): void {
-  void Promise.allSettled([AnalyticsPage, AccountsPage, AccountDetailPage, CardsPage, CardDetailPage, BudgetsPage, CategoriesPage, GoalsPage, GoalDetailPage, RecurringPage, ScheduleDetailPage, NotificationsPage, NotificationSettingsPage, SecurityPage, FeedbackPage, SyncPage, ThemePage].map((page) => page.preload())).then(() => (fresh ? warmAnalytics() : undefined));
+  void Promise.allSettled([AnalyticsPage, AccountsPage, AccountDetailPage, CardsPage, CardDetailPage, BudgetsPage, CategoriesPage, GoalsPage, GoalDetailPage, RecurringPage, ScheduleDetailPage, NotificationsPage, NotificationSettingsPage, SecurityPage, LoginPage, FeedbackPage, SyncPage, ThemePage].map((page) => page.preload())).then(() => (fresh ? warmAnalytics() : undefined));
 }
+
+/** The code of the screen the app opens on is fetched at once, not when that screen is drawn. */
+const FIRST: Partial<Record<Route['name'], { preload: () => Promise<unknown> }>> = { analytics: AnalyticsPage, accounts: AccountsPage, cards: CardsPage, budgets: BudgetsPage, goals: GoalsPage, recurring: RecurringPage };
+void FIRST[openingRoute(savedSessionUser()?.id ?? null).name]?.preload().catch(() => undefined);
 
 const TITLES: Record<Route['name'], string> = {
   home: 'Home',
@@ -72,6 +80,7 @@ const TITLES: Record<Route['name'], string> = {
   'notification-settings': 'Notification settings',
   theme: 'Custom theme',
   security: 'Security',
+  login: 'Account',
   feedback: 'Feedback',
   accounts: 'Accounts',
   'account-new': 'Add account',
@@ -113,6 +122,8 @@ function PageFor({ route, pageProps }: { route: Route; pageProps: PageProps }) {
       return <ThemePage {...pageProps} />;
     case 'security':
       return <SecurityPage {...pageProps} />;
+    case 'login':
+      return <LoginPage {...pageProps} />;
     case 'feedback':
       return <FeedbackPage {...pageProps} />;
     case 'accounts':
@@ -190,7 +201,7 @@ const pageKey = (route: Route): string => (route.name === 'analytics' ? '#/analy
  */
 export function AppShell() {
   const { user, connected } = useAuth();
-  const { route, navigate, goBack, activeTab } = useHashRoute();
+  const { route, navigate, goBack, activeTab } = useHashRoute(user?.id ?? null);
   useFinanceSession(user?.id ?? null, user?.email ?? '', connected);
   useGoogleReturn(user);
   const profile = useFinance((s) => s.profile);
@@ -226,12 +237,18 @@ export function AppShell() {
   const tab = lockTabOf(route);
   const lockedTab = tab !== null && lock?.tabs.includes(tab) === true && !open.has(tab) ? tab : null;
   const appLocked = lock?.app === true && !open.has('app');
+  useGoalCheers(appLocked || (lock?.tabs.includes('home') === true && !open.has('home')), (id) => navigate({ name: 'goal', id }));
   // Holding the Profile tab. With that tab locked, its PIN comes first, and leaving it forgets the wish.
   const profileLocked = lock?.tabs.includes('profile') === true && !open.has('profile');
   const [switching, setSwitching] = useState(false);
   useEffect(() => {
     if (profileLocked && tab !== 'profile') setSwitching(false);
   }, [route]);
+  // After a switch: whose login this is, once its PIN is in.
+  useEffect(() => {
+    const login = appLocked || !user ? null : takeArrival(user.id);
+    if (login) showToast(login.name || login.email, 'info', undefined, login);
+  }, [appLocked, user]);
   // The name shown when switching logins.
   const [userId, email, fullName] = [user?.id, user?.email, profile?.fullName];
   useEffect(() => {
@@ -281,6 +298,7 @@ export function AppShell() {
           if (profileLocked) navigate(tabRoute('profile'));
           setSwitching(true);
         }}
+        onDoubleTapProfile={() => user !== null && !profileLocked && switchToNextLogin(user.id)}
       />
       <LoginSheet isOpen={switching && !profileLocked && !appLocked} onClose={() => setSwitching(false)} />
       <Toast toast={toast} />

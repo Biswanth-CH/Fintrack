@@ -10,9 +10,9 @@ function emit() {
   for (const listener of listeners) listener();
 }
 
-export function showToast(message: string, tone: ToastTone = 'success', action?: ToastAction): void {
+export function showToast(message: string, tone: ToastTone = 'success', action?: ToastAction, person?: ToastMessage['person']): void {
   window.clearTimeout(timer);
-  current = { id: Date.now(), message, tone, action };
+  current = { id: Date.now(), message, tone, action, person };
   emit();
   timer = window.setTimeout(() => {
     current = null;

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pencil, SearchX, Target, Trash2 } from 'lucide-react';
 import { CardPaymentModal } from '../components/finance/CardPaymentModal';
 import { ContributionModal } from '../components/finance/ContributionModal';
+import { useGoals } from '../hooks/useGoals';
 import { useCards } from '../hooks/useCards';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
@@ -16,7 +17,7 @@ import { paymentLabel } from '../domain/ledger';
 import { useTransaction } from '../hooks/useTransaction';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
-import { deleteTransaction, useFinance } from '../store/financeStore';
+import { deleteTransaction } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
 import { formatMoney } from '../utils/money';
 import type { PageProps } from './pageProps';
@@ -38,7 +39,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
   const [payOpen, setPayOpen] = useState(false);
   const [goalId, setGoalId] = useState('');
   const [goalOpen, setGoalOpen] = useState(false);
-  const goals = useFinance((s) => s.goals);
+  const goals = useGoals();
   const cards = useCards(true);
 
   if (!item) {
@@ -55,7 +56,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
   const card = item.kind === 'card_payment' ? cards.find((c) => c.account.id === item.counter?.accountId) : undefined;
   // Money that arrived (income, or the receiving side of a transfer) can count toward a goal in that currency.
   const arrived = item.kind === 'income' ? item.primary : item.kind === 'transfer' ? item.counter : null;
-  const goalChoices = arrived ? goals.filter((g) => g.currency === arrived.currency) : [];
+  const goalChoices = arrived ? goals.filter((g) => g.currency === arrived.currency && !g.follows) : [];
   const chosenGoal = goals.find((g) => g.id === goalId) ?? null;
   const rows: [string, string][] = [
     ['Date', formatDate(new Date(`${item.occurredOn}T00:00:00`), { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })],

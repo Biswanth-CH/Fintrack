@@ -74,6 +74,13 @@ export async function categoryUsage(id: string): Promise<CategoryUsage | null> {
   return row ? { transactions: int(row, 'transaction_count'), schedules: int(row, 'schedule_count') } : { transactions: 0, schedules: 0 };
 }
 
+/** Whether the categories everyone starts with can be deleted; false until the Phase 15 migration has run. */
+export async function canDeleteBuiltIn(): Promise<boolean> {
+  const result = await getSupabase().rpc('built_in_categories_can_go');
+  if (result.error && isMissingRelationError(result.error)) return false;
+  return ensureOk(result, 'Could not check this category.') === true;
+}
+
 export type CategoryRemoval = { mode: 'move'; targetId: string } | { mode: 'purge'; confirmedCount: number };
 
 /** Deletes a category and moves or permanently deletes its transactions, all in one database transaction. */

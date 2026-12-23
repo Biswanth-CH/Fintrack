@@ -17,7 +17,7 @@ export function SettingsLink({ icon: Icon, label, value, onOpen, testId }: { ico
 }
 
 /** A settings line with a switch; tapping anywhere on it flips the switch. */
-export function SettingsSwitch({ icon: Icon, label, hint, checked, onChange, testId }: { icon?: LucideIcon; label: string; hint?: string; checked: boolean; onChange: (on: boolean) => void; testId?: string }) {
+export function SettingsSwitch({ icon: Icon, label, hint, checked, onChange, disabled, testId }: { icon?: LucideIcon; label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; testId?: string }) {
   return (
     <label className="settings-row">
       {Icon && (
@@ -29,7 +29,7 @@ export function SettingsSwitch({ icon: Icon, label, hint, checked, onChange, tes
         {label}
         {hint && <span className="settings-row__hint">{hint}</span>}
       </span>
-      <Switch checked={checked} onChange={onChange} testId={testId} />
+      <Switch checked={checked} onChange={onChange} disabled={disabled} testId={testId} />
     </label>
   );
 }

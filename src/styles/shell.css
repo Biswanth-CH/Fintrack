@@ -123,6 +123,8 @@ html[data-keyboard='open'] .app--with-nav {
 .swipe-row {
   position: relative;
   overflow: hidden;
+  /* Unlike hidden, never scrolled by the browser to a button that has focus beside the row. */
+  overflow: clip;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -133,7 +135,6 @@ html[data-keyboard='open'] .app--with-nav {
 .swipe-row__surface {
   position: relative;
   z-index: 1;
-  background: var(--row-surface, var(--color-surface-solid));
   touch-action: pan-y;
   transition: transform 300ms var(--spring-soft);
 }
@@ -148,11 +149,23 @@ html[data-keyboard='open'] .app--with-nav {
   right: 0;
   bottom: 0;
   display: flex;
+  /* Waits beside the row and comes in with it, so a row needs no background of its own over its card. */
+  transform: translateX(100%);
+  transition: transform 300ms var(--spring-soft);
 }
 
-/* Nothing shows through a closed row, not even on a see-through card. */
-.swipe-row:not(.is-open) .swipe-row__actions {
-  z-index: 0;
+/* A whole card is opaque: it covers its actions and slides off them. */
+.swipe-row--card .swipe-row__actions {
+  transform: none;
+}
+
+/* In a card with padding, rows still reach its edges, and their text lines up with the rest. */
+.card:not(.list--swipe) .swipe-row:not(.swipe-row--card) {
+  margin-inline: calc(var(--pad-card) * -1);
+}
+
+.card:not(.list--swipe) .swipe-row:not(.swipe-row--card) .swipe-row__surface > * {
+  padding-inline: var(--pad-card);
 }
 
 .swipe-row__action {
@@ -164,19 +177,22 @@ html[data-keyboard='open'] .app--with-nav {
   justify-content: center;
   gap: 4px;
   border: 0;
-  background: var(--color-border-strong);
+  --tone: var(--color-border-strong);
+  background: var(--tone);
+  /* Pulled too far, the colour goes on. */
+  box-shadow: 40px 0 0 var(--tone);
   color: var(--color-text);
   font-size: 0.75rem;
   font-weight: 650;
 }
 
 .swipe-row__action--brand {
-  background: var(--color-brand);
+  --tone: var(--color-brand);
   color: var(--color-brand-ink);
 }
 
 .swipe-row__action--danger {
-  background: var(--color-danger);
+  --tone: var(--color-danger);
   color: #fff;
 }
 
@@ -185,9 +201,8 @@ html[data-keyboard='open'] .app--with-nav {
   outline-color: currentColor;
 }
 
-/* Rows inside a card: solid, edge to edge, so the swipe has a clean surface. */
+/* Rows inside a card, edge to edge. */
 .card.list--swipe {
-  --row-surface: color-mix(in srgb, rgb(var(--tint-rgb)) 9%, var(--color-surface-solid));
   padding: 0;
   overflow: hidden;
 }

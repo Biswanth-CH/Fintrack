@@ -101,6 +101,8 @@ export interface SignInMethods {
   google: { email: string | null; identity: UserIdentity } | null;
   /** Another way in exists, so Google may be disconnected. */
   canUnlink: boolean;
+  /** Can also sign in with email and password. */
+  hasPassword: boolean;
 }
 
 export async function getSignInMethods(): Promise<SignInMethods> {
@@ -108,7 +110,7 @@ export async function getSignInMethods(): Promise<SignInMethods> {
   if (error) throw toCloudError(error, 'Could not load your sign-in methods.');
   const identity = data.identities.find((item) => item.provider === 'google') ?? null;
   const email: unknown = identity?.identity_data?.email;
-  return { google: identity ? { identity, email: typeof email === 'string' ? email : null } : null, canUnlink: data.identities.length > 1 };
+  return { google: identity ? { identity, email: typeof email === 'string' ? email : null } : null, canUnlink: data.identities.length > 1, hasPassword: data.identities.some((item) => item.provider === 'email') };
 }
 
 /** Supabase refuses to remove the only way in; so does the screen. */

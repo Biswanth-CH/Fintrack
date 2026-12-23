@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { SkeletonScreen } from './components/ui/Skeleton';
 import { savedSessionUser } from './lib/sessionFetch';
 import { SUPABASE_CONFIG } from './lib/supabaseConfig';
+import { openingRoute } from './utils/openingScreen';
 import { AuthPage, ResetPasswordPage } from './pages/AuthPage';
 import { SetupRequiredPage } from './pages/SetupRequiredPage';
 
@@ -14,6 +15,15 @@ function hasSavedSession(): boolean {
     return savedSessionUser() !== null;
   } catch {
     return false;
+  }
+}
+
+/** The loading screen already has the shape of the screen the app opens on. */
+function opensHome(): boolean {
+  try {
+    return openingRoute(savedSessionUser()?.id ?? null).name === 'home';
+  } catch {
+    return true;
   }
 }
 
@@ -68,8 +78,8 @@ function Gate() {
   const Shell = useShell(status === 'signed-in');
   useEffect(() => {
     if (status !== 'signed-in') document.title = 'FinTrack';
-    // Every new sign-in starts on Home (a reload of a signed-in session keeps its page).
-    if (status === 'signed-out' && window.location.hash !== '' && window.location.hash !== '#/') {
+    // Every new sign-in is a fresh opening (a reload of a signed-in session keeps its page).
+    if (status === 'signed-out' && ((window.location.hash !== '' && window.location.hash !== '#/') || window.history.state !== null)) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`);
     }
   }, [status]);
@@ -80,7 +90,7 @@ function Gate() {
       <>
         <div className="app-scroll">
           <main className="app app--with-nav">
-            <SkeletonScreen variant="dashboard" label="Restoring your session…" />
+            <SkeletonScreen variant={opensHome() ? 'dashboard' : 'list'} label="Restoring your session…" />
           </main>
         </div>
         {hasSavedSession() && <BottomNavPlaceholder />}

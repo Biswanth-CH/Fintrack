@@ -111,7 +111,7 @@ export function BudgetGroupModal({ isOpen, groupId, onClose }: { isOpen: boolean
             }}
             data-testid="group-limit"
           />
-          <span className="field__hint">Replaces their own limits.</span>
+          <span className="field__hint">Their own budgets stay.</span>
         </div>
         {error && (
           <p className="inline-alert" role="alert">

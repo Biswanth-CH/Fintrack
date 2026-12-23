@@ -26,6 +26,7 @@ export function lockTabOf(route: Route): LockTab | null {
     case 'sync':
     case 'theme':
     case 'security':
+    case 'login':
     case 'feedback':
     case 'notification-settings':
     case 'categories':

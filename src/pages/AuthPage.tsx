@@ -15,6 +15,7 @@ import {
   validateCredentials,
 } from '../services/cloud/authService';
 import { errorMessage } from '../services/cloud/cloudErrors';
+import { showToast } from '../store/toastStore';
 import { refuse } from '../utils/shake';
 
 type Mode = 'sign-in' | 'sign-up' | 'forgot';
@@ -129,7 +130,7 @@ export function AuthPage() {
         }
       } else {
         await requestPasswordReset(email);
-        setInfo('If that account exists, a reset link is on its way. Open it in this browser.');
+        setInfo('If that account exists, a reset link is on its way. Open it on this device.');
       }
     } catch (submitError) {
       setError(refuse(errorMessage(submitError, 'Something went wrong. Please try again.')));
@@ -264,8 +265,8 @@ export function ResetPasswordPage() {
       await updatePassword(password);
       setPassword('');
       setConfirm('');
-      // Signs out and shows "Password updated" on the Sign In screen.
-      await completePasswordRecovery();
+      completePasswordRecovery();
+      showToast('Password updated');
     } catch (submitError) {
       const message = errorMessage(submitError, 'Could not update the password.');
       setSessionExpired(message === RECOVERY_SESSION_EXPIRED_MESSAGE);
@@ -312,7 +313,7 @@ export function ResetPasswordPage() {
             disabled={busy}
             data-testid="reset-cancel"
           >
-            {sessionExpired ? 'Request a new link' : 'Cancel and go to Sign In'}
+            {sessionExpired ? 'Request a new link' : 'Cancel'}
           </button>
         </div>
       </section>

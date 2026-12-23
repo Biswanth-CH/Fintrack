@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openLogin, parkCurrentLogin, readLogins, rememberLogin, rememberPhoto } from './logins';
+import { nextLogin, openLogin, parkCurrentLogin, readLogins, rememberLogin, rememberPhoto } from './logins';
 import { SESSION_KEY } from './sessionFetch';
 
 const session = (id: string) => JSON.stringify({ access_token: 'a', refresh_token: `r-${id}`, user: { id, email: `${id}@example.test` } });
@@ -54,5 +54,16 @@ describe('several logins on one device', () => {
     store.set('fintrack-logins', '[{"id":1},null,"x"]');
     parkCurrentLogin();
     expect(readLogins()).toEqual([]);
+  });
+});
+
+describe('the next login', () => {
+  const list = ['a', 'b', 'c'].map((id) => ({ id, email: id, name: id, session: 's' }));
+  it('goes one along and starts again after the last', () => {
+    expect(nextLogin(list, 'a')?.id).toBe('b');
+    expect(nextLogin(list, 'c')?.id).toBe('a');
+    expect(nextLogin(list, 'a', 'b')?.id).toBe('c');
+    expect(nextLogin(list, 'a', 'c')?.id).toBe('b');
+    expect(nextLogin(list.slice(0, 1), 'a')).toBeNull();
   });
 });

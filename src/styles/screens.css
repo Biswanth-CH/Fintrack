@@ -237,6 +237,28 @@ body:has(.form-footer) .toast-region {
 }
 
 /* ---------- Home ---------- */
+.first-account {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.first-account > svg {
+  color: var(--color-brand);
+}
+
+.first-account .action-row {
+  margin: 0;
+}
+
+.first-account__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
 .home-head {
   display: flex;
   height: 32px;
@@ -1140,6 +1162,10 @@ html[data-motion='off'] .switch.is-pressed::before {
     width: 100%;
     margin-top: calc(var(--space-2) * -1);
     padding-left: 52px;
+  }
+
+  .tx-row:not(:has(.tx-row__icon)) > .tx-row__amount {
+    padding-left: 0;
   }
 
   .tx-form .segmented__option > svg {

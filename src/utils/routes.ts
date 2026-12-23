@@ -9,7 +9,7 @@ import type { AnalyticsView, Route, TabRoute } from '../types/routes';
  *   #/transactions/<id>        Transaction detail          (stacked)
  *   #/transactions/<id>/edit   Edit transaction            (stacked)
  *   #/profile                  Profile settings (bottom tab AND the top-right avatar)
- *   #/profile/<page>           sync | notifications | theme | security | feedback (stacked)
+ *   #/profile/<page>           sync | notifications | theme | security | login | feedback (stacked)
  *   #/accounts                 Manage accounts             (stacked)
  *   #/accounts/new             Add account                 (stacked)
  *   #/accounts/<id>            Account detail              (stacked)
@@ -42,7 +42,7 @@ export function parseHash(hash: string): Route {
       return { name: 'transactions' };
     case 'profile':
       if (second === 'notifications') return { name: 'notification-settings' };
-      return second === 'sync' || second === 'theme' || second === 'security' || second === 'feedback' ? { name: second } : { name: 'profile' };
+      return second === 'sync' || second === 'theme' || second === 'security' || second === 'login' || second === 'feedback' ? { name: second } : { name: 'profile' };
     case 'accounts':
       if (second === 'new') return { name: 'account-new' };
       if (second && UUID.test(second)) return { name: 'account', id: second.toLowerCase() };
@@ -76,6 +76,7 @@ export function routeToHash(route: Route): string {
     case 'sync':
     case 'theme':
     case 'security':
+    case 'login':
     case 'feedback':
       return `#/profile/${route.name}`;
     case 'notification-settings':
@@ -116,6 +117,7 @@ function defaultChain(route: Route): string[] {
     case 'sync':
     case 'theme':
     case 'security':
+    case 'login':
     case 'feedback':
     case 'notification-settings':
       return ['#/', '#/profile', routeToHash(route)];

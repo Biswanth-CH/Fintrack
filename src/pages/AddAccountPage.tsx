@@ -3,7 +3,7 @@ import { Check, Plus, Trash2 } from 'lucide-react';
 import { describeRule, parseBudgetDraft } from '../components/finance/BudgetModal';
 import { Segmented } from '../components/motion/PillBar';
 import { CategoryBadge } from '../components/finance/icons';
-import { isValidDateKey, todayKey } from '../domain/ledger';
+import { isValidDateKey, onlyHasCash, todayKey } from '../domain/ledger';
 import { useBudgets } from '../hooks/useBudgets';
 import type { PlanBudget, PlanGoal } from '../services/cloud/accountService';
 import { saveAccountStyle } from '../components/finance/AccountModals';
@@ -54,6 +54,8 @@ const emptyGoal = (): GoalRow => ({ key: newId(), name: '', target: '', dueOn: '
  * leaves a half-created account.
  */
 export function AddAccountPage({ navigate, goBack }: PageProps) {
+  const isFirst = useFinance((s) => onlyHasCash(s.accounts));
+  const [first] = useState(isFirst);
   const baseCurrency = useFinance((s) => s.profile?.baseCurrency ?? DEFAULT_CURRENCY);
   const accounts = useFinance((s) => s.accounts);
   const { lines, incomeIn } = useBudgets();
@@ -151,7 +153,8 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
       await createAccountWithPlan({ id: ids.current.account, name: details.trimmed, kind, currency, openingBalanceMinor: details.openingMinor }, budgets, planGoals, ids.current.operation);
       saveAccountStyle(ids.current.account, look);
       showToast(`${details.trimmed} added`);
-      navigate({ name: 'account', id: ids.current.account }, { replace: true });
+      // The first one: Home shows what changed. Later ones open.
+      navigate(first ? { name: 'home' } : { name: 'account', id: ids.current.account }, { replace: true });
     } catch (error) {
       setErrors(refuse({ form: errorMessage(error) }));
     } finally {

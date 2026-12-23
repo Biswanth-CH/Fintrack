@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { scrollAppToTop } from './useScrollShell';
 import type { Route } from '../types/routes';
 import { activeNavTab, type NavTabId } from '../utils/navTabs';
+import { openingRoute } from '../utils/openingScreen';
 import { chainFor, initialChain, isTabRoot, parseHash, planNavigation, routeToHash } from '../utils/routes';
 
 interface HistoryState {
@@ -29,12 +30,12 @@ function initialTab(route: Route): NavTabId {
  * the page that opened them. Switching tabs steps back to the shared page and pushes from there,
  * so the phone's Back button always goes "up" and never through stale tab hops.
  */
-export function useHashRoute() {
-  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
+export function useHashRoute(userId: string | null) {
+  const [route, setRoute] = useState<Route>(() => openingRoute(userId));
   const chainRef = useRef<string[]>(['#/']);
   /** Where an in-progress "step back, then push" navigation must end up. */
   const pendingTarget = useRef<string[] | null>(null);
-  const lastTab = useRef<NavTabId>(initialTab(parseHash(window.location.hash)));
+  const lastTab = useRef<NavTabId>(initialTab(route));
 
   const show = useCallback((next: Route) => {
     if (isTabRoot(next)) lastTab.current = activeNavTab(next);
@@ -43,13 +44,16 @@ export function useHashRoute() {
 
   useEffect(() => {
     // Seed history once: a deep link (e.g. #/transactions) gets Home beneath it.
-    const initial = parseHash(window.location.hash);
+    // So does the screen the person chose to open on.
+    const linked = parseHash(window.location.hash);
+    const chosen = routeToHash(route) !== routeToHash(linked);
+    const initial = chosen ? route : linked;
     const hash = routeToHash(initial);
     const existing = readChain(window.history.state);
     if (existing && existing[existing.length - 1] === hash) {
       chainRef.current = existing;
     } else {
-      const chain = initialChain(initial);
+      const chain = chosen ? ['#/', hash] : initialChain(initial);
       const base = `${window.location.pathname}${window.location.search}`;
       // Rebuild every level beneath a deep link so Back walks up the hierarchy.
       window.history.replaceState(entry(['#/']), '', `${base}#/`);

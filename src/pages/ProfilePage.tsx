@@ -1,9 +1,8 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Bell, Camera, Landmark, LockKeyhole, LogOut, Monitor, Moon, Palette, Pencil, Plus, RefreshCw, Sun, Tags, Trash2, Star } from 'lucide-react';
+import { AppWindow, Bell, Camera, Landmark, KeyRound, LockKeyhole, LogOut, Monitor, Moon, Palette, Pencil, Plus, RefreshCw, Sun, Tags, Trash2, Star } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { LoginSwitcher } from '../components/LoginSwitcher';
 import { SettingsLink } from '../components/SettingsRow';
-import { GoogleConnection } from '../components/GoogleConnection';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { changesText } from '../components/StatusBanners';
 import { InstallRow } from '../components/InstallRow';
@@ -12,6 +11,7 @@ import { RearrangeButton } from '../components/finance/PageHeader';
 import { AccountRow } from '../components/finance/AccountRow';
 import { Facts } from '../components/finance/Facts';
 import { CurrencySelect } from '../components/finance/CurrencySelect';
+import { Select } from '../components/ui/Select';
 import { Segmented } from '../components/motion/PillBar';
 import { ImageCropper } from '../components/ImageCropper';
 import { Modal } from '../components/Modal';
@@ -20,11 +20,11 @@ import { useThemePreference } from '../hooks/useTheme';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { countTransactions } from '../services/cloud/transactionService';
 import { totalInBase } from '../domain/ledger';
-import { accountsInTotal, NOTIFICATION_TOPICS } from '../domain/uiPreferences';
+import { accountsInTotal, NOTIFICATION_TOPICS, OPEN_SCREENS, type OpenScreen } from '../domain/uiPreferences';
 import { useBalanceText } from '../hooks/useBalanceText';
 import { useCloudQuery } from '../hooks/useCloudQuery';
 import { useLock } from '../store/lockStore';
-import { useUiPreferences } from '../store/uiPreferencesStore';
+import { updateUiPreferences, useUiPreferences } from '../store/uiPreferencesStore';
 import { clearAvatar, forgetThisDevice, saveProfile, setAvatar, useFinance } from '../store/financeStore';
 import { useSyncStatus } from '../store/syncEngine';
 import { showToast } from '../store/toastStore';
@@ -33,6 +33,20 @@ import { THEME_PREFERENCES } from '../utils/theme';
 import type { PageProps } from './pageProps';
 import { formatDate } from '../utils/intl';
 import { refuse } from '../utils/shake';
+
+const OPEN_LABEL: Record<OpenScreen, string> = {
+  home: 'Home',
+  analytics: 'Reports',
+  add: 'Add transaction',
+  transactions: 'Transactions',
+  profile: 'Profile',
+  accounts: 'Accounts',
+  cards: 'Credit cards',
+  budgets: 'Budgets',
+  goals: 'Savings goals',
+  recurring: 'Recurring',
+};
+const OPEN_OPTIONS = OPEN_SCREENS.map((value) => ({ value, label: OPEN_LABEL[value] }));
 
 const THEME_ICON: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
@@ -66,6 +80,7 @@ export function ProfilePage({ navigate }: PageProps) {
   const excluded = useUiPreferences((p) => p.excludedAccountIds);
   const mutedCount = useUiPreferences((p) => p.mutedTopics.length);
   const hidesBalances = useUiPreferences((p) => p.hideBalances);
+  const openOn = useUiPreferences((p) => p.openOn);
   const { lock } = useLock();
   const { balance } = useBalanceText();
   const transactions = useCloudQuery('transaction-count', countTransactions);
@@ -226,10 +241,18 @@ export function ProfilePage({ navigate }: PageProps) {
                     <CurrencySelect id={currencyId} value={base} onChange={(code) => void changeCurrency(code)} disabled={!profile || busy === 'currency'} compact ariaLabel="Base currency" testId="base-currency" />
                   </div>
                 </div>
+                <div className="settings-row">
+                  <span className="tx-row__icon">
+                    <AppWindow size={20} aria-hidden="true" />
+                  </span>
+                  <span className="settings-row__label">Open app on</span>
+                  <div className="settings-row__control">
+                    <Select compact ariaLabel="Open app on" value={openOn} options={OPEN_OPTIONS} onChange={(next) => updateUiPreferences(() => ({ openOn: next }))} testId="open-on" />
+                  </div>
+                </div>
                 <SettingsLink icon={Tags} label="Categories" value={categoryCount || undefined} onOpen={() => navigate({ name: 'categories' })} testId="open-categories" />
                 <SettingsLink icon={Bell} label="Notifications" value={mutedCount === 0 ? 'On' : mutedCount === NOTIFICATION_TOPICS.length ? 'Off' : 'Some'} onOpen={() => navigate({ name: 'notification-settings' })} testId="open-notification-settings" />
                 <SettingsLink icon={RefreshCw} label="Sync" value={sync.failed.length > 0 ? 'Failed' : sync.pending > 0 ? `${sync.pending} waiting` : 'Up to date'} onOpen={() => navigate({ name: 'sync' })} testId="open-sync" />
-                <GoogleConnection />
                 <InstallRow />
               </SettingsSection>
             ),
@@ -296,6 +319,7 @@ export function ProfilePage({ navigate }: PageProps) {
             title: 'Security',
             content: (
               <SettingsSection title="Security">
+                <SettingsLink icon={KeyRound} label="Account and password" onOpen={() => navigate({ name: 'login' })} testId="open-login" />
                 <SettingsLink icon={LockKeyhole} label="PIN and privacy" value={lock?.app || (lock && lock.tabs.length > 0) || hidesBalances ? 'On' : 'Off'} onOpen={() => navigate({ name: 'security' })} testId="open-security" />
               </SettingsSection>
             ),

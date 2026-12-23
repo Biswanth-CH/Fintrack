@@ -36,6 +36,9 @@ let closeOpenRow: (() => void) | null = null;
 export function SwipeRow({ actions, children, className = '', style, disabled = false, stacked = false, testId }: SwipeRowProps) {
   const width = (stacked ? Math.min(1, actions.length) : actions.length) * ACTION_WIDTH;
   const surface = useRef<HTMLDivElement>(null);
+  const drawer = useRef<HTMLDivElement>(null);
+  /** A whole card is opaque and slides off its actions. A row is see-through, so its actions come in beside it. */
+  const covers = className.includes('swipe-row--card');
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const gesture = useRef<{ id: number; x: number; y: number; base: number; offset: number; lastX: number; lastT: number; velocity: number; active: boolean } | null>(null);
@@ -46,6 +49,9 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
     if (!element) return;
     element.style.transition = settle ? '' : 'none';
     element.style.transform = offset === 0 ? '' : `translate3d(${offset}px, 0, 0)`;
+    if (covers || !drawer.current) return;
+    drawer.current.style.transition = element.style.transition;
+    drawer.current.style.transform = offset === 0 ? '' : `translate3d(${width + offset}px, 0, 0)`;
   };
   const rest = (next: boolean) => {
     setOpen(next);
@@ -124,7 +130,7 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
 
   return (
     <div ref={root} className={`swipe-row${open ? ' is-open' : ''}${stacked ? ' swipe-row--stacked' : ''} ${className}`} style={style} data-testid={testId}>
-      <div className="swipe-row__actions" style={{ width }}>
+      <div ref={drawer} className="swipe-row__actions" style={{ width }}>
         {actions.map(({ label, name, icon: Icon, tone = 'neutral', onPress }) => (
           <button
             key={label}

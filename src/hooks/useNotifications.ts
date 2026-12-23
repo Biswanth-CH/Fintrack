@@ -9,11 +9,9 @@ import type { AppNotification } from '../types/finance';
 export function useNotifications(): { notifications: AppNotification[]; unread: number } {
   const all = useFinance((s) => s.notifications);
   const cleared = useClearedUntil();
-  const budgets = useFinance((s) => s.budgets);
   const muted = useUiPreferences((p) => p.mutedTopics);
-  const groups = useUiPreferences((p) => p.budgetGroups);
   return useMemo(() => {
-    const notifications = wantedNotifications(cleared === null ? all : all.filter((each) => Date.parse(each.createdAt) > Date.parse(cleared)), muted, groups, budgets);
+    const notifications = wantedNotifications(cleared === null ? all : all.filter((each) => Date.parse(each.createdAt) > Date.parse(cleared)), muted);
     return { notifications, unread: notifications.filter((each) => each.readAt === null).length };
-  }, [all, cleared, muted, groups, budgets]);
+  }, [all, cleared, muted]);
 }

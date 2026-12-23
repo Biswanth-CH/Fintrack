@@ -5,7 +5,7 @@ import { routeDirection } from './routeMotion';
 
 describe('hash routes', () => {
   it('round-trips every route', () => {
-    for (const hash of ['#/', '#/analytics', '#/analytics/overview', '#/analytics/income', '#/analytics/budgets', '#/analytics/savings', '#/categories', '#/add', '#/transactions', '#/profile', '#/profile/sync', '#/profile/notifications', '#/profile/theme', '#/profile/security', '#/profile/feedback', '#/notifications']) {
+    for (const hash of ['#/', '#/analytics', '#/analytics/overview', '#/analytics/income', '#/analytics/budgets', '#/analytics/savings', '#/categories', '#/add', '#/transactions', '#/profile', '#/profile/sync', '#/profile/notifications', '#/profile/theme', '#/profile/security', '#/profile/login', '#/profile/feedback', '#/notifications']) {
       expect(routeToHash(parseHash(hash))).toBe(hash);
     }
   });
