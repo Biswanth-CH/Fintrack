@@ -1,11 +1,11 @@
-const VERSION = "2fb9c3f6";
-const PRECACHE = ["./","./manifest.webmanifest","./favicon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./assets/AccountDetailPage-DUkZAmYa.js","./assets/AccountsPage-CvjrCR54.js","./assets/AddAccountPage-xSDSzcqu.js","./assets/AddCardPage-DvmNrrjf.js","./assets/AnalyticsPage-2WD8Rkxf.js","./assets/BudgetsPage-KVuUywjk.js","./assets/CardDetailPage-CXnyjObi.js","./assets/CardsPage-CesJ5-sj.js","./assets/GoalDetailPage-DT9-SPUI.js","./assets/GoalModal-BLZHllS_.js","./assets/GoalsPage-CfcAETsL.js","./assets/NotificationsPage-ByvvhJlL.js","./assets/RecurringPage-DxTxMmJ4.js","./assets/ScheduleDetailPage-hi896T9l.js","./assets/ScheduleFormPage-B2G8os_Q.js","./assets/icons-B4OaogwK.js","./assets/index-BHfScz_R.js","./assets/index-CUwoSyn-.css","./assets/react-C58kSzQO.js","./assets/supabase-BrMsc3Or.js","./assets/useRecentForAccount-KPooRncy.js"];
+const VERSION = "ecb1d19d";
+const PRECACHE = ["./","./manifest.webmanifest","./logo-graph.svg","./icons/graph-192.png","./icons/graph-512.png","./icons/graph-apple-180.png","./assets/AccountDetailPage-5Id0t9bq.js","./assets/AccountModals-DIomkaX0.js","./assets/AccountsPage-Bps7z1vs.js","./assets/AddAccountPage-DzRHtcr1.js","./assets/AddCardPage-D9L2TGOa.js","./assets/AnalyticsPage-m1R_8qAM.js","./assets/AppShell-CsRl369v.js","./assets/BudgetModal-G7vq1GRo.js","./assets/BudgetsPage-mCm98V72.js","./assets/CardDetailPage-xBvuWJjG.js","./assets/CardTile-C5J9fgjz.js","./assets/CardsPage-DzthfW7d.js","./assets/CategoriesPage-BZsZSAOV.js","./assets/ColorWheel-Bk0oYuGw.js","./assets/DeleteCategoryDialog-DcIxK7fZ.js","./assets/EditCardModal-CaIBWPcn.js","./assets/FeedbackPage-mK0vPDbT.js","./assets/GoalCard-mrj7JbbH.js","./assets/GoalDetailPage-CCdz6BnB.js","./assets/GoalsPage-fPzaDk3R.js","./assets/NotificationSettingsPage-Bz7icNIO.js","./assets/NotificationsPage-Dsp2HVBG.js","./assets/RecurringPage-CXFHwQV_.js","./assets/Ring-D-Va1Ry1.js","./assets/ScheduleDetailPage-CIQBkhvG.js","./assets/ScheduleFormPage-CQcTLTZa.js","./assets/ScheduleRow-CYA-lBrh.js","./assets/SecurityPage-BFsmaMId.js","./assets/SyncPage-2MpPtf4C.js","./assets/ThemePage-B1FbmsXj.js","./assets/calendar-clock-DHnQurK1.js","./assets/index-DIi2V_tK.css","./assets/index-DlVg7g8u.js","./assets/manrope-latin-ext-wght-normal-C-cYlMBm.woff2","./assets/manrope-latin-wght-normal-B6Sd7_ZV.woff2","./assets/react-C58kSzQO.js","./assets/supabase-B0cyXza_.js","./assets/useRecentForAccount-DZG7IU8n.js"];
 const SHELL_CACHE = `fintrack-shell-${VERSION}`;
 const RUNTIME_CACHE = 'fintrack-runtime-v1';
 const RUNTIME_MAX_ENTRIES = 120;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE)));
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE.map((file) => new Request(file, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (event) => {
@@ -34,19 +34,9 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return; // Supabase and other origins: never cached here (private data)
   if (url.pathname.endsWith('/sw.js')) return;
 
-  // Page loads: fresh when online, the cached shell when offline.
+  // Page loads: this version's own shell. A newer version is offered by the app itself.
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            void caches.open(SHELL_CACHE).then((cache) => cache.put('./', copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('./', { cacheName: SHELL_CACHE }).then((cached) => cached || caches.match(request))),
-    );
+    event.respondWith(caches.match('./', { cacheName: SHELL_CACHE }).then((cached) => cached || fetch(request)));
     return;
   }
 
