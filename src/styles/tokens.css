@@ -86,7 +86,7 @@
   /* Bottom bar: fixed height, gap to the screen edge, and the total room it takes. The iPhone home
      indicator lies on the bar's own lower edge (--nav-lift keeps the labels above it), not in a strip below it. */
   --nav-height: 64px;
-  --nav-gap: clamp(4px, env(safe-area-inset-bottom), 8px);
+  --nav-gap: clamp(8px, env(safe-area-inset-bottom), 12px);
   --nav-lift: min(4px, env(safe-area-inset-bottom));
   --nav-space: calc(var(--nav-height) + var(--nav-gap));
   --footer-height: 60px;

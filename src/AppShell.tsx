@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useAuth } from './auth/AuthProvider';
 import { BottomNav } from './components/BottomNav';
+import { LoginSheet } from './components/LoginSwitcher';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageLayer } from './components/PageLayer';
 import { UpdatePopup } from './components/UpdatePopup';
@@ -225,6 +226,12 @@ export function AppShell() {
   const tab = lockTabOf(route);
   const lockedTab = tab !== null && lock?.tabs.includes(tab) === true && !open.has(tab) ? tab : null;
   const appLocked = lock?.app === true && !open.has('app');
+  // Holding the Profile tab. With that tab locked, its PIN comes first, and leaving it forgets the wish.
+  const profileLocked = lock?.tabs.includes('profile') === true && !open.has('profile');
+  const [switching, setSwitching] = useState(false);
+  useEffect(() => {
+    if (profileLocked && tab !== 'profile') setSwitching(false);
+  }, [route]);
   // The name shown when switching logins.
   const [userId, email, fullName] = [user?.id, user?.email, profile?.fullName];
   useEffect(() => {
@@ -269,7 +276,13 @@ export function AppShell() {
           </PageLayer>
         </main>
       </div>
-      <BottomNav page={shownKey} activeTab={activeTab} onSelect={(tab) => navigate(tabRoute(tab))} />
+      <BottomNav page={shownKey} activeTab={activeTab} onSelect={(tab) => navigate(tabRoute(tab))}
+        onHoldProfile={() => {
+          if (profileLocked) navigate(tabRoute('profile'));
+          setSwitching(true);
+        }}
+      />
+      <LoginSheet isOpen={switching && !profileLocked && !appLocked} onClose={() => setSwitching(false)} />
       <Toast toast={toast} />
       <UpdatePopup busy={appLocked || FORMS.has(route.name)} />
       <AppLock />

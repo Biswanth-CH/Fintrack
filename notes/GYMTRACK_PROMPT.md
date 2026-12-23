@@ -1,13 +1,16 @@
 # GymTrack: interface, function and speed round
 
-You are working in the GymTrack folder: React 18, Vite 6, TypeScript, Supabase, a PWA on GitHub Pages built into `docs/`. The same round was just finished in its sister app FinTrack. Bring over what fits. Everything you need is in this prompt, so leave the FinTrack folder alone apart from reading this file.
+You are working in the GymTrack folder: React 18, Vite 6, TypeScript, Supabase, a PWA on GitHub Pages built into `docs/`. The same round was just finished in its sister app FinTrack. Bring over what fits, on **every** screen. Everything you need is in this prompt, so leave the FinTrack folder alone apart from reading this file.
+
+This prompt replaces the earlier ones and is safe to run again, also when an older version was already run in full or in part.
 
 ## Before you change anything
 
-1. Read `PROJECT_CONTEXT.md` and the current code. File names below were true on 2026-12-23. **Check each one first**, skip what is already done, and adapt to what you find.
-2. Make a backup copy of `src` outside the project.
-3. Measure the built app first: Chrome, 390 px wide, processor 4x slower, 1.6 Mbps with 300 ms delay, median of 5. Note the time to the sign-in form, to the first profile screen on a new phone and on a return visit, KB until then, and each tab switch. Measure the same way at the end.
-4. Use a local stand-in or test data. Never test against the live Supabase project.
+1. Read `PROJECT_CONTEXT.md` and the current code. File names below come from a copy of 20 December 2026, so your code may be newer. Look things up by what they do when a name doesn't match.
+2. **Compare first.** Go through every point below and make a list with one of four marks: already there and works (leave it alone), there but broken or half done (fix it), missing (add it), doesn't apply (say why). Open the app and look, don't judge from the code alone. Never build a second version of something that exists. Then do the work without asking me about each point.
+3. Make a backup copy of `src` outside the project.
+4. Measure the built app first: Chrome, 390 px wide, processor 4x slower, 1.6 Mbps with 300 ms delay, median of 5. Note the time to the sign-in form, to the first profile screen on a new phone and on a return visit, KB until then, and each tab switch. Measure the same way at the end.
+5. Use a local stand-in or test data. Never test against the live Supabase project.
 
 ## Rules
 
@@ -17,10 +20,66 @@ You are working in the GymTrack folder: React 18, Vite 6, TypeScript, Supabase, 
 - Database changes only as a new file in `supabase/migrations`, additive and safe to run twice. I run it by hand. Never edit old migrations, weaken row-level security, or delete data.
 - A PIN-locked profile must never show anything before its lock is known. No speed change may weaken that.
 - Text people see: short and plain. No semicolons, no long dashes, no unnecessary explanations. Screen reader labels may be fuller.
-- Text on 320 px must fit, in light and dark. Respect reduced motion everywhere.
+- Everything must fit at 320, 360, 375, 390, 412 and 430 px wide, in light and dark. Between those widths too, because that is where things wrap. Respect reduced motion everywhere.
 - Say only what you really tested. If something doesn't work, say so.
 
-## 1. Speed
+## 1. Track: tooltip and graphs
+
+**Attendance tooltip (bug).** In `ConsistencyTrackerPage.tsx` the title "Attendance", the Week, Month, Year switch and the info button (`AttendanceColourInfo.tsx`) are three separate items in `.heatmap-card__header`, which may wrap. From about 330 to 370 px wide, so on many phones, the button falls onto the next line on the left. Its panel is tied to the button's right edge, so it then opens off the screen.
+
+- Put the title and the info button together in one `div.heatmap-card__heading`, title first, the switch after it. They never separate. When it gets narrow, only the switch moves to the next line.
+- Tie the panel to the header of the card, not to the button (snippet G). It then always fits.
+- Keep closing with the X, Escape and a tap outside.
+- Then check **every** screen for the same kind of problem: anything that opens, and any row with a title plus buttons. Look for wrapped buttons, cut text and sideways scrolling, at all the widths above, with long names. Fix what you find.
+
+**"This week" and "This month"** (`ProgressSummary.tsx`): the bars become one line with a smooth curve (snippet H). Keep the numbers, the Week and Month switch, the texts, the screen reader labels and the test id. The line draws itself from left to right in 300 ms. The scale starts at 0.
+
+**Every line graph in the app** uses the same curve, also the weight chart (`BodyWeightChart.tsx`), where `polyline` becomes a `path` with `smoothLine`. The curve must go through every real value and never rise above a peak or drop below a dip, so it can't show a number that isn't there. `smoothLine` does this. Don't replace it with a simple Bezier or Catmull-Rom curve, those overshoot. Never fill in missing days.
+
+The weight chart also gets this: the finger can slide over it to pick a day. The marker follows the finger smoothly and settles when let go. Keep room for the line with the date and weight, so nothing jumps when it appears. Hint with an icon: "Slide to pick a day".
+
+Charts that compare things side by side, such as muscle groups, stay bars, with one colour for all bars. Only the slices of a pie get a colour each.
+
+## 2. Profile
+
+Profile (`ProfileOverviewPage.tsx`) becomes one card per subject, each with a short title, in this order. Keep every function that is there today.
+
+1. **You:** photo, name, facts and streak, as now.
+2. **General:** Edit profile, Weight history, Monthly statistics.
+3. **Appearance:** Theme. It opens the "Look" step of Edit profile directly.
+4. **This device:** Install, Haptic feedback, and the sync state if the app shows one.
+5. **Security:** PIN and tabs, with On or Off at the right.
+6. **Feedback:** Rate and suggest.
+7. Last, without a title: Switch profile, and Log out in red.
+
+Rows: a tinted icon of 20 px **without a coloured box behind it** (`.settings-row__icon` has one today), the label, a short value at the right, an arrow. At least 48 px high, the whole row can be tapped. On and off is a switch (snippet J), not a checkbox. Shorten the long hints.
+
+New pages for Security and Feedback need a place in `types/gym.ts`, `useHashRoute.ts`, `navTabs.ts` (they belong to the Profile tab), `routeParent.ts` and `routeMotion.ts`, so Back, the bar and the animation are right.
+
+### Security
+
+- Move Profile Lock (`ProfileLockSettings.tsx`) out of Edit profile onto its own page: set, change, remove and forgot PIN. Use the existing PIN on the server (`profilePinService.ts`). Don't add a second PIN and never store a PIN on the device.
+- With a PIN set, the page asks for it before it shows anything, because whoever can change the lock could open it.
+- With a PIN set, two choices: lock the whole profile (as today, and the default), or only some tabs: Plan, Track, Exercises, Profile. Each has a switch. Switching one on without a PIN first asks for a new PIN, twice.
+- A locked tab shows the PIN screen instead of its content, also for pages under it, after a reload and through a direct link. The PIN is asked once per visit for each tab, and again after a minute in the background. Say on the page that the choice of tabs is kept on this device.
+- If the choice is missing or damaged, lock the whole profile. Read it before the first screen is drawn, so nothing shows for a moment.
+- This is a privacy lock inside a signed-in account. The server still protects the data, so change nothing about row-level security.
+
+### Feedback
+
+- The row "Rate and suggest" opens a page with five stars (required), an optional text "What should be better?" (2000 characters), the line "Your email is sent with it.", and Send with the same animation. Then "Thanks for your feedback".
+- The device creates the id once, so sending again after a lost connection can't store it twice.
+- While the function doesn't exist yet, say "Feedback isn't switched on yet".
+- Add the SQL (snippet F) as a new migration, unless an earlier run already added it. It saves the feedback and then emails it. My address and the key are two Vault secrets that I add myself. Never ask for them and never write them anywhere.
+- Write `notes/FEEDBACK_EMAIL.md` with my steps:
+  1. Run the migration in the SQL Editor.
+  2. Sign up at Resend with the address that should receive the feedback. Its test sender delivers only to that address.
+  3. Create a key that can only send.
+  4. Run `select vault.create_secret('YOUR_RESEND_KEY', 'resend_api_key');` and `select vault.create_secret('YOUR_EMAIL', 'feedback_email_to');`.
+  5. Send a test.
+- Email only. No phone notification.
+
+## 3. Speed
 
 Do:
 - Self-host Inter as one variable `woff2` (Latin, plus Latin Extended if used) with `font-display: swap`, and remove the Google Fonts links. Keep the Telugu text readable with a system font.
@@ -33,12 +92,12 @@ Do:
 - Reuse `Intl.DateTimeFormat` and `Intl.NumberFormat` objects. `toLocaleDateString` in lists builds a new one every time.
 - Cut re-renders: subscribe to the part of the store a component uses, keep results stable, `memo` for rows.
 - Delay search by 150 to 250 ms. Update the screen before the server answers where the change can be undone, and undo it with a message on failure.
-- Add indexes only for filters and sorting the app really uses, after checking which exist. Put them in the new migration.
+- Add indexes only for filters and sorting the app really uses, after checking which exist. Put them in a new migration.
 - Preconnect to the Supabase address at build time. Remove dependencies nothing imports. **Realtime is used here, so keep it.**
 
 Does not apply, just list it with the reason: Redis, connection pool and load balancing (Supabase), background queue and OpenTelemetry (no server of our own), server rendering (private app on static hosting), AI streaming (no AI), Brotli and CDN (GitHub Pages decides). Real-user monitoring needs an outside account, so leave it to me.
 
-## 2. Bottom bar
+## 4. Bottom bar
 
 - Fixed at the bottom at all times, 64 px high, icons 24 px, a soft fade behind it (16 px above the bar) so content doesn't show through.
 - As low as possible, so the screen is used for content: `--nav-gap: clamp(4px, env(safe-area-inset-bottom), 8px)` below the bar. Don't add the whole safe area under it. The iPhone home indicator lies on the bar's own lower edge, and the icons and labels move up by `min(4px, env(safe-area-inset-bottom))` to stay clear of it.
@@ -49,37 +108,38 @@ Does not apply, just list it with the reason: Redis, connection pool and load ba
 - The most solid way to keep it fixed on phones: the document doesn't scroll, an inner element does. These places read `window.scrollY` or react to window scrolling, so they must move with it: PullToRefresh, useHashRoute, ProfileDashboard, BottomNav, useLiquidInteractions. If that is too risky, keep window scrolling and say so.
 - Going back returns to the same scroll position.
 
-## 3. Staying signed in, updates, offline
+## 5. Staying signed in, updates, offline
 
 - People stay signed in until they sign out. Only a clear refusal from the sign-in server (400, 401 or 403 with an error code in a JSON answer) may end a session. A 429, a server error, a Wi-Fi login page or a timeout counts as "no connection". Wrap `fetch` for `grant_type=refresh_token` and throw `new TypeError('Failed to fetch')` in those cases.
 - `signOut()` in `authService.ts` ends every device today. Use `scope: 'local'`.
 - New version: show a small pop-up "Update available" with Later and Update when the app is opened, and check every 15 minutes. Never reload during a workout entry or a save.
 - Offline: a slim notice fixed at the very top. GymTrack does not store changes offline, so it must not promise that they sync. Use "You're offline. Changes can't be saved right now." and "Back online." for a few seconds after. Full offline saving is a bigger project. Leave it out and tell me what it would take.
 
-## 4. Hints, charts, forms
+## 6. Hints and forms
 
 - Swipe rows (`WorkoutSplitSelector.tsx`) get a small hint naming the item: "Swipe left on the split for more actions". No icon, shown only where a swipe exists and there are rows.
-- Weight chart (`BodyWeightChart.tsx`): the finger can slide over it to pick a day. The marker follows the finger smoothly and settles when let go. Hint with an icon: "Slide to pick a day". Any chart that compares groups shows bars by default.
 - Save button (snippet C): it shrinks to a circle with a spinner while saving, then draws a check once it is **really** saved. Spinner at least 480 ms, check 560 ms. On failure it becomes the button again. Block double taps. The attendance buttons do the same, and then play their existing confetti or petals.
 - Any form or dialog that can't be saved shakes once (snippet D) and shows what is wrong next to the field. Forms: ForgotPinPanel, ProfileModal, PersonalRecordPanel, AuthPage (both), ExerciseFormVideosPage, ProfilePinGatePage. Error messages also in BodyWeightSection, SetTracker, SplitEditor, WorkoutSplitSelector, ProfileLockSettings and the background editors.
 - Weight, reps, sets, age and height accept numbers only. `inputMode="decimal"` for weight and height, `"numeric"` for the rest. `type="text"`, so letters are filtered while typing, pasting and autofilling (snippet E). Keep the cursor where it was.
 - Empty places: instead of plain text, a tinted icon, a few words, and a button where one helps ("No splits yet", Add). One shared component: a one-line version for cards, a centred one for sections.
+- The three system dropdowns (two in `ProfileModal.tsx`, one in `ExerciseFormVideosPage.tsx`) become the app's own menu, growing out of its button, with a check at the chosen item. Arrow keys, Enter and Escape work.
 
-## 5. Feedback
+## 7. One look on every screen
 
-- Profile gets a card "Feedback" with one row "Rate and suggest". It opens a page with five stars (required), an optional text "What should be better?" (2000 characters), the line "Your email is sent with it.", and Send with the same animation. Then "Thanks for your feedback".
-- The device creates the id once, so sending again after a lost connection can't store it twice.
-- While the function doesn't exist yet, say "Feedback isn't switched on yet".
-- Add the SQL (snippet F) as a new migration. It saves the feedback and then emails it. My address and the key are two Vault secrets that I add myself. Never ask for them and never write them anywhere.
-- Write `notes/FEEDBACK_EMAIL.md` with my steps:
-  1. Run the migration in the SQL Editor.
-  2. Sign up at Resend with the address that should receive the feedback. Its test sender delivers only to that address.
-  3. Create a key that can only send.
-  4. Run `select vault.create_secret('YOUR_RESEND_KEY', 'resend_api_key');` and `select vault.create_secret('YOUR_EMAIL', 'feedback_email_to');`.
-  5. Send a test.
-- Email only. No phone notification.
+GymTrack keeps its own themes, colours and font. This is about how things are drawn and lined up.
 
-## 6. Five design rules, everywhere
+- **Icons:** one family (Lucide), one line thickness, tinted in the accent colour, no filled boxes behind them. 20 px in rows, 16 px beside text, 24 px in the bar. The same meaning has the same icon everywhere. An icon and its text are centred on one line.
+- **Cards:** every card has the same edge, padding (16 px), title size and distance to the next card (12 px). Things inside start on one left line.
+- **Side by side:** titles of cards next to each other sit at the same height, also when only one of them has a small note at the right. Their numbers line up too.
+- **Card heads:** title left, value or button right, a small line under it. A long title wraps and never pushes the button away.
+- **Numbers:** `font-variant-numeric: tabular-nums`, so they don't jump.
+- **Colours with a meaning:** done is green, missed is red, in every theme. The accent is for what can be tapped.
+- **Buttons, fields and switches:** at least 44 px to tap, one height within a row.
+- **Loading:** grey shapes in the size of what is coming, then a soft change. Nothing jumps.
+- **Pages:** Back always in the same place, the same title size, the same movement forward and back.
+- Go through all screens: Auth, Profiles, Leaderboard, shared Exercises and Timer, Plan, Day, Split editor, Today, Track, Weight history, Monthly statistics, Exercises, Muscle groups and regions, Exercise details, Form videos, Profile, Edit profile, Security, Feedback, the PIN screen, and every dialog.
+
+## 8. Five design rules, everywhere
 
 1. **Concentric border radius.** When you nest rounded corners, don't reuse the same radius. Outer radius minus the padding: 24 minus 16 gives 8. Pills and circles stay round.
 2. **4-point spacing.** Every gap, padding and size is a multiple of 4. 13 becomes 12, 18 becomes 16. When in doubt the smaller one, so screens stay compact.
@@ -89,11 +149,11 @@ Does not apply, just list it with the reason: Redis, connection pool and load ba
 
 Put the values in variables in one place first (4, 8, 12, 16, 20, 24, radii as `calc(outer - padding)`), then replace the loose numbers in `index.css` and `liquid-glass.css`. Compare screenshots before and after in light, dark and with a custom background.
 
-## 7. Five animation rules, everywhere
+## 9. Five animation rules, everywhere
 
 1. **Never linear.** Ease out, a fast start and a soft stop. `cubic-bezier(0.25, 0.9, 0.3, 1)`.
 2. **Don't drop everything at once.** Stagger lists 30 ms apart, at most 6 steps.
-3. **Buttons need a press.** Scale down a little, then spring back. One listener on the document for all buttons and links, on the separate `scale` property, starting 40 ms after a touch so scrolling doesn't trigger it.
+3. **Buttons need a press.** Scale down a little, then spring back. One listener on the document for all buttons and links (snippet I). `useLiquidInteractions` may do this already: extend it, never let two effects run on one button.
 4. **Keep it short.** 200 to 300 ms.
 5. **Open from where you tapped.** The menu grows out of its button. Dialogs too: remember the last tap, and set `transform-origin` to it before the first frame. Closing goes back the same way.
 
@@ -299,10 +359,164 @@ revoke execute on function public._email_feedback(uuid), public.submit_feedback(
 grant execute on function public.submit_feedback(uuid, int, text) to authenticated;
 ```
 
+**G. Attendance header.** Tested with GymTrack's own styles from 300 to 460 px. Replace the old rules for these classes.
+
+```css
+.heatmap-card__header { position: relative; flex-wrap: wrap; align-items: center; gap: 8px; }
+.heatmap-card__heading { display: flex; flex: 1 0 auto; align-items: center; gap: 4px; }
+.heatmap-card__heading .heatmap-card__title { margin: 0; white-space: nowrap; }
+.heatmap-card__header .segmented { flex: none; }
+.colour-info { position: static; }
+.colour-info__button { width: 32px; height: 32px; }
+.colour-info__panel { top: calc(100% + 4px); right: 0; left: 0; width: auto; max-width: 288px; }
+```
+
+**H. Smooth line.** `smoothLine.ts`, then the chart for "This week". Tested with 20,000 random series: it meets every value and never overshoots.
+
+```ts
+export interface Point { x: number; y: number }
+
+/** A curve through every point that never leaves the range between two neighbours (monotone cubic). */
+export function smoothLine(points: readonly Point[]): string {
+  const first = points[0];
+  if (!first) return '';
+  const parts = points.slice(1).map((to, i) => {
+    const from = points[i] ?? first;
+    const width = to.x - from.x || 1e-6;
+    return { from, to, width, slope: (to.y - from.y) / width };
+  });
+  const lean = points.map((_, i) => {
+    const before = parts[i - 1], after = parts[i];
+    if (!before || !after) return (before ?? after)?.slope ?? 0;
+    if (before.slope * after.slope <= 0) return 0; // a peak, a dip or a flat stretch: no overshoot
+    const middle = (before.slope * after.width + after.slope * before.width) / (before.width + after.width);
+    return Math.sign(middle) * Math.min(Math.abs(middle), 3 * Math.abs(before.slope), 3 * Math.abs(after.slope));
+  });
+  return parts.reduce((path, { from, to, width }, i) => {
+    const third = width / 3;
+    return `${path}C${from.x + third},${from.y + (lean[i] ?? 0) * third} ${to.x - third},${to.y - (lean[i + 1] ?? 0) * third} ${to.x},${to.y}`;
+  }, `M${first.x},${first.y}`);
+}
+```
+
+```tsx
+import { smoothLine } from './smoothLine';
+
+export interface TrendPoint { key: string; value: number; label: string; /** Read aloud, e.g. "Dec 14 to 20: 4 of 6 gym days". */ says: string }
+
+/** Values over time as one smooth line. The last point is the current one. */
+export function TrendLine({ label, points, max, testId }: { label: string; points: readonly TrendPoint[]; max: number; testId?: string }) {
+  const coords = points.map((point, i) => ({ x: ((i + 0.5) / points.length) * 100, y: (1 - point.value / Math.max(1, max)) * 100 }));
+  const line = smoothLine(coords);
+  const slope = (i: number) => {
+    const value = points[i]?.value ?? 0;
+    const before = points[i - 1]?.value ?? value;
+    const after = points[i + 1]?.value ?? value;
+    return before === after ? '' : before <= value && value <= after ? ' is-rising' : before >= value && value >= after ? ' is-falling' : '';
+  };
+  return (
+    <div>
+      <ol className="trend-line trend-line__plot" aria-label={label} data-testid={testId}>
+        {coords.length > 1 && (
+          <li role="presentation" aria-hidden="true">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+              <path className="trend-line__area" d={`${line}L${coords[coords.length - 1]?.x},100L${coords[0]?.x},100Z`} />
+              <path className="trend-line__line" d={line} />
+            </svg>
+          </li>
+        )}
+        {points.map((point, i) => (
+          <li key={point.key} className={`trend-line__point${i === points.length - 1 ? ' is-current' : ''}${slope(i)}`} style={{ left: `${coords[i]?.x}%`, top: `${coords[i]?.y}%` }} aria-label={point.says}>
+            <span className="trend-line__value" aria-hidden="true">{point.value}</span>
+          </li>
+        ))}
+      </ol>
+      <div className={`trend-line__labels${points.length > 6 ? ' is-tight' : ''}`} aria-hidden="true">
+        {points.map((point) => <span key={point.key}>{point.label}</span>)}
+      </div>
+    </div>
+  );
+}
+```
+
+```css
+.trend-line { margin: 0; padding: 0; list-style: none; }
+.trend-line__plot { position: relative; height: 104px; margin-top: 28px; }
+.trend-line__plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: trend-draw 300ms cubic-bezier(0.25, 0.9, 0.3, 1) backwards; }
+.trend-line__line { fill: none; stroke: var(--color-brand); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trend-line__area { fill: rgba(var(--color-brand-rgb), 0.12); }
+.trend-line__point { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--color-brand); }
+.trend-line__point.is-current { width: 12px; height: 12px; margin: -6px; }
+.trend-line__value { position: absolute; bottom: calc(100% + 4px); left: 50%; color: var(--color-text); font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; translate: -50% 0; }
+/* On a slope the number stands on the free side of the line. */
+.is-rising .trend-line__value { translate: -100% 0; }
+.is-falling .trend-line__value { translate: 0 0; }
+.trend-line__labels { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; margin: 12px 0 0; padding: 0; color: var(--color-text-subtle); font-size: 0.625rem; list-style: none; text-align: center; white-space: nowrap; }
+@media (max-width: 374px) { .trend-line__labels.is-tight > :nth-last-child(even) { visibility: hidden; } }
+@keyframes trend-draw { from { clip-path: inset(-12px 100% -12px -12px); } to { clip-path: inset(-12px); } }
+@media (prefers-reduced-motion: reduce) { .trend-line__plot svg { animation: none; } }
+```
+
+In `ProgressSummary.tsx`: `key={period}` so it draws again after switching, `max={maxVisits}`, `value` is `summary.attendance.visits`, `label` is `summary.range.shortLabel`, and `says` is the aria-label the bars have now.
+
+**I. Press and open from the tap**
+
+```ts
+let last = { x: 0, y: 0, at: -Infinity };
+export const lastTap = () => (performance.now() - last.at < 1000 ? { x: last.x, y: last.y } : null);
+
+const PRESSABLE = 'button, a[href], [role="button"], [role="option"], summary';
+const OWN_MOTION = '.bottom-nav, .drag-seg, input, [data-no-press]'; // these move by themselves
+const pressScale = (width: number) => Math.min(0.985, Math.max(0.92, 1 - 7 / Math.max(1, width)));
+
+/** Call once at the start. Uses `scale`, so a button's own transform stays free. */
+export function startPressFeedback(): void {
+  let release: ((tapped: boolean) => void) | null = null;
+  const end = (tapped: boolean) => {
+    release?.(tapped);
+    release = null;
+  };
+  const options = { capture: true, passive: true };
+  document.addEventListener('pointerdown', (event) => {
+    last = { x: event.clientX, y: event.clientY, at: performance.now() };
+    end(false);
+    if (event.button !== 0 || prefersReducedMotion() || !(event.target instanceof Element) || event.target.closest(OWN_MOTION)) return;
+    const node = event.target.closest<HTMLElement>(PRESSABLE);
+    if (!node?.animate || node.matches(':disabled, [aria-disabled="true"]')) return;
+    const small = String(pressScale(node.offsetWidth));
+    let down: Animation | null = null;
+    // A finger that is about to scroll is not a press.
+    const timer = window.setTimeout(() => {
+      down = node.animate([{ scale: '1' }, { scale: small }], { duration: 100, easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)', fill: 'forwards' });
+    }, event.pointerType === 'touch' ? 40 : 0);
+    release = (tapped) => {
+      window.clearTimeout(timer);
+      if (!down && !tapped) return;
+      const from = down ? getComputedStyle(node).scale : small;
+      down?.cancel();
+      node.animate([{ scale: from === 'none' ? '1' : from }, { scale: '1' }], { duration: 240, easing: 'cubic-bezier(0.32, 1.6, 0.5, 1)' });
+    };
+  }, options);
+  document.addEventListener('pointerup', () => end(true), options);
+  document.addEventListener('pointercancel', () => end(false), options);
+}
+```
+
+For a dialog, in a `useLayoutEffect` when it opens: read `lastTap()`, set `transform-origin` to that point measured from the dialog's own corner, and start from `scale: 0.4` with `opacity: 0`.
+
+**J. Switch.** `<input type="checkbox" role="switch" className="switch-toggle">`
+
+```css
+.switch-toggle { position: relative; width: 44px; height: 24px; flex: none; margin: 0; border-radius: 999px; appearance: none; background: var(--color-border-strong); cursor: pointer; transition: background-color 200ms ease-out; }
+.switch-toggle::before { position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); content: ''; transition: translate 240ms cubic-bezier(0.32, 1.25, 0.5, 1); }
+.switch-toggle:checked { background: var(--color-brand); }
+.switch-toggle:checked::before { translate: 20px 0; }
+```
+
 ## Order and checks
 
-Work in this order and test after each part: speed, bottom bar, sign-in and updates, forms and charts, feedback, design rules, animation rules.
+Work in this order and test after each part: the comparison list, Track, Profile with Security and Feedback, bottom bar, sign-in and updates, hints and forms, one look, design rules, animation rules, speed.
 
-Check in a browser at 390 and 320 px, light and dark: sign in, sign out on one device only, a PIN profile that shows nothing before the PIN, an attendance day, sets, weight, a split, every form with an error, no connection and back, the update pop-up, feedback, reduced motion. Run the type check, the tests and the normal build.
+Check in a browser at 320, 360, 375, 390, 412 and 430 px, light and dark: the Attendance tooltip open and closed, "This week" with zeros, one value and big jumps, the weight chart, every Profile row, sign in, sign out on one device only, a PIN profile and a locked tab that show nothing before the PIN, an attendance day, sets, weight, a split, every form with an error, no connection and back, the update pop-up, feedback, reduced motion. Run the type check, the tests and the normal build.
 
-Finish with a short report: done, already there, not applicable with the reason, the times before and after, and the steps only I can do.
+Finish with a short report: fixed, added, already there, not applicable with the reason, the times before and after, and the steps only I can do.

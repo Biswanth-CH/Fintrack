@@ -10,6 +10,8 @@ interface BottomNavProps {
   page: string;
   activeTab: NavTabId;
   onSelect: (tab: NavTabId) => void;
+  /** The Profile tab was pressed and held. */
+  onHoldProfile: () => void;
 }
 
 const LABEL: Record<NavTabId, string> = {
@@ -23,6 +25,12 @@ const ICON = { home: House, analytics: ChartNoAxesColumn, add: Plus, transaction
 
 /** Inner padding of the bar (px) — the pill's track starts and ends this far inside the bar. */
 const TRACK_INSET = 5;
+
+/** How long Profile is held before it opens the logins, and how far the finger may drift meanwhile. */
+const HOLD_MS = 450;
+const HOLD_DRIFT = 10;
+/** A quick tap still shows the bar growing. */
+const TOUCH_MIN_MS = 140;
 
 interface DragState {
   pointerId: number;
@@ -39,9 +47,10 @@ interface DragState {
  * Floating Liquid Glass tab bar (reused from GymTrack; five FinTrack tabs, Add in the centre). Tap a tab, or press anywhere on the bar and slide: the glass pill
  * follows the finger 1:1 (no React render per frame), stretches with the speed of the slide,
  * lights up the tab under it, and when the finger lifts it springs onto the nearest tab and
- * opens it. Keyboard and screen readers use the tabs as normal buttons.
+ * opens it. The bar is a little larger while it is touched. Holding Profile offers the other logins.
+ * Keyboard and screen readers use the tabs as normal buttons.
  */
-export function BottomNav({ page, activeTab, onSelect }: BottomNavProps) {
+export function BottomNav({ page, activeTab, onSelect, onHoldProfile }: BottomNavProps) {
   const barRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const drag = useRef<DragState | null>(null);
@@ -54,6 +63,13 @@ export function BottomNav({ page, activeTab, onSelect }: BottomNavProps) {
   const [settling, setSettling] = useState(false);
   const settleTimer = useRef(0);
   const { compact, expand } = useCompactNav(page);
+  const [touched, setTouched] = useState(false);
+  const touch = useRef({ at: 0, timer: 0 });
+  const holdTimer = useRef(0);
+  /** This press has already opened the logins: letting go does nothing more. */
+  const held = useRef(false);
+  /** The tab the finger went down on. The bar grows under it, so the finger can lift over the next one. */
+  const pressed = useRef<NavTabId | null>(null);
   const tabs = NAV_TABS;
   const count = tabs.length;
   const active = activeTab;
@@ -66,9 +82,41 @@ export function BottomNav({ page, activeTab, onSelect }: BottomNavProps) {
     () => () => {
       window.cancelAnimationFrame(frame.current);
       window.clearTimeout(settleTimer.current);
+      window.clearTimeout(holdTimer.current);
+      window.clearTimeout(touch.current.timer);
     },
     [],
   );
+
+  const letGo = () => {
+    window.clearTimeout(holdTimer.current);
+    window.clearTimeout(touch.current.timer);
+    touch.current.timer = window.setTimeout(() => setTouched(false), Math.max(0, touch.current.at + TOUCH_MIN_MS - performance.now()));
+  };
+
+  // A finger or mouse can be let go anywhere, not only over the bar.
+  useEffect(() => {
+    if (!touched) return undefined;
+    const onHidden = () => document.visibilityState === 'hidden' && letGo();
+    window.addEventListener('pointerup', letGo);
+    window.addEventListener('pointercancel', letGo);
+    window.addEventListener('blur', letGo);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.removeEventListener('pointerup', letGo);
+      window.removeEventListener('pointercancel', letGo);
+      window.removeEventListener('blur', letGo);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
+  }, [touched]);
+
+  // After a hold the finger lifts over the open sheet: without this, phones would send it a click and close it.
+  useEffect(() => {
+    const bar = barRef.current;
+    const onTouchEnd = (event: TouchEvent) => held.current && event.cancelable && event.preventDefault();
+    bar?.addEventListener('touchend', onTouchEnd, { passive: false });
+    return () => bar?.removeEventListener('touchend', onTouchEnd);
+  }, []);
 
   const shownIndex = hoverIndex ?? pendingIndex ?? activeIndex;
   // Which edge of the pill leads. Set in the same render as the move, so the front edge sets off
@@ -108,7 +156,27 @@ export function BottomNav({ page, activeTab, onSelect }: BottomNavProps) {
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if ((event.pointerType === 'mouse' && event.button !== 0) || !event.isPrimary) return;
+    held.current = false;
+    // By position, so the round corners between two tabs count too.
+    const bounds = track();
+    const slot = bounds ? Math.floor(((event.clientX - bounds.left) / bounds.width) * count) : 0;
+    const tab = tabs[Math.max(0, Math.min(count - 1, slot))] ?? null;
+    pressed.current = tab;
+    window.clearTimeout(touch.current.timer);
+    touch.current.at = performance.now();
+    setTouched(true);
+    expand();
+    window.clearTimeout(holdTimer.current);
+    if (tab === 'profile') {
+      holdTimer.current = window.setTimeout(() => {
+        held.current = true;
+        drag.current = null;
+        haptic('tap');
+        letGo();
+        onHoldProfile();
+      }, HOLD_MS);
+    }
     drag.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -125,14 +193,21 @@ export function BottomNav({ page, activeTab, onSelect }: BottomNavProps) {
     const state = drag.current;
     if (!state || state.pointerId !== event.pointerId) return;
     const dx = event.clientX - state.startX;
+    if (Math.hypot(dx, event.clientY - state.startY) > HOLD_DRIFT) window.clearTimeout(holdTimer.current);
+    // Off the bar it goes back to its size, and grows again when the finger returns.
+    const rect = barRef.current?.getBoundingClientRect();
+    const over = !rect || (event.clientX > rect.left - HOLD_DRIFT && event.clientX < rect.right + HOLD_DRIFT && event.clientY > rect.top - HOLD_DRIFT);
+    if (!over) letGo();
+    else {
+      window.clearTimeout(touch.current.timer);
+      setTouched(true);
+    }
     if (!state.dragging) {
       if (Math.abs(dx) < 6) return;
-      if (Math.abs(dx) < Math.abs(event.clientY - state.startY)) {
-        drag.current = null; // a vertical gesture belongs to the page
-        return;
-      }
+      if (Math.abs(dx) < Math.abs(event.clientY - state.startY)) return; // not a slide along the bar
       state.dragging = true;
-      expand();
+      pressed.current = null;
+      window.clearTimeout(holdTimer.current);
       try {
         barRef.current?.setPointerCapture?.(event.pointerId);
       } catch {
@@ -199,7 +274,7 @@ export function BottomNav({ page, activeTab, onSelect }: BottomNavProps) {
   return (
     <nav className="bottom-nav" aria-label="Primary" data-testid="bottom-nav">
       <div
-        className={`bottom-nav__inner${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}${compact ? ' is-compact' : ''}${travel.direction ? ` is-moving--${travel.direction}` : ''}`}
+        className={`bottom-nav__inner${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}${compact ? ' is-compact' : ''}${touched ? ' is-touched' : ''}${travel.direction ? ` is-moving--${travel.direction}` : ''}`}
         ref={barRef}
         style={{ ['--active-index' as string]: shownIndex, ['--tab-count' as string]: count }}
         onFocus={(event) => event.target.matches(':focus-visible') && expand()}
@@ -208,11 +283,15 @@ export function BottomNav({ page, activeTab, onSelect }: BottomNavProps) {
         onPointerUp={() => finish(true)}
         onPointerCancel={() => finish(false)}
         onClickCapture={(event) => {
-          if (suppressClick.current) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
+          const tab = pressed.current;
+          pressed.current = null;
+          if (event.detail === 0) return; // keyboard and screen readers
+          if (!tab && !suppressClick.current) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (tab && !held.current && !suppressClick.current) select(tab);
         }}
+        onContextMenu={(event) => event.preventDefault()}
         data-active-index={activeIndex}
       >
         <span className="bottom-nav__pill" ref={pillRef} aria-hidden="true" data-testid="nav-pill" />

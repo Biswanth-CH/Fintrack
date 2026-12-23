@@ -186,6 +186,17 @@ function ModalDialog({ isOpen, title, description, onClose, children, icon, plac
 
   // Liquid Glass: drag a bottom sheet down by its top edge to close it.
   const sheetDrag = useRef<{ id: number; y: number; t: number; dy: number } | null>(null);
+  // Without this the phone takes the swipe for scrolling and the sheet springs back.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return undefined;
+    const onTouchMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (sheetDrag.current && touch && touch.clientY > sheetDrag.current.y && event.cancelable) event.preventDefault();
+    };
+    dialog.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => dialog.removeEventListener('touchmove', onTouchMove);
+  }, [isOpen]);
   const onSheetPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const dialog = dialogRef.current;
     if (placement !== 'sheet' || !dialog || dialog.scrollTop > 0) return;
