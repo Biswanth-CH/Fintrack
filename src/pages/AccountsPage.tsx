@@ -4,6 +4,7 @@ import { EmptyAction, EmptyNote } from '../components/EmptyNote';
 import { AdjustBalanceModal, EditAccountModal, removalBlock, RemoveAccountDialog } from '../components/finance/AccountModals';
 import { AccountRow } from '../components/finance/AccountRow';
 import { BalanceSummary } from '../components/finance/BalanceSummary';
+import { CardArt } from '../components/finance/CardArt';
 import { Switch } from '../components/ui/Switch';
 import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
@@ -74,7 +75,8 @@ export function AccountsPage({ navigate, goBack }: PageProps) {
                 id: 'total',
                 title: 'Total balance',
                 content: (
-                  <section ref={summaryRef} className="card">
+                  <section ref={summaryRef} className="card card--wallet">
+                    <CardArt kind="wallet" />
                     <BalanceSummary accounts={accounts} baseCurrency={baseCurrency} rates={rates} />
                   </section>
                 ),
@@ -92,8 +94,8 @@ export function AccountsPage({ navigate, goBack }: PageProps) {
                             key={account.id}
                             testId="account-swipe"
                             actions={[
-                              { label: 'Edit', icon: Pencil, onPress: () => setTarget({ id: account.id, action: 'edit' }) },
-                              { label: 'Adjust', icon: Scale, tone: 'brand', onPress: () => setTarget({ id: account.id, action: 'adjust' }) },
+                              { label: 'Edit', icon: Pencil, tone: 'brand', onPress: () => setTarget({ id: account.id, action: 'edit' }) },
+                              { label: 'Adjust', icon: Scale, onPress: () => setTarget({ id: account.id, action: 'adjust' }) },
                               { label: 'Remove', icon: Trash2, tone: 'danger', onPress: () => askRemove(account) },
                             ]}
                           >

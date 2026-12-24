@@ -7,6 +7,13 @@ import type { DateKey, PaymentMethod, PeriodTotal, TransactionKind, TransactionL
 import { ensureOk, isMissingRelationError } from './cloudErrors';
 import { asRow, asRows, decimalText, int, minor, minorOrNull, str, strOrNull, type Row } from './rows';
 
+export interface SearchPage {
+  total: number;
+  items: TransactionListItem[];
+  /** Income and expense of all of them, by currency. Null until the Phase 17 migration has run. */
+  sums: Pick<ReportRow, 'kind' | 'currency' | 'totalMinor'>[] | null;
+}
+
 /** Everything the view has: naming the subcategory columns would fail until the Phase 16 migration has run. */
 const LIST_COLUMNS = '*';
 
@@ -145,12 +152,15 @@ export async function getTransaction(id: string): Promise<TransactionListItem | 
   return data ? toItem(asRow(data)) : null;
 }
 
+/** The custom report's functions are not there yet (Phase 16), or don't know descriptions yet (Phase 17). */
+const needsUpdate = (error: { code?: string; message?: string }): boolean => isMissingRelationError(error) || (error.code === '22023' && /^Unknown (grouping|filters)/.test(error.message ?? ''));
+
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-/** The custom report as a chart: counted by the database, by day or by group. Null until the Phase 16 migration has run. */
+/** The custom report as a chart: counted by the database, by day or by group. Null until the migrations it needs have run. */
 export async function reportTransactions(filters: SearchFilters, axis: Axis): Promise<ReportRow[] | null> {
   const result = await getSupabase().rpc('report_transactions', { p_filters: filters, p_group: isTime(axis) ? 'day' : axis, p_time_zone: timeZone() });
-  if (result.error && isMissingRelationError(result.error)) return null;
+  if (result.error && needsUpdate(result.error)) return null;
   return asRows(ensureOk(result, 'Could not fetch the report.')).map((row) => ({
     key: strOrNull(row, 'key'),
     label: strOrNull(row, 'label'),
@@ -159,11 +169,13 @@ export async function reportTransactions(filters: SearchFilters, axis: Axis): Pr
     currency: str(row, 'currency'),
     count: int(row, 'entry_count'),
     totalMinor: minor(row, 'total_minor'),
+    subcategoryId: strOrNull(row, 'subcategory_id'),
+    subcategoryName: strOrNull(row, 'subcategory_name'),
   }));
 }
 
-/** One page of the custom report, and how many there are in all. Null until the Phase 16 migration has run. */
-export async function searchTransactions(filters: SearchFilters, sort: Sort, offset: number): Promise<{ total: number; items: TransactionListItem[] } | null> {
+/** One page of the custom report, and how many there are in all and what they add up to. Null until the migrations it needs have run. */
+export async function searchTransactions(filters: SearchFilters, sort: Sort, offset: number): Promise<SearchPage | null> {
   const result = await getSupabase().rpc('search_transactions', {
     p_filters: filters,
     p_sort: sort.column,
@@ -172,9 +184,10 @@ export async function searchTransactions(filters: SearchFilters, sort: Sort, off
     p_limit: TABLE_PAGE,
     p_offset: offset,
   });
-  if (result.error && isMissingRelationError(result.error)) return null;
+  if (result.error && needsUpdate(result.error)) return null;
   const found = asRow(ensureOk(result, 'Could not fetch transactions.'));
-  return { total: int(found, 'total'), items: asRows(found.rows).map(toItem) };
+  const sums = found.sums === undefined ? null : asRows(found.sums).map((row) => ({ kind: str(row, 'kind') as TransactionKind, currency: str(row, 'currency'), totalMinor: minor(row, 'total_minor') }));
+  return { total: int(found, 'total'), items: asRows(found.rows).map(toItem), sums };
 }
 
 /** Income and expense totals per currency for a date range (transfers never count). */

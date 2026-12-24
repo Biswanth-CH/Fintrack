@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { haptic } from '../../utils/haptics';
-import { swipeRest } from '../../utils/motion';
+import { rubberBand, SWIPE, swipeRest } from '../../utils/motion';
 
 export interface SwipeAction {
+  /** Shown under the icon on Home. Elsewhere only the icon shows, and screen readers say this, or `name`. */
   label: string;
+  /** Shows its name below an icon that is not clear by itself. */
+  worded?: boolean;
   /** Full name for screen readers, when the label alone doesn't say what it acts on. */
   name?: string;
   icon: LucideIcon;
-  tone?: 'neutral' | 'brand' | 'danger';
+  tone?: 'neutral' | 'brand' | 'positive' | 'danger';
   onPress: () => void;
 }
 
@@ -21,14 +24,16 @@ interface SwipeRowProps {
   disabled?: boolean;
   /** Actions on top of each other instead of side by side: for cards half as wide. */
   stacked?: boolean;
+  /** Home: the name shows with the icon. */
+  labelled?: boolean;
   testId?: string;
 }
 
-/** Size of the buttons and the space between them, as in shell.css. */
-const ACTION_WIDTH = 68;
-const STACKED_WIDTH = 84;
-const GAP = 8;
-const ROW_INSET = 4;
+/** How wide each action is. Together they fill the room the row makes, from edge to edge. */
+const ACTION_WIDTH = 64;
+/** With names, and with names beside the icons. */
+const LABELLED_WIDTH = 76;
+const STACKED_WIDTH = 88;
 /** Only one row is open at a time. */
 let closeOpenRow: (() => void) | null = null;
 
@@ -38,9 +43,8 @@ let closeOpenRow: (() => void) | null = null;
  * (`touch-action: pan-y`, and the row only takes over once the finger is clearly moving sideways).
  * Keyboard and screen-reader users reach the same buttons by tabbing: focusing one opens the row.
  */
-export function SwipeRow({ actions, children, className = '', style, disabled = false, stacked = false, testId }: SwipeRowProps) {
-  const card = className.includes('swipe-row--card');
-  const width = actions.length === 0 ? 0 : (stacked ? STACKED_WIDTH + GAP : actions.length * (ACTION_WIDTH + GAP)) + (card ? 0 : ROW_INSET);
+export function SwipeRow({ actions, children, className = '', style, disabled = false, stacked = false, labelled = false, testId }: SwipeRowProps) {
+  const width = actions.length === 0 ? 0 : stacked ? STACKED_WIDTH : actions.length * (labelled ? LABELLED_WIDTH : ACTION_WIDTH);
   const surface = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -54,7 +58,9 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
     root.current?.classList.toggle('is-dragged', !settle);
     element.style.transform = offset === 0 ? '' : `translate3d(${offset}px, 0, 0)`;
     if (!drawer.current) return;
-    drawer.current.style.transform = offset === 0 ? '' : `translate3d(${width + offset}px, 0, 0)`;
+    // Pulled past its end, the actions grow with it, so no gap opens at either side.
+    drawer.current.style.transform = offset === 0 ? '' : `translate3d(${Math.max(0, width + offset)}px, 0, 0)`;
+    drawer.current.style.width = `${Math.max(width, -offset)}px`;
     // Fully there a little before the row is all the way open.
     drawer.current.style.setProperty('--shown', String(Math.min(1, Math.max(0, -offset / (width * 0.6)))));
   };
@@ -121,7 +127,8 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
     state.lastT = event.timeStamp;
     const raw = state.base + event.clientX - state.x;
     // Past either end the row resists.
-    state.offset = raw > 0 ? raw * 0.18 : raw < -width ? -width + (raw + width) * 0.25 : raw;
+    const past = raw > 0 ? raw : Math.min(0, raw + width);
+    state.offset = past === 0 ? raw : (raw > 0 ? 0 : -width) + rubberBand(past, SWIPE.give / 0.6);
     paint(state.offset, false);
   };
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -138,7 +145,7 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
   };
 
   return (
-    <div ref={root} className={`swipe-row${open ? ' is-open' : ''}${stacked ? ' swipe-row--stacked' : ''} ${className}`} style={style} data-testid={testId}>
+    <div ref={root} className={`swipe-row${open ? ' is-open' : ''}${stacked ? ' swipe-row--stacked' : ''}${labelled ? ' swipe-row--labelled' : ''} ${className}`} style={style} data-testid={testId}>
       <div
         ref={drawer}
         className="swipe-row__actions"
@@ -147,12 +154,13 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
           if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) rest(false);
         }}
       >
-        {actions.map(({ label, name, icon: Icon, tone = 'neutral', onPress }) => (
+        {actions.map(({ label, name, icon: Icon, tone = 'neutral', worded = false, onPress }) => (
           <button
             key={label}
             type="button"
             aria-label={name}
-            className={`swipe-row__action swipe-row__action--${tone}`}
+            title={name ?? label}
+            className={`swipe-row__action swipe-row__action--${tone}${worded ? ' swipe-row__action--worded' : ''}`}
             onFocus={(event) => {
               if (event.currentTarget.matches(':focus-visible') && !open) rest(true);
             }}
@@ -161,8 +169,8 @@ export function SwipeRow({ actions, children, className = '', style, disabled = 
               onPress();
             }}
           >
-            <Icon size={20} aria-hidden="true" />
-            <span>{label}</span>
+            <Icon size={18} aria-hidden="true" />
+            <span className={labelled || worded ? undefined : 'visually-hidden'}>{label}</span>
           </button>
         ))}
       </div>

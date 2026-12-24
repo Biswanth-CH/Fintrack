@@ -104,8 +104,11 @@ describe('gesture maths', () => {
   it('a swiped row opens past half way or on a flick', () => {
     expect(swipeRest(-60, 0, 152)).toBe(0);
     expect(swipeRest(-90, 0, 152)).toBe(-152);
-    expect(swipeRest(-20, -0.8, 152)).toBe(-152);
-    expect(swipeRest(-140, 0.8, 152)).toBe(0);
+    expect(swipeRest(-60, -0.8, 152)).toBe(-152);
+    expect(swipeRest(-90, 0.8, 152)).toBe(0);
+    // A light flick that hardly moved it changes nothing.
+    expect(swipeRest(-20, -0.8, 152)).toBe(0);
+    expect(swipeRest(-140, 0.8, 152)).toBe(-152);
   });
 
   it('moves list items', () => {
@@ -123,16 +126,19 @@ describe('how a chart is drawn', () => {
     expect(withChartKind(kinds, 'a', 'bar')).toEqual({ pieCharts: [], lineCharts: [], barCharts: ['a'] });
   });
   it('is a line for income and expense, until bars are chosen', () => {
+    expect(chartKind(DEFAULT_UI_PREFERENCES, 'income.source')).toBe('pie');
+    expect(chartKind(withChartKind(DEFAULT_UI_PREFERENCES, 'income.source', 'bar'), 'income.source')).toBe('bar');
+    expect(chartKind(withChartKind(DEFAULT_UI_PREFERENCES, 'income.source', 'line'), 'income.source')).toBe('line');
     expect(chartKind(DEFAULT_UI_PREFERENCES, 'overview.compare')).toBe('line');
     expect(chartKind(withChartKind(DEFAULT_UI_PREFERENCES, 'overview.compare', 'bar'), 'overview.compare')).toBe('bar');
   });
 });
 
 describe('subcategories', () => {
-  it('are off until chosen, and anything odd is ignored', () => {
-    expect(DEFAULT_UI_PREFERENCES).toMatchObject({ subcategories: false });
-    expect(normalizeUiPreferences({ subcategories: true })).toMatchObject({ subcategories: true });
-    expect(normalizeUiPreferences({ subcategories: 'yes' })).toMatchObject({ subcategories: false });
+  it('are on for everyone, those with the older switch too, until switched off', () => {
+    expect(DEFAULT_UI_PREFERENCES).toMatchObject({ subcategoriesOn: true });
+    expect(normalizeUiPreferences({ subcategories: false })).toMatchObject({ subcategoriesOn: true });
+    expect(normalizeUiPreferences({ subcategoriesOn: false })).toMatchObject({ subcategoriesOn: false });
   });
 });
 

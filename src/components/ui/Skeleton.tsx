@@ -1,3 +1,4 @@
+import { CardArt, CardChip } from '../finance/CardArt';
 /**
  * Loading skeletons. GymTrack shows an empty quiet page while loading; FinTrack's screens are
  * card-heavy, so it shows card-shaped shimmer blocks in the page's layout instead. The shimmer
@@ -16,17 +17,39 @@ export function SkeletonScreen({ variant = 'page', label = 'Loading…' }: { var
       <span className="visually-hidden">{label}</span>
       {variant === 'dashboard' && (
         <>
-          <div className="card skeleton-card">
+          <div className="card skeleton-card card--wallet">
+            <CardArt kind="wallet" />
             <SkeletonBlock height={12} width="40%" />
             <SkeletonBlock height={32} width="70%" />
           </div>
           <div className="metric-grid">
-            <div className="card skeleton-card"><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={20} width="80%" /></div>
-            <div className="card skeleton-card"><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={20} width="80%" /></div>
+            <div className="card skeleton-card card--art metric--income"><CardArt kind="rise" /><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={20} width="80%" /></div>
+            <div className="card skeleton-card card--art metric--expense"><CardArt kind="fall" /><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={20} width="80%" /></div>
           </div>
         </>
       )}
-      {(variant === 'dashboard' || variant === 'list') &&
+      {/* The same cards they turn into. */}
+      {variant === 'dashboard' && (
+        <>
+          <div className="card skeleton-card card--pad">
+            <CardArt kind="pad" />
+            <SkeletonBlock height={16} width="40%" />
+            <SkeletonBlock height={56} />
+            <SkeletonBlock height={56} />
+          </div>
+          <div className="card skeleton-card card--credit">
+            <CardArt kind="credit" />
+            <SkeletonBlock height={16} width="40%" />
+            <CardChip />
+            <SkeletonBlock height={16} width="70%" />
+          </div>
+          <div className="metric-grid">
+            <div className="card skeleton-card card--piggy"><CardArt kind="piggy" /><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={20} width="80%" /></div>
+            <div className="card skeleton-card card--month"><CardArt kind="month" /><SkeletonBlock height={12} width="60%" /><SkeletonBlock height={20} width="80%" /></div>
+          </div>
+        </>
+      )}
+      {variant === 'list' &&
         [0, 1, 2, 3].map((row) => (
           <div key={row} className="card skeleton-row">
             <SkeletonBlock height={40} width={40} radius={8} />

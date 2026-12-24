@@ -6,6 +6,7 @@ import { BudgetCard } from '../components/finance/BudgetCard';
 import { BudgetGroupModal } from '../components/finance/BudgetGroupModal';
 import { BudgetModal } from '../components/finance/BudgetModal';
 import { BudgetOverviewCard } from '../components/finance/BudgetOverviewCard';
+import { CardArt } from '../components/finance/CardArt';
 import { CategoryModal } from '../components/finance/CategoryModal';
 import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
@@ -49,6 +50,13 @@ function useKeptLastMonth(): { month: string; name: string } | null {
 export function BudgetsPage({ navigate, goBack }: PageProps) {
   const { lines: all, overview, base, incomeIn } = useBudgets();
   const lines = all.filter((line) => line.limitMinor !== null);
+  // A group and the budgets of its own categories, which follow it, share one block.
+  const blocks = lines.reduce<BudgetLine[][]>((made, line) => {
+    const last = made[made.length - 1];
+    if (line.within && last) last.push(line);
+    else made.push([line]);
+    return made;
+  }, []);
   const categories = useFinance((s) => s.categories);
   const cheered = useUiPreferences((p) => p.cheeredMonth);
   const budgets = useFinance((s) => s.budgets);
@@ -58,6 +66,9 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
   const chosen = categories.find((category) => category.id === target?.id);
   const chosenBudget = budgets.find((budget) => budget.categoryId === target?.id) ?? null;
   const close = () => setTarget((t) => t && { ...t, action: null });
+  // One at a time, so the list stays short.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const shownAs = (id: string) => ({ open: openId === id, onToggle: () => setOpenId((now) => (now === id ? null : id)) });
   const [editing, setEditing] = useState(false);
   const overviewRef = useCardMorph<HTMLElement>('section:budgets');
   const monthName = formatDate(new Date(), { month: 'long', year: 'numeric' });
@@ -90,8 +101,8 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
     if (line.members) {
       const edit = () => setGroupOpen({ id: line.category.id });
       return (
-        <SwipeRow key={line.category.id} testId="budget-swipe" actions={[{ label: 'Edit', icon: Pencil, tone: 'brand', onPress: edit }, { label: 'Ungroup', icon: Ungroup, onPress: () => ungroup(line) }]}>
-          <BudgetCard line={line} monthIncomeMinor={0} onEdit={edit} onEditCategory={() => ungroup(line)} onOpenTransaction={(id) => navigate({ name: 'transaction', id })} />
+        <SwipeRow key={line.category.id} testId="budget-swipe" actions={[{ label: 'Edit', icon: Pencil, tone: 'brand', onPress: edit }, { label: 'Ungroup', worded: true, icon: Ungroup, onPress: () => ungroup(line) }]}>
+          <BudgetCard line={line} {...shownAs(line.category.id)} onEdit={edit} onEditCategory={() => ungroup(line)} onOpenTransaction={(id) => navigate({ name: 'transaction', id })} />
         </SwipeRow>
       );
     }
@@ -106,7 +117,7 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
       >
         <BudgetCard
           line={line}
-          monthIncomeMinor={incomeIn(line.currency)}
+          {...shownAs(line.category.id)}
           onEdit={() => setTarget({ id: line.category.id, action: 'budget' })}
           onEditCategory={() => setTarget({ id: line.category.id, action: 'category' })}
           onOpenTransaction={(id) => navigate({ name: 'transaction', id })}
@@ -142,7 +153,8 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
             id: 'total',
             title: 'All budgets',
             content: (
-              <section ref={overviewRef} className="card">
+              <section ref={overviewRef} className="card card--pad">
+                <CardArt kind="pad" />
                 <BudgetOverviewCard overview={overview} />
               </section>
             ),
@@ -171,8 +183,15 @@ export function BudgetsPage({ navigate, goBack }: PageProps) {
                 ) : (
                   <div className="hinted">
                   <SwipeHint on="budget" />
-                  <section className="card list--swipe cascade" aria-label="Your budgets">
-                    {lines.map(card)}
+                  <section className="card list--swipe budget-list cascade" aria-label="Your budgets">
+                    {blocks.map((block) => {
+                      const [first] = block;
+                      return block.length === 1 ? card(first!) : (
+                        <div key={first!.category.id} className="budget-group" role="group" aria-label={first!.category.name} data-testid="budget-group">
+                          {block.map(card)}
+                        </div>
+                      );
+                    })}
                   </section>
                   </div>
                 )}

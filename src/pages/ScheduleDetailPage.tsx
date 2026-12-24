@@ -3,6 +3,7 @@ import { CalendarClock, History, Pause, Pencil, Play, Trash2 } from 'lucide-reac
 import { EmptyNote } from '../components/EmptyNote';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
+import { CardArt } from '../components/finance/CardArt';
 import { Facts } from '../components/finance/Facts';
 import { formatDay } from '../components/finance/format';
 import { CustomCards } from '../components/finance/CustomCards';
@@ -85,7 +86,8 @@ export function ScheduleDetailPage({ id, navigate, goBack }: PageProps & { id: s
             id: 'summary',
             title: 'Details',
             content: (
-              <section ref={heroRef} className="card tx-detail">
+              <section ref={heroRef} className="card tx-detail card--month">
+                <CardArt kind="month" />
                 <p className={`tx-detail__amount amount--${schedule.kind === 'income' ? 'income' : 'expense'}`}>
                   {schedule.kind === 'income' ? '+' : '−'}
                   {formatMoney(schedule.amountMinor, schedule.currency)}

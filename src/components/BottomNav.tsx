@@ -3,7 +3,7 @@ import { ArrowLeftRight, ChartNoAxesColumn, House, Plus, UserRound } from 'lucid
 import { scrollAppToTop } from '../hooks/useScrollShell';
 import { useNavSize } from '../hooks/useNavSize';
 import { haptic } from '../utils/haptics';
-import { NAV_TABS, nearestTabForOffset, pillOffsetAt, type NavTabId } from '../utils/navTabs';
+import { NAV_TABS, pillUnder, tabAt, type NavTabId, type TabSlot } from '../utils/navTabs';
 
 interface BottomNavProps {
   /** The open page: another one brings the bar back to full size. */
@@ -25,9 +25,6 @@ const LABEL: Record<NavTabId, string> = {
 };
 const ICON = { home: House, analytics: ChartNoAxesColumn, add: Plus, transactions: ArrowLeftRight, profile: UserRound } as const;
 
-/** Inner padding of the bar (px) — the pill's track starts and ends this far inside the bar. */
-const TRACK_INSET = 5;
-
 /** How long Profile is held before it opens the logins, and how far the finger may drift meanwhile. */
 const HOLD_MS = 450;
 const HOLD_DRIFT = 10;
@@ -41,7 +38,8 @@ interface DragState {
   startX: number;
   startY: number;
   dragging: boolean;
-  offset: number;
+  /** Where the pill is, in the bar's own px. */
+  pill: TabSlot;
   lastX: number;
   lastT: number;
   velocity: number;
@@ -77,7 +75,6 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
   /** The tab the finger went down on. The bar grows under it, so the finger can lift over the next one. */
   const pressed = useRef<NavTabId | null>(null);
   const tabs = NAV_TABS;
-  const count = tabs.length;
   const active = activeTab;
   const activeIndex = tabs.indexOf(active);
   // After a drag lands on a tab, hold the pill there until the route catches up.
@@ -151,10 +148,11 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
     const rect = bar.getBoundingClientRect();
     // The small bar is the same bar drawn smaller: the finger moves in screen pixels, the pill in the bar's own.
     const scale = rect.width / bar.offsetWidth || 1;
-    return { left: rect.left + TRACK_INSET * scale, width: rect.width - TRACK_INSET * 2 * scale, scale };
+    const slots = [...bar.querySelectorAll<HTMLElement>('.bottom-nav__item')].map((item) => ({ left: item.offsetLeft, width: item.offsetWidth }));
+    return { slots, width: bar.clientWidth, at: (clientX: number) => (clientX - rect.left) / scale - bar.clientLeft };
   };
 
-  /** Paint the pill at `offset` px with a speed-based stretch — straight to the DOM, once per frame. */
+  /** Paint the pill where the finger is, with a speed-based stretch — straight to the DOM, once per frame. */
   const paint = () => {
     frame.current = 0;
     const state = drag.current;
@@ -163,10 +161,11 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
     const bounds = track();
     if (!bounds) return;
     // Stretches with speed, but never past the ends of the bar.
-    const slot = bounds.width / count;
-    const stretch = Math.min(slot * 0.2, Math.abs(state.velocity) * slot * 0.14);
-    pill.style.left = `${TRACK_INSET + Math.max(0, state.offset - stretch / 2) / bounds.scale}px`;
-    pill.style.right = `${TRACK_INSET + Math.max(0, bounds.width - state.offset - slot - stretch / 2) / bounds.scale}px`;
+    const { left, width } = state.pill;
+    const edge = bounds.slots[0]?.left ?? 0;
+    const stretch = Math.min(width * 0.2, Math.abs(state.velocity) * width * 0.14);
+    pill.style.left = `${Math.max(edge, left - stretch / 2)}px`;
+    pill.style.right = `${Math.max(edge, bounds.width - left - width - stretch / 2)}px`;
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -174,8 +173,7 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
     held.current = false;
     // By position, so the round corners between two tabs count too.
     const bounds = track();
-    const slot = bounds ? Math.floor(((event.clientX - bounds.left) / bounds.width) * count) : 0;
-    const tab = tabs[Math.max(0, Math.min(count - 1, slot))] ?? null;
+    const tab = (bounds && tabs[tabAt(bounds.at(event.clientX), bounds.slots)]) ?? null;
     pressed.current = tab;
     window.clearTimeout(touch.current.timer);
     touch.current.at = performance.now();
@@ -196,7 +194,7 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
       startX: event.clientX,
       startY: event.clientY,
       dragging: false,
-      offset: 0,
+      pill: { left: 0, width: 0 },
       lastX: event.clientX,
       lastT: event.timeStamp,
       velocity: 0,
@@ -235,8 +233,8 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
     state.velocity = state.velocity * 0.6 + ((event.clientX - state.lastX) / dt) * 0.4; // px per ms, smoothed
     state.lastX = event.clientX;
     state.lastT = event.timeStamp;
-    state.offset = pillOffsetAt(event.clientX, bounds.left, bounds.width, count);
-    const index = nearestTabForOffset(state.offset, bounds.width, count);
+    state.pill = pillUnder(bounds.at(event.clientX), bounds.slots);
+    const index = tabAt(state.pill.left + state.pill.width / 2, bounds.slots);
     if (hovered.current !== index) {
       hovered.current = index;
       haptic('tap');
@@ -277,7 +275,7 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
     }, 0);
     if (!commit) return;
     const bounds = track();
-    const target = bounds ? nearestTabForOffset(state.offset, bounds.width, count) : activeIndex;
+    const target = bounds ? tabAt(state.pill.left + state.pill.width / 2, bounds.slots) : activeIndex;
     const targetTab = tabs[target];
     if (target !== activeIndex && targetTab) {
       setPendingIndex(target);
@@ -290,7 +288,7 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
       <div
         className={`bottom-nav__inner${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}${travel.direction ? ` is-moving--${travel.direction}` : ''}`}
         ref={barRef}
-        style={{ ['--active-index' as string]: shownIndex, ['--tab-count' as string]: count }}
+        data-shown={tabs[shownIndex]}
         onFocus={(event) => event.target.matches(':focus-visible') && expand()}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -323,9 +321,9 @@ export function BottomNav({ page, activeTab, onSelect, onHoldProfile, onDoubleTa
               data-testid={`nav-${tab}`}
             >
               <span className="bottom-nav__icon">
-                <Icon size={tab === 'add' ? 22 : 24} strokeWidth={tab === 'add' ? 2.6 : 2} aria-hidden="true" />
+                <Icon size={24} strokeWidth={tab === 'add' ? 2.6 : 2} aria-hidden="true" />
               </span>
-              <span className="bottom-nav__label">{LABEL[tab]}</span>
+              <span className={tab === 'add' ? 'visually-hidden' : 'bottom-nav__label'}>{LABEL[tab]}</span>
             </button>
           );
         })}

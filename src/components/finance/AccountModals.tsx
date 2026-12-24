@@ -15,6 +15,8 @@ import { CardLook } from './CardLook';
 import { CurrencySelect } from './CurrencySelect';
 import { refuse } from '../../utils/shake';
 import { AmountInput } from '../ui/AmountInput';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
+import { Req } from '../ui/Req';
 
 /** Account actions, shared by the account's own page and the swipe actions in Accounts. */
 interface AccountModalProps {
@@ -40,6 +42,7 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState(account.currency);
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ name, currency }, () => setError(null));
   const [busy, setBusy] = useState(false);
   const fid = useId();
   const savedLook = useAccountStyle(account.id);
@@ -82,13 +85,13 @@ export function EditAccountModal({ account, isOpen, onClose }: AccountModalProps
         <CardLook account={{ ...account, name: name.trim() || account.name }} look={look} onChange={setLook} label="Balance" value={balance(account.balanceMinor, account.currency)} />
         <div className="field">
           <label htmlFor={`${fid}-name`} className="field__label">
-            Name
+            Name<Req />
           </label>
           <input id={`${fid}-name`} className="field__input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} data-testid="edit-account-name" />
         </div>
         <div className="field">
           <label htmlFor={`${fid}-currency`} className="field__label">
-            Currency
+            Currency<Req />
           </label>
           <CurrencySelect id={`${fid}-currency`} value={currency} onChange={setCurrency} disabled={!canChangeCurrency(account)} />
           <span className="field__hint">
@@ -119,6 +122,7 @@ export function AdjustBalanceModal({ account, isOpen, onClose }: AccountModalPro
   const [balance, setBalance] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ balance, note }, () => setError(null));
   const [busy, setBusy] = useState(false);
   const operation = useRef({ id: newId(), key: '' });
   const fid = useId();
@@ -162,7 +166,7 @@ export function AdjustBalanceModal({ account, isOpen, onClose }: AccountModalPro
       >
         <div className="field">
           <label htmlFor={`${fid}-balance`} className="field__label">
-            Actual balance ({account.currency})
+            Actual balance ({account.currency})<Req />
           </label>
           <AmountInput id={`${fid}-balance`} className="field__input" value={balance} onValue={(text) => setBalance(text)} data-autofocus signed data-testid="adjust-input" />
           {parsed?.ok && parsed.amountMinor !== account.balanceMinor && (
@@ -174,7 +178,7 @@ export function AdjustBalanceModal({ account, isOpen, onClose }: AccountModalPro
         </div>
         <div className="field">
           <label htmlFor={`${fid}-note`} className="field__label">
-            Note (optional)
+            Note
           </label>
           <input id={`${fid}-note`} className="field__input" maxLength={200} placeholder="e.g. Matched bank statement" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>

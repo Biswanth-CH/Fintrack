@@ -224,6 +224,8 @@ describe('analytics', () => {
     expect(periodRange({ kind: 'custom', from: '2026-01-01', to: '2026-12-31' }, '2026-12-20').bucket).toBe('month');
     expect(previousRange(periodRange({ kind: 'month' }, '2026-01-15'))).toMatchObject({ from: '2025-12-01', to: '2025-12-31' });
     expect(previousRange({ from: '2026-12-11', to: '2026-12-20', bucket: 'day' })).toMatchObject({ from: '2026-12-01', to: '2026-12-10' });
+    expect(periodRange({ kind: 'day', on: '2026-12-01' }, '2026-12-20')).toEqual({ from: '2026-12-01', to: '2026-12-01', bucket: 'day' });
+    expect(previousRange(periodRange({ kind: 'day', on: '2026-12-01' }, '2026-12-20'))).toMatchObject({ from: '2026-11-30', to: '2026-11-30' });
     expect(previousRange(periodRange({ kind: 'all' }, '2026-12-20'))).toBeNull();
     expect(changeBasisPoints(150, 100)).toBe(5000);
     expect(changeBasisPoints(50, 100)).toBe(-5000);

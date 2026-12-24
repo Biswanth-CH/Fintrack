@@ -5,7 +5,7 @@ import { useCardMorph } from '../../hooks/useCardMorph';
 import { useBalanceText } from '../../hooks/useBalanceText';
 import { formatMoney } from '../../utils/money';
 import { formatDay } from './format';
-import { Ring } from './Ring';
+import { Piggy } from './Piggy';
 
 export function dueText(daysLeft: number | null, dueOn: string | null): string {
   if (daysLeft === null || !dueOn) return 'No due date';
@@ -14,14 +14,14 @@ export function dueText(daysLeft: number | null, dueOn: string | null): string {
   return `Due ${formatDay(dueOn, todayKey())}, ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
 }
 
-/** Goal summary: a progress ring, then name, saved of target, what is left and the due date. */
+/** Goal summary: a piggy bank, then name, saved of target, what is left and the due date. */
 export function GoalCard({ goal, onOpen }: { goal: ShownGoal; onOpen: () => void }) {
   const { balance } = useBalanceText();
   const progress = goalProgress(goal, todayKey());
   const ref = useCardMorph<HTMLButtonElement>(`goal:${goal.id}`);
   return (
     <button type="button" ref={ref} className="goal-card" onClick={onOpen} data-testid="goal-card">
-      <Ring basisPoints={progress.percentBasisPoints} label={`${goal.name}: ${formatPercent(progress.percentBasisPoints)} saved`} />
+      <Piggy figure size={76} basisPoints={progress.percentBasisPoints} label={`${goal.name}: ${formatPercent(progress.percentBasisPoints)} saved`} />
       <span className="goal-card__text">
         <span className="goal-card__name">
           {goal.name} {progress.achieved && <Trophy size={16} aria-label="Achieved" />}

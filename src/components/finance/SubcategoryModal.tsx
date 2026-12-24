@@ -8,12 +8,15 @@ import { iconFromName } from '../../utils/categoryLetter';
 import { refuse } from '../../utils/shake';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Modal } from '../Modal';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 /** Add, rename or delete a subcategory of one category. */
 export function SubcategoryModal({ isOpen, category, subcategory = null, onClose, onSaved }: { isOpen: boolean; category: Category; subcategory?: Subcategory | null; onClose: () => void; onSaved?: (id: string) => void }) {
   const all = useFinance((s) => s.subcategories);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ name }, () => setError(null));
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<'delete' | 'category' | null>(null);
   const operation = useRef('');
@@ -71,7 +74,7 @@ export function SubcategoryModal({ isOpen, category, subcategory = null, onClose
         >
           <div className="field">
             <label htmlFor={`${fid}-name`} className="field__label">
-              Name
+              Name<Req />
             </label>
             <input id={`${fid}-name`} className="field__input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} data-autofocus data-testid="subcategory-name" />
           </div>

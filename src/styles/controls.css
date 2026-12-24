@@ -69,7 +69,7 @@
   padding: 0 var(--space-2) 0 var(--space-3);
   border-radius: var(--radius-full);
   background: var(--color-surface-raised);
-  font-size: 0.92rem;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 
@@ -77,6 +77,30 @@
   position: absolute;
   inset: -4px 0;
   content: '';
+}
+
+/* In a row of settings: its value as plain text, like the rows around it. The whole row opens it. */
+.settings-row:has(.picker--compact) {
+  position: relative;
+}
+
+.settings-row .picker--compact {
+  position: static;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-title);
+  font-weight: 400;
+}
+
+.settings-row .picker--compact[aria-expanded='true'] {
+  color: var(--color-brand);
+}
+
+.settings-row .picker--compact::after {
+  inset: 0;
 }
 
 /* ---------- Menu that opens from a field ---------- */
@@ -220,7 +244,7 @@
 
 .menu__hint {
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
   font-weight: 450;
 }
 
@@ -268,7 +292,7 @@
 .calendar__weekday {
   padding: 4px 0 4px;
   color: var(--color-text-subtle);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   font-weight: 600;
 }
 
@@ -279,7 +303,7 @@
   border: 0;
   border-radius: var(--radius-option);
   background: none;
-  font-size: 0.92rem;
+  font-size: var(--text-body);
   font-variant-numeric: tabular-nums;
   place-items: center;
 }
@@ -331,7 +355,14 @@
   background:
     radial-gradient(120% 130% at 100% 0%, rgba(255, 255, 255, 0.3), transparent 48%),
     linear-gradient(140deg, var(--card-from), var(--card-to));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), var(--shadow-raised);
+  /* Lit from above, with the edge of the plastic below. */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.2),
+    0 1px 0 color-mix(in srgb, var(--card-to) 78%, #000000),
+    0 2px 0 color-mix(in srgb, var(--card-to) 62%, #000000),
+    0 4px 5px rgba(0, 0, 0, 0.22),
+    0 8px 14px rgba(0, 0, 0, 0.16);
   color: var(--card-ink);
   font: inherit;
   text-align: left;
@@ -348,6 +379,20 @@
   content: '';
   opacity: 0.07;
   pointer-events: none;
+}
+
+.bank-card > .card-chip {
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  width: 56px;
+  height: 24px;
+  opacity: 0.92;
+}
+
+/* Pressed into the plastic. */
+.bank-card:not(.bank-card--note) .bank-card__number {
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 -0.5px 0 rgba(255, 255, 255, 0.35);
 }
 
 .bank-card__row {
@@ -370,14 +415,14 @@
 
 .bank-card__name {
   min-width: 0;
-  font-size: 1rem;
+  font-size: var(--text-title);
   font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .bank-card__name--long {
-  font-size: 0.88rem;
+  font-size: var(--text-detail);
 }
 
 .bank-card__mark {
@@ -396,7 +441,7 @@
 
 .bank-card__number {
   position: relative;
-  font-size: 0.95rem;
+  font-size: var(--text-body);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -415,7 +460,7 @@
 
 .bank-card__label,
 .bank-card__owner {
-  font-size: 0.78rem;
+  font-size: var(--text-small);
   font-weight: 550;
 }
 
@@ -426,7 +471,7 @@
 
 .bank-card__value {
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--text-amount);
   font-variant-numeric: tabular-nums;
   font-weight: 750;
   line-height: 1.2;
@@ -449,7 +494,7 @@
 
 .bank-card__bank {
   min-width: 0;
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-weight: 600;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -539,7 +584,7 @@
   right: 6px;
   bottom: 3px;
   font-family: var(--font-display);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-weight: 800;
   line-height: 1.2;
   opacity: 0.85;
@@ -561,7 +606,7 @@
 }
 
 .bank-card--note:not(.bank-card--large) .bank-card__name {
-  font-size: 0.88rem;
+  font-size: var(--text-detail);
 }
 
 /* The card on its own, on a detail page or while it is being designed. */
@@ -580,15 +625,15 @@
 }
 
 .bank-card--large .bank-card__name {
-  font-size: 1.15rem;
+  font-size: var(--text-amount);
 }
 
 .bank-card--large .bank-card__name--long {
-  font-size: 1rem;
+  font-size: var(--text-title);
 }
 
 .bank-card--large .bank-card__value {
-  font-size: 1.6rem;
+  font-size: var(--text-large);
 }
 
 /* The same card, thumbnail size, for a list. */
@@ -656,6 +701,76 @@
 
 .card .carousel {
   --edge: var(--space-4);
+}
+
+/* A tab at the edge, in the room before the first card. It goes with the cards when they are swiped. */
+.carousel__all {
+  position: absolute;
+  top: 8px;
+  bottom: 16px;
+  left: 0;
+  display: grid;
+  width: calc(max((100% - 2 * var(--edge)) * 0.14, 50% - var(--edge) - 116px) - 10px);
+  max-width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 12px 12px 0;
+  background: color-mix(in srgb, rgb(var(--color-brand-rgb)) 16%, var(--color-surface-solid));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.2);
+  color: var(--color-brand);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 650;
+  place-items: center;
+}
+
+.carousel__all span {
+  transform: rotate(180deg);
+  writing-mode: vertical-rl;
+}
+
+.carousel--single {
+  justify-content: center;
+}
+
+.account-choices {
+  display: flex;
+  flex-direction: column;
+}
+
+.account-choice {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.account-choice + .account-choice {
+  border-top: 1px solid var(--line);
+}
+
+.account-choice__name {
+  min-width: 0;
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.account-choice__value {
+  font-variant-numeric: tabular-nums;
+}
+
+.account-choice__mark {
+  display: inline-grid;
+  width: 18px;
+  flex: none;
+  color: var(--color-brand);
 }
 
 .carousel::-webkit-scrollbar {
@@ -821,10 +936,6 @@
   margin-bottom: 4px;
 }
 
-.analytics-range {
-  margin-top: calc(var(--space-2) * -1);
-}
-
 /* ---------- Card head: two lines, each on one baseline from edge to edge (CardHead.tsx) ---------- */
 .card-head {
   display: grid;
@@ -847,14 +958,14 @@
 
 .card-head__title {
   min-width: 0;
-  font-size: 1rem;
+  font-size: var(--text-title);
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 
 .card-head__value {
   font-family: var(--font-display);
-  font-size: 1.22rem;
+  font-size: var(--text-amount);
   font-variant-numeric: tabular-nums;
   font-weight: 720;
   letter-spacing: -0.02em;
@@ -865,12 +976,12 @@
 
 /* A small note there doesn't push the title down: titles of cards side by side stay on one line. */
 .card-head__value:has(> .card-head__small) {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 
 .card-head__small {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-weight: 550;
   letter-spacing: 0;
 }
@@ -879,7 +990,7 @@
 .card-head__note {
   min-width: 0;
   color: var(--color-text-muted);
-  font-size: 0.84rem;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -889,7 +1000,7 @@
 
 .card-head__value--highlight {
   color: var(--color-expense);
-  font-size: 1.42rem;
+  font-size: var(--text-large);
 }
 
 /* What a credit card needs this month: the one filled strip on its card. */
@@ -909,7 +1020,7 @@
 
 .due-panel--due .card-head__value {
   color: var(--color-expense);
-  font-size: 1.42rem;
+  font-size: var(--text-large);
 }
 
 .due-panel--clear {
@@ -927,8 +1038,9 @@
 /* Two figures under a line of their own: the last ends where the head's figure ends. */
 .card-split {
   margin-top: 4px;
-  padding-top: 8px;
+  padding-top: 12px;
   border-top: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .card-split .facts {
@@ -950,52 +1062,1233 @@
   justify-content: space-between;
   gap: 0 var(--space-3);
   color: var(--color-text-muted);
-  font-size: 0.86rem;
+  font-size: var(--text-detail);
   font-variant-numeric: tabular-nums;
 }
 
 .budget-rows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: var(--space-2) 0 0;
-  padding: var(--space-3) 0 0;
-  border-top: 1px solid var(--color-border);
+  padding: 0;
   list-style: none;
 }
 
-.budget-rows__item {
-  display: grid;
+/* A budget is its own bar. The words keep one colour over its full and its empty part. */
+.budget-bar {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 64px;
+  overflow: hidden;
   align-items: center;
-  gap: 4px var(--space-3);
-  grid-template-columns: auto 1fr auto;
+  gap: var(--space-3);
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+  text-align: left;
 }
 
-.budget-rows__item .tx-row__icon {
+.budget-bar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  /* Round where it ends, and faint there, so it never cuts through the words. */
+  border-radius: 0 18px 18px 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 3px rgba(0, 0, 0, 0.08);
+  background: linear-gradient(90deg, rgba(var(--color-tone-rgb), 0.4), rgba(var(--color-tone-rgb), 0.2));
+}
+
+.budget-bar--near .budget-bar__fill {
+  background: linear-gradient(90deg, #86641f, #6f561f);
+}
+
+html[data-color-scheme='light'] .budget-bar--near .budget-bar__fill {
+  background: linear-gradient(90deg, #f3d08a, #f7deaa);
+}
+
+.budget-bar > :not(.budget-bar__fill) {
+  position: relative;
+}
+
+.budget-bar .tx-row__icon {
   width: 24px;
-  height: 28px;
-  grid-row: span 2;
+  height: 24px;
+  color: inherit;
 }
 
-.budget-rows__name {
+.budget-bar__text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.budget-bar__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  line-height: 1.25;
+}
+
+.budget-bar__name {
   min-width: 0;
   overflow: hidden;
-  font-size: 0.92rem;
-  font-weight: 600;
+  margin-block: -2px;
+  padding-block: 2px; /* room for the tails of g and p */
+  font-size: var(--text-body);
+  font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.budget-rows__left {
-  color: var(--color-text-muted);
-  font-size: 0.86rem;
+.budget-bar__amount {
+  flex: none;
+  font-size: var(--text-body);
   font-variant-numeric: tabular-nums;
+  font-weight: 650;
 }
 
-.budget-rows__item .progress {
+.budget-bar__detail {
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+
+@media (max-width: 350px) {
+  .budget-bar {
+    gap: var(--space-2);
+    padding-inline: 10px;
+  }
+
+  .budget-bar__detail {
+    gap: 4px;
+    font-size: var(--text-tiny);
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Opened, a long name shows in full. */
+[aria-expanded='true'] .budget-bar__name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A little depth: the track lies slightly in the card, what is used rises slightly out of it. */
+.budget-bar:not(.budget-bar--over) {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2), 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.budget-bar--over {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -2px 3px rgba(0, 0, 0, 0.14), 0 2px 4px rgba(0, 0, 0, 0.18);
+}
+
+/* Overspent: solid red, the same in both themes, dark enough for white. */
+.budget-bar--over {
+  background: #b93445;
+  color: #ffffff;
+}
+
+.budget-bar--over .budget-bar__fill {
+  display: none;
+}
+
+.budget-bar--over .budget-bar__detail,
+.budget-bar--over .budget-card__chevron {
+  color: inherit;
+  opacity: 1;
+}
+
+@media (forced-colors: active) {
+  .budget-bar {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* ---------- Home cards drawn as the thing they are about ---------- */
+.card--bill,
+.card--wallet,
+.card--credit,
+.card--pad,
+.card--month,
+.card--art {
+  position: relative;
+  isolation: isolate;
+}
+
+.card-art {
+  position: absolute;
+  z-index: -1;
+  overflow: hidden;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.card-art svg {
+  position: absolute;
+  fill: none;
+  stroke: var(--color-brand);
+  stroke-width: 6;
+  opacity: 0.1;
+}
+
+.card-art__dot,
+.card-art__day {
+  fill: var(--color-brand);
+  stroke: none;
+}
+
+.card-art__sheet {
+  position: absolute;
+}
+
+/* Total balance: a wallet, black or white with the theme. Two cards look out of it, and a clasp closes it. */
+.card.card--wallet {
+  --hide: #1b1d21;
+  --hide-back: #101114;
+  --hide-lit: rgba(255, 255, 255, 0.09);
+  --hide-deep: rgba(0, 0, 0, 0.34);
+  --stitch: rgba(255, 255, 255, 0.2);
+  padding: 32px var(--space-5) var(--space-5);
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-color-scheme='light'] .card.card--wallet {
+  --hide: #ffffff;
+  --hide-back: #dfe3e9;
+  --hide-lit: rgba(255, 255, 255, 0.9);
+  --hide-deep: rgba(15, 23, 42, 0.07);
+  --stitch: rgba(15, 23, 42, 0.17);
+}
+
+.card-art__back,
+.card-art__slip,
+.card-art__front,
+.card-art__clasp {
+  position: absolute;
+}
+
+.card-art__back {
+  inset: 0;
+  border-radius: 14px 14px 22px 22px;
+  background: linear-gradient(180deg, var(--hide-lit), transparent 10px), var(--hide-back);
+}
+
+.card-art__slip {
+  top: 5px;
+  right: 28px;
+  left: 20px;
+  height: 20px;
+  border-radius: 7px 7px 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), transparent 5px), color-mix(in srgb, rgb(var(--color-tone-rgb)) 52%, #59616c);
+  box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.card-art__slip + .card-art__slip {
+  top: 9px;
+  right: 40px;
+  left: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), transparent 5px), color-mix(in srgb, rgb(var(--color-tone-rgb)) 30%, #8b929c);
+}
+
+.card-art__front {
+  inset: 14px 0 0;
+  border-radius: 10px 10px 22px 22px;
+  background: linear-gradient(180deg, var(--hide-lit), transparent 14px), linear-gradient(170deg, transparent 45%, var(--hide-deep)), var(--hide);
+  box-shadow: inset 0 1px 0 var(--hide-lit), inset 0 -1px 0 var(--hide-deep), 0 -2px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* The seam. */
+.card-art__front::after {
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed var(--stitch);
+  border-radius: 6px 6px 17px 17px;
+  content: '';
+}
+
+.card-art__clasp {
+  right: 0;
+  bottom: 18px;
+  width: 44px;
+  height: 34px;
+  border-radius: 17px 0 0 17px;
+  background: linear-gradient(180deg, var(--hide-lit), transparent 40%, var(--hide-deep)), var(--hide);
+  box-shadow: inset 0 1px 0 var(--hide-lit), 0 1px 2px rgba(0, 0, 0, 0.28), -1px 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.card-art__clasp::after {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c4cad2 34%, #7e8792 82%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  content: '';
+}
+
+.card--wallet .balance-summary__value {
+  display: block;
+  margin-right: 36px;
+}
+
+/* Add and edit transaction, and the transactions: a bill, torn off at both ends. */
+.card.card--bill {
+  --paper: color-mix(in srgb, rgb(var(--color-tone-rgb)) 7%, #23272e);
+  --well: color-mix(in srgb, var(--color-text) 7%, transparent);
+  --curl: rgba(0, 0, 0, 0.16);
+  padding: 20px var(--pad-card) 20px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-color-scheme='light'] .card.card--bill {
+  --paper: #ffffff;
+  --well: color-mix(in srgb, rgb(var(--color-tone-rgb)) 9%, rgba(15, 23, 42, 0.045));
+  --curl: rgba(15, 23, 42, 0.045);
+}
+
+.card-art--bill {
+  overflow: visible;
+}
+
+/* The sheet and its two torn edges are three pieces, so that a very long one is still cheap to draw. The top
+   carries a wash of the theme, like the printed head of a bill. */
+.card-art__bill {
+  --head: color-mix(in srgb, rgb(var(--color-tone-rgb)) 34%, var(--paper));
+  position: absolute;
+  inset: 7px 0;
+  background:
+    linear-gradient(90deg, var(--curl), transparent 4% 96%, var(--curl)),
+    linear-gradient(180deg, var(--head), transparent 72px),
+    var(--paper);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.card-art__bill::before,
+.card-art__bill::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 7px;
+  content: '';
+}
+
+.card-art__bill::before {
+  bottom: 100%;
+  background: linear-gradient(90deg, var(--curl), transparent 4% 96%, var(--curl)), var(--head);
+  mask: conic-gradient(from 135deg at top, #000000 90deg, transparent 0) top / 14px 7px round no-repeat;
+}
+
+.card-art__bill::after {
+  top: 100%;
+  background: linear-gradient(90deg, var(--curl), transparent 4% 96%, var(--curl)), var(--paper);
+  mask: conic-gradient(from -45deg at bottom, #000000 90deg, transparent 0) bottom / 14px 7px round no-repeat;
+}
+
+/* The amount reads like the total: large, on the right. */
+.card--bill .amount-field__input {
+  text-align: right;
+}
+
+.card--bill .field__input,
+.card--bill .picker {
+  border-color: transparent;
+  background: var(--well);
+}
+
+.card--bill .field__input:focus {
+  border-color: rgba(var(--color-brand-rgb), 0.7);
+}
+
+.card--bill .field__input[aria-invalid='true'],
+.card--bill .picker[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+/* Lower cards here, so that the whole bill is in sight. */
+.tx-form {
+  gap: var(--space-3);
+}
+
+.tx-form .carousel {
+  padding-top: 2px;
+  padding-bottom: 12px;
+}
+
+.tx-form .bank-card:not(.bank-card--note) {
+  min-height: 104px;
+  gap: 4px;
+  padding: 10px 14px;
+}
+
+/* Category, its subcategory and the day in one line, each under its name. */
+.bill-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.bill-line > .field {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.bill-rows .field {
+  gap: 4px;
+}
+
+.bill-line > .bill-date {
+  flex: 0 0 auto;
+}
+
+.bill-line .field__label {
+  white-space: nowrap;
+}
+
+/* Raised a little, like something to pick up. The picked one is lit. */
+.bill-rows .picker,
+.chips--methods .chip {
+  border: 0;
+  border-radius: var(--radius-full);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), transparent 60%), var(--well);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.14), 0 1px 1px rgba(0, 0, 0, 0.18), 0 2px 5px rgba(0, 0, 0, 0.12);
+}
+
+.chips--methods .chip.is-selected {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 60%), var(--color-brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(0, 0, 0, 0.16), 0 1px 1px rgba(0, 0, 0, 0.24), 0 3px 7px rgba(0, 0, 0, 0.2);
+}
+
+.chips--methods {
+  flex-wrap: nowrap;
+}
+
+.chips--methods .chip {
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--text-detail);
+  white-space: nowrap;
+}
+
+@media (max-width: 350px) {
+  .chips--methods {
+    gap: 4px;
+  }
+
+  .chips--methods .chip {
+    gap: 4px;
+    padding: 0 6px;
+  }
+}
+
+.bill-footer {
+  position: sticky;
+  z-index: 3;
+  bottom: var(--nav-space);
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(var(--pad-card) * -1);
+  padding: var(--space-2) var(--pad-card);
+  background: linear-gradient(90deg, var(--curl), transparent 4% 96%, var(--curl)), var(--paper);
+}
+
+.bill-footer > .button {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.bill-footer > .button:last-child {
+  flex-grow: 1.6;
+}
+
+/* Under a short bill there is nothing to stay in sight of. */
+.bill-footer--still {
+  position: static;
+  margin-top: var(--space-3);
+  padding-bottom: 0;
+}
+
+.bill-footer--still > .button:last-child {
+  flex-grow: 1;
+}
+
+html[data-keyboard='open'] .bill-footer {
+  bottom: var(--keyboard-inset, 0);
+}
+
+.app-scroll:has(.bill-footer) {
+  scroll-padding-bottom: calc(var(--nav-space) + var(--footer-height) + 8px);
+}
+
+html[data-keyboard='open'] .app-scroll:has(.bill-footer) {
+  scroll-padding-bottom: calc(var(--keyboard-inset, 0px) + var(--footer-height) + 8px);
+}
+
+body:has(.bill-footer:not(.bill-footer--still)) .toast-region {
+  bottom: calc(var(--nav-space) + var(--footer-height) + 12px);
+}
+
+/* The Transactions screen as one bill. */
+.bill-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.bill-page .filters {
+  padding: var(--space-3) 0;
+  border: dashed color-mix(in srgb, var(--color-text) 26%, transparent);
+  border-width: 1px 0;
+}
+
+.bill-list {
+  margin-inline: calc(var(--pad-card) * -1);
+}
+
+.card.card--bill .list--swipe.bill-list .swipe-row {
+  margin-inline: 0;
+}
+
+.bill-page > .button--block {
+  margin-top: 0;
+}
+
+.bill-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.card--bill .bill-rows {
+  padding-top: var(--space-3);
+  border-top: 1px dashed color-mix(in srgb, var(--color-text) 26%, transparent);
+}
+
+.bill-line .picker,
+.bill-rows > .subcategory-field .picker {
+  justify-content: center;
+  gap: 6px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-detail);
+  font-weight: 600;
+}
+
+.bill-rows .picker__text {
+  flex: 0 1 auto;
+}
+
+.bill-rows .picker[aria-invalid='true'],
+.card--bill .field__input[aria-invalid='true'] {
+  box-shadow: 0 0 0 1px var(--color-danger);
+}
+
+/* The calendar goes, the label says it. */
+.bill-date .picker > svg {
+  display: none;
+}
+
+/* Written on the paper: a light, round field. */
+.card--bill .field__input {
+  border-color: transparent;
+  border-radius: 20px;
+}
+
+/* Little room: the subcategory takes a line of its own. */
+@media (max-width: 350px) {
+  .chips--methods .chip svg {
+    flex: none;
+  }
+}
+
+/* Income and Spent: a soft line under the figure, going up or down. Never crosses the words. */
+.metric--income {
+  --trend: var(--color-income);
+}
+
+.metric--expense {
+  --trend: var(--color-expense);
+}
+
+.metric-grid .card--art:has(.card-art--rise),
+.metric-grid .card--art:has(.card-art--fall) {
+  padding-bottom: 44px;
+}
+
+.card-art--rise svg,
+.card-art--fall svg {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 40px;
+  opacity: 1;
+}
+
+.card-art__area {
+  fill: var(--trend);
+  opacity: 0.12;
+  stroke: none;
+}
+
+.card-art__line {
+  opacity: 0.5;
+  stroke: var(--trend);
+  stroke-linecap: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Overview: what came in and what went out, crossing. */
+.card-art--both svg {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 40px;
+  opacity: 1;
+}
+
+.card-art__trend--rise {
+  --trend: var(--color-income);
+}
+
+.card-art__trend--fall {
+  --trend: var(--color-expense);
+}
+
+/* Custom report: a folder, for the reports kept in it. */
+.card.card--folder {
+  position: relative;
+  isolation: isolate;
+  padding-top: 28px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.card-art--folder {
+  --page: color-mix(in srgb, rgb(var(--color-tone-rgb)) 12%, var(--color-surface-solid));
+  overflow: visible;
+}
+
+.card-art--folder .card-art__tab {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 132px;
+  height: 32px;
+  border-radius: 10px 14px 0 0;
+  background: color-mix(in srgb, rgb(var(--color-tone-rgb)) 36%, var(--color-surface-solid));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.card-art--folder .card-art__slip {
+  position: absolute;
+  inset: 6px 14px auto;
+  height: 24px;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, #ffffff 82%, var(--page));
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
+}
+
+.card-art--folder .card-art__front {
+  position: absolute;
+  inset: 12px 0 0;
+  border: 0;
+  border-radius: 4px var(--radius-lg) var(--radius-lg) var(--radius-lg);
+  background: linear-gradient(180deg, rgba(var(--color-tone-rgb), 0.2), transparent 72px), var(--page);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 -1px 3px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+/* Savings goals: a piggy bank, filled from the bottom. */
+.piggy {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.piggy > svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+}
+
+.piggy__empty {
+  fill: color-mix(in srgb, rgb(var(--color-tone-rgb)) 34%, var(--color-surface-solid));
+}
+
+.piggy__full,
+.piggy__ear {
+  fill: color-mix(in srgb, rgb(var(--color-tone-rgb)) 88%, var(--color-text));
+}
+
+.piggy__ear {
+  stroke: rgba(0, 0, 0, 0.16);
+  stroke-width: 1;
+}
+
+.piggy__shade {
+  fill: #000000;
+  opacity: 0.16;
+}
+
+.piggy__light {
+  fill: #ffffff;
+  opacity: 0.34;
+}
+
+.piggy__coin {
+  fill: #b98f3e;
+}
+
+.piggy__coin-face {
+  fill: #e6c87e;
+}
+
+.piggy__tail,
+.piggy__slot,
+.piggy__snout {
+  fill: none;
+  stroke: rgba(10, 16, 24, 0.62);
+  stroke-linecap: round;
+  stroke-width: 2.4;
+}
+
+.piggy__tail {
+  stroke: color-mix(in srgb, rgb(var(--color-tone-rgb)) 60%, #59616c);
+}
+
+.piggy__eye {
+  fill: rgba(10, 16, 24, 0.8);
+}
+
+.piggy__figure {
+  font-size: var(--text-detail);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* The card itself is the bank: its body, filled as far as the goals are, a coin on its way in, ear, eye, snout and feet. */
+.card.card--piggy {
+  --skin: color-mix(in srgb, rgb(var(--color-tone-rgb)) 26%, #1c2027);
+  --saved: color-mix(in srgb, rgb(var(--color-tone-rgb)) 42%, #1c2027);
+  --color-text-muted: color-mix(in srgb, var(--color-text) 82%, var(--saved));
+  position: relative;
+  isolation: isolate;
+  min-height: 138px;
+  padding: 30px 48px 26px 20px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-color-scheme='light'] .card.card--piggy {
+  --skin: color-mix(in srgb, rgb(var(--color-tone-rgb)) 16%, #ffffff);
+  --saved: color-mix(in srgb, rgb(var(--color-tone-rgb)) 34%, #ffffff);
+}
+
+.is-half .card.card--piggy {
+  padding: 18px 22px 14px 16px;
+}
+
+.card-art--piggy {
+  overflow: visible;
+}
+
+.card-art--piggy > span,
+.card-art__fill,
+.card-art__coin-slot {
+  position: absolute;
+}
+
+.card-art__body {
+  overflow: hidden;
+  inset: 11px 9px 8px 0;
+  border-radius: 28px 46px 44px 36px;
+  background: var(--skin);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+
+/* Light from above, and the round belly below. */
+.card-art__body::after {
+  position: absolute;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 10px 16px -8px rgba(255, 255, 255, 0.24), inset 0 -14px 20px -10px rgba(0, 0, 0, 0.3), inset -8px 0 14px -10px rgba(0, 0, 0, 0.24);
+  content: '';
+  inset: 0;
+}
+
+.card-art__fill {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(180deg, transparent, var(--saved) 14px);
+}
+
+.card-art__coin-slot {
+  top: 0;
+  right: 62px;
+  width: 36px;
   height: 4px;
+  border-radius: 0 0 4px 4px;
+  background: rgba(8, 12, 18, 0.7);
+}
+
+.card-art__coin {
+  top: 0;
+  right: 77px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e9cd85 0 46%, #b98f3e 50% 58%, #dcbb6a 62%);
+  box-shadow: 0 0 0 0.5px rgba(90, 64, 16, 0.6);
+}
+
+.card-art--piggy .card-art__ear {
+  position: absolute;
+  top: 0;
+  right: 26px;
+  width: 26px;
+  height: 30px;
+  fill: color-mix(in srgb, rgb(var(--color-tone-rgb)) 24%, var(--saved));
+  stroke: rgba(255, 255, 255, 0.24);
+  stroke-width: 1;
+  opacity: 1;
+}
+
+.card-art__eye {
+  top: 38px;
+  right: 25px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #ffffff 0 1px, #0a1018 1.4px);
+}
+
+.card-art__snout {
+  top: 50px;
+  right: 0;
+  width: 19px;
+  height: 34px;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle, rgba(8, 12, 18, 0.7) 0 1.6px, transparent 2px) 0 -5px / 100% 100% no-repeat,
+    radial-gradient(circle, rgba(8, 12, 18, 0.7) 0 1.6px, transparent 2px) 0 5px / 100% 100% no-repeat,
+    color-mix(in srgb, rgb(var(--color-tone-rgb)) 24%, var(--saved));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -4px 6px -2px rgba(0, 0, 0, 0.24), 0 1px 3px rgba(0, 0, 0, 0.24);
+}
+
+.card-art__leg {
+  bottom: 0;
+  left: 34px;
+  width: 26px;
+  height: 20px;
+  border-radius: 4px 4px 7px 7px;
+  background: color-mix(in srgb, #000000 22%, var(--saved));
+}
+
+.card-art__leg + .card-art__leg {
+  right: 46px;
+  left: auto;
+}
+
+/* Side by side on Home: the words of both cards at the same heights, in the middle of what is left under the title. */
+.is-half :is(.card--piggy, .card--month) .summary__value {
+  margin-top: auto;
+}
+
+.is-half :is(.card--piggy, .card--month) .summary__meta:last-child {
+  margin-bottom: auto;
+}
+
+.is-half :is(.card--piggy, .card--month) .card-head {
+  flex: none;
+  min-height: 20px;
+  margin-bottom: 6px;
+  align-items: center;
+}
+
+.is-half :is(.card--piggy, .card--month) :is(.card-head__title, .card-head__small) {
+  line-height: 20px;
+}
+
+.is-half .card.summary.card--month {
+  min-height: 138px;
+  padding-bottom: 14px;
+}
+
+.metric-grid .card--trend,
+.card--trend {
+  padding-bottom: 52px;
+}
+
+/* Budgets on their own screen: bars like on Home, and no lines between them. As much room above and below as at the sides. */
+.card.budget-list {
+  padding-block: 12px;
+}
+
+/* The actions are as tall as the bar they belong to. */
+.budget-list .swipe-row__actions {
+  top: 4px;
+  bottom: 4px;
+}
+
+/* A group and the budgets inside it: one block, with every bar as wide as the others. */
+.budget-group {
+  margin: 4px 6px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: rgba(var(--color-tone-rgb), 0.16);
+  padding-block: 6px;
+}
+
+.list--swipe .budget-group .swipe-row__surface > .budget-card {
+  padding-inline: 10px;
+}
+
+.budget-card__group {
   margin: 0;
-  grid-column: 2 / -1;
+  color: var(--color-text-muted);
+  font-size: var(--text-detail);
+}
+
+.budget-list .budget-bar {
+  border-radius: 18px;
+}
+
+.list--swipe.budget-list .swipe-row {
+  border-bottom: 0;
+}
+
+.budget-list .budget-card {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+
+.budget-card__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.budget-card__status {
+  color: var(--color-warning);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.budget-card__bar .budget-card__subtitle {
+  margin-right: auto;
+}
+
+.card--pad .budget-overview {
+  margin-bottom: 0;
+}
+
+/* Recurring: a wall calendar. The binding holds the page, with the next month's edge below it. */
+.card.card--month {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.card.card--month,
+.is-half .card.card--month,
+.metric-grid .card.card--month {
+  padding-top: 18px;
+  padding-bottom: 20px;
+}
+
+/* Clear of the band. */
+.card--month .summary__value {
+  margin-top: 12px;
+}
+
+.card-art--month {
+  --band: 36px;
+  --page: color-mix(in srgb, rgb(var(--color-tone-rgb)) 10%, var(--color-surface-solid));
+}
+
+.card-art--month .card-art__sheet {
+  inset: 8px 0 6px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(var(--color-tone-rgb), 0.3) var(--band), rgba(0, 0, 0, 0.16) var(--band) calc(var(--band) + 1px), transparent calc(var(--band) + 1px)), var(--page);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+.card-art--month .card-art__sheet:nth-child(1) {
+  inset: 20px 6px 1px;
+  background: color-mix(in srgb, #000000 14%, var(--page));
+}
+
+/* On its own screen: the amount in the band, and no days behind the list. */
+.tx-detail .card-art--month {
+  --band: 48px;
+}
+
+:is(.tx-detail, .summary[aria-label]) > .card-art--month svg {
+  display: none;
+}
+
+/* Two rings through the top edge. */
+.card-art__binding {
+  position: absolute;
+  top: 1px;
+  right: 30px;
+  left: 30px;
+  height: 14px;
+  background:
+    linear-gradient(90deg, #7e8792, #eef1f4 45%, #8d96a1) 0 0 / 6px 100% no-repeat,
+    linear-gradient(90deg, #7e8792, #eef1f4 45%, #8d96a1) 100% 0 / 6px 100% no-repeat;
+  clip-path: inset(0 round 3px);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+}
+
+.card-art--month svg {
+  right: 10px;
+  bottom: 14px;
+  width: 72px;
+  opacity: 0.24;
+  mask-image: linear-gradient(90deg, transparent, #000000 70%);
+}
+
+/* Credit cards: a dark card in the shade of the theme, the same in both. No border, as a real one has none. */
+.card.card--credit {
+  --color-text: #f5f7f9;
+  --color-text-muted: #c3ccd6;
+  --color-expense: #ff9aa5;
+  --color-danger: #ff9aa5;
+  --color-brand: color-mix(in srgb, rgb(var(--color-tone-rgb)) 30%, #ffffff);
+  --skeleton-base: rgba(255, 255, 255, 0.07);
+  --skeleton-shine: rgba(255, 255, 255, 0.14);
+  border-color: transparent;
+  background-color: #11151b;
+  background-image:
+    radial-gradient(110% 120% at 100% 0%, rgba(255, 255, 255, 0.13), transparent 50%),
+    linear-gradient(135deg, rgba(var(--color-tone-rgb), 0.34), rgba(var(--color-tone-rgb), 0.08) 72%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--shadow-raised);
+  color: var(--color-text);
+}
+
+.card.card--credit:has(.card-link:active) {
+  background-color: #1a2029;
+}
+
+.card-art--credit::before {
+  position: absolute;
+  right: -44px;
+  bottom: -88px;
+  width: 208px;
+  height: 208px;
+  border: 28px solid #ffffff;
+  border-radius: 50%;
+  content: '';
+  opacity: 0.045;
+}
+
+.credit-head {
+  display: grid;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.credit-head__note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  text-align: right;
+}
+
+.card-chip {
+  width: 64px;
+  height: 28px;
+  grid-column: 1;
+  align-self: start;
+  justify-self: start;
+}
+
+.card--credit .facts {
+  margin-top: var(--space-4);
+}
+
+.credit-name {
+  overflow: hidden;
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-tiny);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Budgets: a clipboard in a paper shade of the theme. Only light and shadow make it a thing: a metal
+   clip holds a few sheets, each a little lower and in a deeper shade, and every budget lies on the top one. */
+.card.card--pad {
+  --paper: color-mix(in srgb, rgb(var(--color-tone-rgb)) 30%, #1b1f25);
+  --lit: rgba(255, 255, 255, 0.1);
+  --steel-1: #aab2bc;
+  --steel-2: #6b747f;
+  --steel-3: #8d96a1;
+  border-color: transparent;
+  border-radius: 10px;
+  padding: 40px var(--space-3) 28px;
+  background: none;
+  box-shadow: none;
+  --color-text-muted: color-mix(in srgb, var(--color-text) 80%, var(--paper));
+  --color-brand: color-mix(in srgb, rgb(var(--color-brand-rgb)) 60%, var(--color-text));
+}
+
+html[data-color-scheme='light'] .card.card--pad {
+  --paper: color-mix(in srgb, rgb(var(--color-tone-rgb)) 17%, #ffffff);
+  --lit: rgba(255, 255, 255, 0.7);
+  --steel-1: #f2f4f7;
+  --steel-2: #a9b2bd;
+  --steel-3: #cfd5dc;
+}
+
+.card-art--pad {
+  overflow: visible;
+  inset: -1px;
+}
+
+.card-art--pad .card-art__sheet {
+  position: absolute;
+  inset: 10px 0 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.12), transparent 26px), linear-gradient(165deg, var(--lit), transparent 42%, rgba(0, 0, 0, 0.06)), var(--paper);
+  box-shadow: inset 0 1px 0 var(--lit), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 2px 3px rgba(0, 0, 0, 0.26), 0 4px 8px rgba(0, 0, 0, 0.12);
+}
+
+/* The two below the top one, the lowest first. */
+.card-art--pad .card-art__sheet:nth-child(1) {
+  inset: 24px 10px 4px;
+  background: color-mix(in srgb, #000000 26%, var(--paper));
+}
+
+.card-art--pad .card-art__sheet:nth-child(2) {
+  inset: 24px 5px 9px;
+  background: color-mix(in srgb, #000000 13%, var(--paper));
+}
+
+html[data-color-scheme='light'] .card-art--pad .card-art__sheet:nth-child(1) {
+  background: color-mix(in srgb, #0f172a 16%, var(--paper));
+}
+
+html[data-color-scheme='light'] .card-art--pad .card-art__sheet:nth-child(2) {
+  background: color-mix(in srgb, #0f172a 7%, var(--paper));
+}
+
+html[data-color-scheme='light'] .card-art--pad .card-art__sheet {
+  box-shadow: inset 0 1px 0 var(--lit), inset 0 -1px 0 rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.2), 0 3px 6px rgba(15, 23, 42, 0.08);
+}
+
+/* The clip: a bar of brushed metal over the edge, and the grip above it. */
+.card-art__clip {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 84px;
+  height: 15px;
+  border-radius: 5px 5px 7px 7px;
+  background: linear-gradient(180deg, var(--steel-1), var(--steel-3) 38%, var(--steel-2) 88%, var(--steel-3));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(0, 0, 0, 0.24), 0 2px 2px rgba(0, 0, 0, 0.28), 0 5px 8px rgba(0, 0, 0, 0.2);
+  transform: translateX(-50%);
+}
+
+.card-art__clip::before {
+  position: absolute;
+  z-index: -1;
+  top: -7px;
+  left: 50%;
+  width: 36px;
+  height: 12px;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(180deg, var(--steel-1), var(--steel-2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  content: '';
+  transform: translateX(-50%);
+}
+
+.card--pad .budget-rows {
+  margin-top: var(--space-3);
+}
+
+.card--pad .budget-bar {
+  border-radius: 18px;
+}
+
+.card--pad .budget-bar:not(.budget-bar--over) {
+  background: color-mix(in srgb, #ffffff 10%, var(--paper));
+}
+
+html[data-color-scheme='light'] .card--pad .budget-bar:not(.budget-bar--over) {
+  background: color-mix(in srgb, #ffffff 62%, var(--paper));
+}
+
+/* The pin that holds it. */
+.budget-pin {
+  --pin: #e8283c;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  overflow: visible;
+}
+
+/* On its red bar the same red pin is told apart by light. */
+.budget-pin--over {
+  --pin: #ff4a55;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9));
+}
+
+.budget-pin__top {
+  fill: color-mix(in srgb, #ffffff 16%, var(--pin));
+}
+
+.budget-pin__side {
+  fill: color-mix(in srgb, #000000 10%, var(--pin));
+}
+
+.budget-pin__deep {
+  fill: color-mix(in srgb, #000000 32%, var(--pin));
+}
+
+.budget-pin__light {
+  fill: #ffffff;
+  opacity: 0.6;
+}
+
+.budget-pin__shadow {
+  fill: #000000;
+  opacity: 0.2;
+}
+
+.budget-pin__needle {
+  stroke: #d5dae0;
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.card__chevron {
+  align-self: center;
+  margin-bottom: -6px;
+  color: var(--color-text-muted);
 }
 
 /* Sits above the card's own tap area. */
@@ -1005,7 +2298,7 @@
   min-height: 32px;
   align-self: center;
   margin-bottom: -4px;
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 
 @media (prefers-reduced-motion: reduce) {

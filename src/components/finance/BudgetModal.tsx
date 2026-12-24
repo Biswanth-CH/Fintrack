@@ -11,6 +11,8 @@ import { Segmented } from '../motion/PillBar';
 import { Modal } from '../Modal';
 import { refuse } from '../../utils/shake';
 import { AmountInput } from '../ui/AmountInput';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 export type BudgetDraftResult = { ok: true; rule: CategoryBudget['rule'] } | { ok: false; error: string };
 
@@ -52,6 +54,7 @@ export function BudgetModal({ isOpen, category, budget, currency: defaultCurrenc
   const [mode, setMode] = useState<'fixed' | 'percent'>('fixed');
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ mode, text }, () => setError(null));
   const [busy, setBusy] = useState(false);
   const op = useRef({ id: newId(), key: '' });
   const inputId = useId();
@@ -109,7 +112,7 @@ export function BudgetModal({ isOpen, category, budget, currency: defaultCurrenc
         <Segmented label="Budget type" testPrefix="budget-mode-" value={mode} onChange={setMode} options={[{ value: 'fixed', label: `Fixed ${currency}` }, { value: 'percent', label: '% of income' }]} />
         <div className="field">
           <label htmlFor={inputId} className="field__label">
-            {mode === 'fixed' ? `Monthly limit (${currency})` : 'Percentage of monthly income'}
+            {mode === 'fixed' ? `Monthly limit (${currency})` : 'Percentage of monthly income'}<Req />
           </label>
           <AmountInput id={inputId} className="field__input" value={text} onValue={(text) => setText(text)} placeholder={mode === 'fixed' ? '10000' : '10'} data-autofocus data-testid="budget-input" />
           {preview?.ok && <span className="field__hint" data-testid="budget-preview">{describeRule(preview.rule, currency, monthIncomeMinor)}</span>}

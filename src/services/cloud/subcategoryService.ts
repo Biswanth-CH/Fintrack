@@ -3,9 +3,14 @@ import type { Subcategory } from '../../types/finance';
 import { ensureOk, isMissingRelationError } from './cloudErrors';
 import { asRows, str } from './rows';
 
+/** The database can't keep them yet: noticed whenever they are read. */
+let missing = false;
+export const subcategoriesMissing = (): boolean => missing;
+
 async function read(): Promise<Subcategory[] | null> {
   const result = await getSupabase().from('subcategories').select('id, category_id, name').is('archived_at', null).order('created_at', { ascending: true });
-  if (result.error && isMissingRelationError(result.error)) return null;
+  missing = Boolean(result.error && isMissingRelationError(result.error));
+  if (missing) return null;
   return asRows(ensureOk(result, 'Could not load subcategories.')).map((row) => ({ id: str(row, 'id'), categoryId: str(row, 'category_id'), name: str(row, 'name') }));
 }
 

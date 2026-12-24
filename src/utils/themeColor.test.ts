@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hexToHsv, hsvToHex, hueSatToPoint, pointToHueSat } from './colorWheel';
-import { ACCENT_PRESETS, accentStylesheet, cardTones, contrastRatio, deriveAccentPalette, MIN_CONTRAST, normalizeHexColor, PASTEL_PRESETS, mixColors, pastelPage, tintedSurfaces } from './themeColor';
+import { ACCENT_PRESETS, accentStylesheet, cardTone, contrastRatio, deriveAccentPalette, MIN_CONTRAST, normalizeHexColor, PASTEL_PRESETS, mixColors, isPastel, tintedSurfaces } from './themeColor';
 
 describe('custom accent colour (Phase 9)', () => {
   it('normalises HEX input', () => {
@@ -23,20 +23,13 @@ describe('custom accent colour (Phase 9)', () => {
     }
   });
 
-  it('gives a pastel accent a pastel page that everything reads on', () => {
+  it('fills buttons with a pastel itself, under dark text', () => {
     for (const { hex } of PASTEL_PRESETS) {
-      const page = pastelPage(hex);
-      expect(page).not.toBeNull();
-      for (const text of ['#434D5B', '#515B69', '#0F172A', '#BD2A3B', deriveAccentPalette(hex, 'light').brand]) expect(contrastRatio(text, page ?? '')).toBeGreaterThanOrEqual(MIN_CONTRAST);
+      expect(isPastel(hex)).toBe(true);
       expect(contrastRatio('#0B0D10', hex)).toBeGreaterThanOrEqual(7);
       expect(accentStylesheet(hex)).toMatch(/^[\w\s:;,#().'=[\]{}-]*$/);
     }
-    expect(pastelPage('#3B82F6')).toBeNull();
-  });
-
-  it('the default green reads on its own tinted surfaces', () => {
-    for (const surface of tintedSurfaces('#34D399', 'dark')) expect(contrastRatio('#34D399', surface)).toBeGreaterThanOrEqual(MIN_CONTRAST);
-    for (const surface of tintedSurfaces('#0A7550', 'light')) expect(contrastRatio('#0A7550', surface)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    expect(isPastel('#3B82F6')).toBe(false);
   });
 
   it('keeps a colour that already reads as chosen', () => {
@@ -68,17 +61,17 @@ describe('custom accent colour (Phase 9)', () => {
   });
 });
 
-describe('two-tone cards', () => {
-  it('keeps text readable on both tones, for every preset, pastel and difficult colour', () => {
+describe('one colour for every card', () => {
+  it('keeps text readable and cards clear of the page, for every preset, pastel and difficult colour', () => {
     const inks = { dark: ['#F5F7F9', '#B1BAC5', '#FF8B97'], light: ['#0F172A', '#434D5B', '#BD2A3B'] };
-    for (const hex of [...ACCENT_PRESETS.map((p) => p.hex ?? '#34D399'), ...PASTEL_PRESETS.map((p) => p.hex), '#000000', '#FFFFFF', '#FFFF00', '#808080']) {
+    for (const hex of [...ACCENT_PRESETS.map((p) => p.hex), ...PASTEL_PRESETS.map((p) => p.hex), '#000000', '#FFFFFF', '#FFFF00', '#808080']) {
       for (const scheme of ['dark', 'light'] as const) {
         const { brand } = deriveAccentPalette(hex, scheme);
-        for (const tone of cardTones(brand, scheme)) {
-          // The most tinted corner of a card (styles/base.css, .tone).
-          const surface = scheme === 'dark' ? mixColors(tone, mixColors(brand, '#1A1F28', 0.06), 0.2) : mixColors(tone, mixColors(brand, '#FFFFFF', 0.02), 0.13);
-          for (const ink of inks[scheme]) expect(contrastRatio(ink, surface), `${ink} on ${hex} ${scheme}`).toBeGreaterThanOrEqual(4.5);
-        }
+        // A card (styles/base.css) and the page (styles/tokens.css).
+        const surface = mixColors(cardTone(brand, scheme), scheme === 'dark' ? '#1A1C21' : '#FFFFFF', scheme === 'dark' ? 0.15 : 0.1);
+        for (const ink of inks[scheme]) expect(contrastRatio(ink, surface), `${ink} on ${hex} ${scheme}`).toBeGreaterThanOrEqual(4.5);
+        // Where the colour has faded: the plain surface alone stands clear of the page.
+        expect(contrastRatio(scheme === 'dark' ? '#1A1C21' : '#FFFFFF', scheme === 'dark' ? '#07090C' : '#ECEFF3')).toBeGreaterThanOrEqual(1.15);
       }
     }
   });

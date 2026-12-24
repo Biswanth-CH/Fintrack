@@ -25,7 +25,7 @@ function readCondition(value: unknown): Condition | null {
   const id = text(source.id, 64);
   const kind = FILTER_KINDS.find((each) => each === source.kind);
   if (!id || !kind) return null;
-  const values = Array.isArray(source.values) ? source.values.filter((each): each is string => typeof each === 'string' && each.length > 0 && each.length <= 64).slice(0, MAX_VALUES) : [];
+  const values = Array.isArray(source.values) ? source.values.filter((each): each is string => typeof each === 'string' && each.length > 0 && each.length <= (kind === 'description' ? 140 : 64)).slice(0, MAX_VALUES) : [];
   return { id, kind, values, exact: source.exact === true, from: text(source.from, 32), to: text(source.to, 32) };
 }
 

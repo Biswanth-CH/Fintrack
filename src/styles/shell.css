@@ -69,10 +69,7 @@ html[data-arriving] .app-lock {
   position: fixed;
   z-index: 5;
   inset: 0;
-  background:
-    radial-gradient(70vmax 46vmax at 105% -8%, rgba(var(--color-brand-rgb), var(--glow-strength)), transparent 70%),
-    radial-gradient(60vmax 50vmax at -25% 60%, rgba(var(--color-brand-rgb), calc(var(--glow-strength) * 0.4)), transparent 70%),
-    var(--color-bg);
+  background: var(--page-glow), var(--color-bg);
   color: var(--color-text);
   will-change: transform;
 }
@@ -152,11 +149,14 @@ html[data-keyboard='open'] .app--with-nav {
 
 /* ---------- Swipe rows ---------- */
 .swipe-row {
+  /* How far the actions go on under the card. */
+  --under: var(--radius-lg);
   position: relative;
   overflow: hidden;
   /* Unlike hidden, never scrolled by the browser to a button that has focus beside the row. */
   overflow: clip;
   border-bottom: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .swipe-row:last-child {
@@ -167,7 +167,7 @@ html[data-keyboard='open'] .app--with-nav {
   position: relative;
   z-index: 1;
   touch-action: pan-y;
-  transition: transform 300ms var(--spring-soft);
+  transition: transform var(--swipe-settle) var(--spring-soft);
 }
 
 .swipe-row__surface > * {
@@ -180,27 +180,36 @@ html[data-keyboard='open'] .app--with-nav {
   right: 0;
   bottom: 0;
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  /* A row keeps its buttons off the edges of the card around it, 24 - 4 = 20 at its corners. */
-  padding: 4px 4px 4px var(--space-2);
-  --action-radius: calc(var(--radius-lg) - 4px);
+  opacity: var(--shown, 0);
   /* Waits beside the row and comes in with it, so a row needs no background of its own over its card. */
   transform: translateX(100%);
-  transition: transform 300ms var(--spring-soft);
+  /* Round at its outer end. The left side stays open for the piece under a card's corners. */
+  clip-path: inset(0 0 0 calc(var(--under) * -1) round 0 var(--radius-lg) var(--radius-lg) 0);
+  transition: transform var(--swipe-settle) var(--spring-soft), width var(--swipe-settle) var(--spring-soft), opacity 300ms var(--ease);
 }
 
 /* Straight under the finger while it is dragged. */
 .swipe-row.is-dragged .swipe-row__surface,
 .swipe-row.is-dragged .swipe-row__actions,
-.swipe-row.is-dragged .swipe-row__action {
+.swipe-row.is-dragged .swipe-row__action svg {
   transition: none;
 }
 
-/* Next to a whole card they are cards themselves. */
-.swipe-row--card .swipe-row__actions {
-  padding: 0 0 0 var(--space-2);
-  --action-radius: var(--radius-lg);
+/* Pressed cards are a little smaller. Pulled, they are full size again, as tall as their actions. */
+.swipe-row.is-dragged .swipe-row__surface > * {
+  scale: none !important;
+}
+
+/* Next to a whole card the first one goes on under it, so its round corners leave no gap. */
+.swipe-row--card:not(.swipe-row--stacked) .swipe-row__action:first-child,
+.swipe-row--card.swipe-row--stacked .swipe-row__action {
+  margin-left: calc(var(--under) * -1);
+  padding-left: var(--under);
+}
+
+/* As wide as the others, plus the piece under the card. Grows with them when the card is pulled further. */
+.swipe-row--card:not(.swipe-row--stacked) .swipe-row__action:first-child {
+  flex-basis: var(--under);
 }
 
 /* In a card with padding, rows still reach its edges, and their text lines up with the rest. */
@@ -215,41 +224,45 @@ html[data-keyboard='open'] .app--with-nav {
 .swipe-row__action {
   display: flex;
   min-width: 0;
-  height: 100%;
-  max-height: 136px;
   flex: 1 1 0;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   padding: 0;
   border: 0;
-  border-radius: var(--action-radius);
-  background: color-mix(in srgb, var(--color-text) 10%, transparent);
-  /* Grows in as the row makes room. */
-  opacity: var(--shown, 0);
-  transform: scale(calc(0.8 + 0.2 * var(--shown, 0)));
-  transition: transform 300ms var(--spring-soft), opacity 200ms var(--ease);
-  color: var(--color-text);
-  font-size: 0.75rem;
-  font-weight: 650;
+  /* The same soft colours in every theme, dark enough for a white icon. */
+  background: #5a6577;
+  color: #ffffff;
+}
+
+/* Grows in as the row makes room. */
+.swipe-row__action svg {
+  transform: scale(calc(0.6 + 0.4 * var(--shown, 0)));
+  transition: transform var(--swipe-settle) var(--spring-soft);
+}
+
+.swipe-row__action:active svg {
+  transform: scale(0.88);
 }
 
 .swipe-row__action--brand {
-  background: rgba(var(--color-brand-rgb), 0.2);
+  background: #4a74ad;
 }
 
-/* The icon carries the colour. The label stays readable with any accent. */
-.swipe-row__action--brand svg {
-  color: var(--color-brand);
-}
-
-.swipe-row__action--danger svg {
-  color: var(--color-danger);
+.swipe-row__action--positive {
+  background: #3f7d5d;
 }
 
 .swipe-row__action--danger {
-  background: var(--color-danger-soft);
+  background: #b5505a;
+}
+
+/* On Home the icons have their names, and so does one that is not clear by itself. */
+.swipe-row--labelled .swipe-row__action,
+.swipe-row__action--worded {
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-tiny);
+  font-weight: 650;
 }
 
 .swipe-row__action:focus-visible {
@@ -286,6 +299,10 @@ html[data-keyboard='open'] .app--with-nav {
 }
 
 /* ---------- Rearranging cards ---------- */
+.custom-cards {
+  display: contents;
+}
+
 .sortable {
   position: relative;
   display: flex;
@@ -345,8 +362,7 @@ html[data-keyboard='open'] .app--with-nav {
   place-items: center;
 }
 
-.sortable__hide > span,
-.hidden-cards__add {
+.sortable__hide > span {
   display: grid;
   width: 24px;
   height: 24px;
@@ -413,27 +429,28 @@ html[data-keyboard='open'] .app--with-nav {
   cursor: grabbing;
 }
 
+/* The hidden cards themselves, a little faded, each with a plus where the others have a minus. */
 .hidden-cards {
   display: flex;
   flex-direction: column;
+  gap: var(--space-4);
 }
 
-.hidden-cards__row {
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-2);
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font-weight: 600;
-  text-align: left;
+.hidden-cards__list .sortable__item {
+  position: relative;
 }
 
-.hidden-cards__add {
+.hidden-cards__list .sortable__content {
+  max-height: 148px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(#000 104px, transparent 148px);
+  mask-image: linear-gradient(#000 104px, transparent 148px);
+}
+
+.hidden-cards__add > span {
   background: var(--color-brand);
-  box-shadow: none;
   color: var(--color-brand-ink);
 }
 
@@ -480,26 +497,10 @@ html[data-keyboard='open'] .app--with-nav {
   opacity: 0;
 }
 
-.celebration--petals.is-dimmed {
-  background: radial-gradient(120% 80% at 50% 0%, rgba(60, 0, 20, 0.35), rgba(0, 0, 0, 0.25));
-  animation: celebration-dim 700ms ease both;
-}
-
-@keyframes celebration-dim {
-  from { opacity: 0; }
-}
-
-.celebration__confetti,
-.celebration__petal {
+.celebration__confetti {
   position: absolute;
   display: block;
   will-change: transform, opacity;
-}
-
-.celebration__petal {
-  border-radius: 80% 0 80% 0;
-  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.35), transparent 45%), var(--petal);
-  box-shadow: inset -2px -3px 6px rgba(0, 0, 0, 0.25);
 }
 
 /* ---------- Save: button, spinner, check ---------- */

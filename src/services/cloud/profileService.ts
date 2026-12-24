@@ -51,7 +51,7 @@ export interface ProfilePatch {
   fullName?: string;
   baseCurrency?: string;
   themePreference?: ThemePreference;
-  /** #RRGGBB, or null to go back to the default green. */
+  /** #RRGGBB, or null to go back to the default. */
   accentColor?: string | null;
 }
 

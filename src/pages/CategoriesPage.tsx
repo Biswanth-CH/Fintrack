@@ -18,6 +18,7 @@ import { useBudgets } from '../hooks/useBudgets';
 import { useOrderedCategories } from '../hooks/useOrderedCategories';
 import { checkSubcategories, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
+import { useSubcategoriesOn } from '../hooks/useSubcategories';
 import { updateUiPreferences, useUiPreferences } from '../store/uiPreferencesStore';
 import type { Category, CategoryKind, Subcategory } from '../types/finance';
 import { formatMoney } from '../utils/money';
@@ -29,7 +30,7 @@ export function CategoriesPage({ goBack }: PageProps) {
   const [reordering, setReordering] = useState(false);
   const [adding, setAdding] = useState(false);
   const [target, setTarget] = useState<{ id: string; action: 'edit' | 'delete' | 'under' | null } | null>(null);
-  const withSubcategories = useUiPreferences((p) => p.subcategories);
+  const withSubcategories = useSubcategoriesOn();
   const subcategories = useFinance((s) => s.subcategories);
   /** The subcategory form: which category, and which one of it (null: a new one). Kept while it closes. */
   const [sub, setSub] = useState<{ categoryId: string; edited: Subcategory | null; open: boolean } | null>(null);
@@ -44,10 +45,10 @@ export function CategoriesPage({ goBack }: PageProps) {
   const chosen = categories.find((c) => c.id === target?.id);
   const subCategory = categories.find((c) => c.id === sub?.categoryId);
   const switchSubcategories = async (on: boolean) => {
-    if (!on) return updateUiPreferences(() => ({ subcategories: false }));
+    if (!on) return updateUiPreferences(() => ({ subcategoriesOn: false }));
     setChecking(true);
     try {
-      if (await checkSubcategories()) updateUiPreferences(() => ({ subcategories: true }));
+      if (await checkSubcategories()) updateUiPreferences(() => ({ subcategoriesOn: true }));
       else showToast('This needs the latest database update.', 'error');
     } catch (cause) {
       showToast(errorMessage(cause), 'error');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFilters, crossesMidnight, isTurned, newCondition, nextSort, openKinds, settled, withCondition, withoutStrays, type Condition } from './customQuery';
+import { buildFilters, crossesMidnight, isTurned, newCondition, nextSort, openKinds, settled, stepBetween, undoStep, withCondition, within, withoutStrays, type Condition } from './customQuery';
 
 const one = (id: string, kind: Condition['kind'], patch: Partial<Condition> = {}): Condition => ({ ...newCondition(id, kind), ...patch });
 
@@ -55,5 +55,24 @@ describe('custom report', () => {
     expect(withoutStrays([...list, sub], subs)[3]?.values).toEqual(['s', 't']);
     expect(withoutStrays([one('2', 'category', { values: ['bills'] }), sub], subs)[1]?.values).toEqual(['t']);
     expect(withoutStrays([one('2', 'category', { values: ['other'] }), sub], subs).map((each) => each.id)).toEqual(['2']);
+  });
+});
+
+describe('undo in the custom report', () => {
+  const list = [one('a', 'category', { values: ['food'] }), one('b', 'subcategory', { values: ['snacks'] }), one('c', 'amount')];
+  it('brings back what was removed, in its place, and keeps later edits', () => {
+    const after = [{ ...list[2]!, from: '5' }];
+    expect(undoStep(after, stepBetween(list, [list[2]!])!)).toEqual([list[0], list[1], after[0]]);
+  });
+  it('takes away what was added, and ignores changes inside a filter', () => {
+    expect(undoStep(list, stepBetween(list.slice(0, 2), list)!)).toEqual(list.slice(0, 2));
+    expect(stepBetween(list, [{ ...list[0]!, values: [] }, list[1]!, list[2]!])).toBeNull();
+  });
+});
+
+describe('part of the time', () => {
+  it('keeps to the dates already asked for', () => {
+    expect(within({ type: ['expense'] }, '2026-12-01', '2026-12-31')).toEqual({ type: ['expense'], date: [{ from: '2026-12-01', to: '2026-12-31' }] });
+    expect(within({ date: [{ from: '2026-12-12', to: null }, { from: '2026-01-01', to: '2026-01-31' }] }, '2026-12-01', '2026-12-31').date).toEqual([{ from: '2026-12-12', to: '2026-12-31' }]);
   });
 });

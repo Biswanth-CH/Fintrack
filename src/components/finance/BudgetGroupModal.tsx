@@ -13,6 +13,8 @@ import { Modal } from '../Modal';
 import { CategoryBadge } from './icons';
 import { refuse } from '../../utils/shake';
 import { AmountInput } from '../ui/AmountInput';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 /** Makes or edits a group: two or more expense categories under one monthly limit. */
 export function BudgetGroupModal({ isOpen, groupId, onClose }: { isOpen: boolean; groupId: string | null; onClose: () => void }) {
@@ -28,6 +30,7 @@ export function BudgetGroupModal({ isOpen, groupId, onClose }: { isOpen: boolean
   /** Until a limit is typed, it follows the limits of the chosen categories. */
   const [typed, setTyped] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ name, chosen, limit }, () => setError(null));
   const fid = useId();
   const latest = useRef(group);
   latest.current = group;
@@ -79,12 +82,12 @@ export function BudgetGroupModal({ isOpen, groupId, onClose }: { isOpen: boolean
       >
         <div className="field">
           <label htmlFor={`${fid}-name`} className="field__label">
-            Group name
+            Group name<Req />
           </label>
           <input id={`${fid}-name`} className="field__input" maxLength={MAX_GROUP_NAME} placeholder="e.g. Living costs" value={name} onChange={(event) => setName(event.target.value)} data-testid="group-name" />
         </div>
         <fieldset className="field">
-          <legend className="field__label">Categories</legend>
+          <legend className="field__label">Categories<Req /></legend>
           <div className="check-chips">
             {categories.map((category) => {
               const other = groups.find((each) => each.id !== group?.id && each.categoryIds.includes(category.id));
@@ -99,7 +102,7 @@ export function BudgetGroupModal({ isOpen, groupId, onClose }: { isOpen: boolean
         </fieldset>
         <div className="field">
           <label htmlFor={`${fid}-limit`} className="field__label">
-            Monthly limit ({currency})
+            Monthly limit ({currency})<Req />
           </label>
           <AmountInput
             id={`${fid}-limit`}

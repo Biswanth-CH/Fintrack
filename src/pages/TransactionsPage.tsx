@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Filter, Pencil, ReceiptText, Trash2, X } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { SearchExpand } from '../components/motion/SearchExpand';
+import { CardArt } from '../components/finance/CardArt';
 import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow } from '../components/motion/SwipeRow';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -9,7 +10,7 @@ import { formatDay } from '../components/finance/format';
 import { TransactionRow } from '../components/finance/TransactionRow';
 import { DateField } from '../components/ui/DateField';
 import { Select } from '../components/ui/Select';
-import { SkeletonScreen } from '../components/ui/Skeleton';
+import { SkeletonRows } from '../components/ui/Skeleton';
 import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
 import { todayKey } from '../domain/ledger';
 import { DEFAULT_FILTERS, hasActiveFilters, SORT_LABELS, type SortOrder, type TransactionFilters, type TypeFilter } from '../domain/transactionQuery';
@@ -21,7 +22,7 @@ import { deleteTransaction, getFinanceState, useFinance } from '../store/finance
 import { lastSeen } from '../store/freshness';
 import { loadHistoryPage } from '../store/history';
 import { showToast } from '../store/toastStore';
-import { useUiPreferences } from '../store/uiPreferencesStore';
+import { useSubcategoriesOn } from '../hooks/useSubcategories';
 import type { TransactionListItem } from '../types/finance';
 import type { PageProps } from './pageProps';
 
@@ -54,7 +55,7 @@ export function TransactionsPage({ navigate }: PageProps) {
   const revision = useFinance((s) => s.revision);
   const userId = useFinance((s) => s.userId);
   const categories = useFinance((s) => s.categories);
-  const withSubcategories = useUiPreferences((p) => p.subcategories);
+  const withSubcategories = useSubcategoriesOn();
   const known = useFinance((s) => s.subcategories);
   const [filters, setFilters] = useState<TransactionFilters>(() => {
     // One that is switched off, deleted or moved meanwhile would filter without being seen.
@@ -131,6 +132,9 @@ export function TransactionsPage({ navigate }: PageProps) {
 
   return (
     <div className="page">
+      {/* One long bill: how to find things on top, then the transactions as its lines. */}
+      <section className="card card--bill bill-page">
+      <CardArt kind="bill" />
       <div className="search-row">
         <SearchExpand value={searchText} onChange={setSearchText} title={<p className="search-row__title">{filterSummary(filters)}</p>} />
         <button type="button" className={`icon-button${showFilters ? ' is-active' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label="More filters" data-testid="tx-filters">
@@ -155,7 +159,7 @@ export function TransactionsPage({ navigate }: PageProps) {
       </div>
 
       {showFilters && (
-        <section className="card form filters">
+        <section className="form filters" aria-label="Filters">
           <div className="field-pair">
             <div className="field">
               <label className="field__label" htmlFor={`${fieldId}-from`}>
@@ -233,9 +237,9 @@ export function TransactionsPage({ navigate }: PageProps) {
         </p>
       )}
 
-      <SkeletonHandoff loading={loading && shown.length === 0} skeleton={<SkeletonScreen variant="list" label="Loading transactions…" />}>
+      <SkeletonHandoff loading={loading && shown.length === 0} skeleton={<SkeletonRows rows={6} />}>
       {shown.length === 0 ? (
-        <section className="card">
+        <section>
           <EmptyState
             icon={<ReceiptText size={28} aria-hidden="true" />}
             title={hasActiveFilters(filters) ? 'No matches' : 'No transactions yet'}
@@ -252,7 +256,7 @@ export function TransactionsPage({ navigate }: PageProps) {
       ) : (
         <div className="hinted">
         <SwipeHint on="transaction" />
-        <section className="card list--swipe cascade" aria-busy={loading} data-testid="tx-list">
+        <section className="list--swipe bill-list cascade" aria-busy={loading} data-testid="tx-list">
           {shown.map((item, index) => {
             const previous = shown[index - 1];
             const header = byDay && (!previous || previous.occurredOn !== item.occurredOn);
@@ -282,6 +286,7 @@ export function TransactionsPage({ navigate }: PageProps) {
           {loading ? 'Loading…' : 'Load more'}
         </button>
       )}
+      </section>
       <ConfirmDialog
         isOpen={deleting !== null}
         title="Delete this transaction?"

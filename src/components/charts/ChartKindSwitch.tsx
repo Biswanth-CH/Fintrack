@@ -1,7 +1,7 @@
 import { ChartColumn, ChartPie, ChartSpline } from 'lucide-react';
 import { withChartKind, type ChartKind } from '../../domain/uiPreferences';
 import { updateUiPreferences } from '../../store/uiPreferencesStore';
-import { Segmented } from '../motion/PillBar';
+import { LabelledSwitch } from './LabelledSwitch';
 
 const KINDS = {
   bar: { icon: ChartColumn, name: 'Bars' },
@@ -16,7 +16,8 @@ export function ChartKindSwitch({ id, ...rest }: { id: string; value: ChartKind;
 
 export function ChartKindButtons({ value, kinds, onChange }: { value: ChartKind; kinds: readonly ChartKind[]; onChange: (kind: ChartKind) => void }) {
   return (
-    <Segmented
+    <LabelledSwitch
+      caption="Chart"
       className="segmented--compact chart-switch"
       label="Chart type"
       testPrefix="chart-"
@@ -24,7 +25,7 @@ export function ChartKindButtons({ value, kinds, onChange }: { value: ChartKind;
       onChange={onChange}
       options={kinds.map((kind) => {
         const { icon: Icon, name } = KINDS[kind];
-        return { value: kind, label: <><Icon size={17} aria-hidden="true" /> <span className="visually-hidden">{name}</span></> };
+        return { value: kind, label: <><Icon size={15} aria-hidden="true" /> <span className="visually-hidden">{name}</span></> };
       })}
     />
   );

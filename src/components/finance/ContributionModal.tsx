@@ -12,6 +12,8 @@ import { Modal } from '../Modal';
 import { DateField } from '../ui/DateField';
 import { refuse } from '../../utils/shake';
 import { AmountInput } from '../ui/AmountInput';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 /**
  * Adds money to a goal (or takes it out). With `transaction`, the contribution is linked to that
@@ -23,6 +25,7 @@ export function ContributionModal({ isOpen, goal, transaction = null, onClose }:
   const [date, setDate] = useState(todayKey());
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ direction, amount, date, note }, () => setError(null));
   const [busy, setBusy] = useState(false);
   const ids = useRef({ id: newId(), key: '' });
   const fid = useId();
@@ -78,19 +81,19 @@ export function ContributionModal({ isOpen, goal, transaction = null, onClose }:
         )}
         <div className="field">
           <label htmlFor={id('amount')} className="field__label">
-            Amount ({goal.currency})
+            Amount ({goal.currency})<Req />
           </label>
           <AmountInput id={id('amount')} className="field__input" value={amount} onValue={(text) => setAmount(text)} data-autofocus data-testid="contribution-amount" />
         </div>
         <div className="field">
           <label htmlFor={id('date')} className="field__label">
-            Date
+            Date<Req />
           </label>
           <DateField id={id('date')} value={date} onChange={setDate} />
         </div>
         <div className="field">
           <label htmlFor={id('note')} className="field__label">
-            Note (optional)
+            Note
           </label>
           <input id={id('note')} className="field__input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>

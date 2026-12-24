@@ -27,7 +27,7 @@ export function onlyHasCash(accounts: readonly AccountWithBalance[]): boolean {
  * 'upi' (which the database allows for bank and wallet accounts). Older entries saved as 'bank' read the same.
  */
 export const PAYMENT_METHODS: readonly { value: PaymentMethod; label: string }[] = [
-  { value: 'upi', label: 'Bank / UPI' },
+  { value: 'upi', label: 'Bank' },
   { value: 'credit_card', label: 'Credit Card' },
   { value: 'cash', label: 'Cash' },
 ];

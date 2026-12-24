@@ -10,6 +10,7 @@ import { Select } from '../components/ui/Select';
 import { Facts } from '../components/finance/Facts';
 import { formatTimestamp } from '../components/finance/format';
 import { PageHeader } from '../components/finance/PageHeader';
+import { CardArt } from '../components/finance/CardArt';
 import { TransactionForm } from '../components/finance/TransactionForm';
 import { rowAmount, rowTitle } from '../components/finance/TransactionRow';
 import { SkeletonBlock } from '../components/ui/Skeleton';
@@ -92,15 +93,15 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
   return (
     <div className="page">
       <PageHeader title={rowTitle(item)} onBack={goBack} />
-      <section className="card tx-detail">
+      <section className="card card--bill tx-detail">
+        <CardArt kind="bill" />
         <span className="metric__label">{KIND_NAME[item.kind] ?? item.kind}</span>
         <p className={`tx-detail__amount amount--${amount.tone}`} data-testid="tx-detail-amount">
           {amount.text}
         </p>
         <Facts items={rows.map(([label, value]) => ({ label, value }))} />
-      </section>
       {editable ? (
-        <div className="action-row">
+        <div className="bill-footer bill-footer--still">
           <button type="button" className="button button--ghost" onClick={() => (item.kind === 'card_payment' ? setPayOpen(true) : navigate({ name: 'transaction-edit', id: item.id }))} data-testid="tx-edit">
             <Pencil size={18} aria-hidden="true" /> Edit
           </button>
@@ -111,6 +112,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
       ) : (
         <p className="card__text">{item.kind === 'opening_balance' || item.kind === 'adjustment' ? 'To correct this, adjust the balance in the account.' : ''}</p>
       )}
+      </section>
       {goalChoices.length > 0 && (
         <section className="card" aria-labelledby="goal-link-heading">
           <h2 id="goal-link-heading" className="card__title">
@@ -147,7 +149,8 @@ export function EditTransactionPage({ id, goBack }: PageProps & { id: string }) 
       {!item ? (
         loading ? <SkeletonBlock height={320} /> : <EmptyState icon={<SearchX size={28} aria-hidden="true" />} title="Transaction not found" message={error ?? 'It may have been deleted.'} />
       ) : (
-        <section className="card">
+        <section className="card card--bill">
+          <CardArt kind="bill" />
           <EditForm item={item} onDone={goBack} />
         </section>
       )}

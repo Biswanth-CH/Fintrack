@@ -105,13 +105,17 @@ export function usePreferencesKnown(): boolean {
   return useUiPreferences(() => supported !== null);
 }
 
+export const getUiPreferences = (): UiPreferences => state;
+
+export function subscribeUiPreferences(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Selectors must return stored values (not new arrays/objects), as with useFinance. */
 export function useUiPreferences<T>(selector: (value: UiPreferences) => T): T {
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribeUiPreferences,
     () => selector(state),
   );
 }

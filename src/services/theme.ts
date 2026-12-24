@@ -1,5 +1,5 @@
 import type { ThemePreference } from '../types/finance';
-import { THEME_COLOR, resolveColorScheme, type ColorScheme } from '../utils/theme';
+import { DEFAULT_THEME, THEME_COLOR, resolveColorScheme, type ColorScheme } from '../utils/theme';
 import { readThemePreference, writeThemePreference } from './local/preferences';
 
 /**
@@ -8,7 +8,7 @@ import { readThemePreference, writeThemePreference } from './local/preferences';
  */
 
 const listeners = new Set<() => void>();
-let preference: ThemePreference = typeof window === 'undefined' ? 'system' : readThemePreference();
+let preference: ThemePreference = typeof window === 'undefined' ? DEFAULT_THEME : readThemePreference();
 
 function systemPrefersDark(): boolean {
   try {

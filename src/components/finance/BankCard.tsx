@@ -7,6 +7,7 @@ import { bankMark } from '../../utils/banks';
 import { cardGradient, defaultCardColor, noteColors } from '../../utils/cardColor';
 import { currencySymbol } from '../../utils/money';
 import { AccountIcon } from './icons';
+import { CardChip } from './CardArt';
 import { NotePrint } from './NotePrint';
 
 export interface CardIdentity {
@@ -51,6 +52,7 @@ export function BankCardFace({ account, look, label, value, picked = false }: { 
   return (
     <>
       {isCash && <NotePrint symbol={currencySymbol(account.currency)} />}
+      {(account.kind === 'bank' || account.kind === 'credit_card') && <CardChip />}
       <span className="bank-card__row">
         <span className={`bank-card__name${account.name.length > LONG_NAME ? ' bank-card__name--long' : ''}`}>{account.name}</span>
         <span className="bank-card__corner">

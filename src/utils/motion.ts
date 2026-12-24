@@ -20,10 +20,23 @@ export function rubberBand(pull: number, size: number, stiffness = 0.42): number
   return Math.sign(pull) * (1 - 1 / ((distance * stiffness) / size + 1)) * size * 0.6;
 }
 
+/**
+ * How a swiped row feels. It has some weight: a flick only counts once the row really moved, and past its end
+ * it gives a little and holds back. How long it takes to settle is --swipe-settle in styles/tokens.css.
+ */
+export const SWIPE = {
+  /** px per ms from which letting go is a flick. */
+  flick: 0.55,
+  /** The share of the way a flick must have moved the row by itself. */
+  flickFrom: 0.3,
+  /** How far it can be pulled past its end, in px. */
+  give: 14,
+};
+
 /** Where a swiped row rests after the finger lifts: open (−width) or closed (0). */
 export function swipeRest(offset: number, velocity: number, width: number): number {
-  if (velocity < -0.35) return -width;
-  if (velocity > 0.35) return 0;
+  if (velocity < -SWIPE.flick && offset < -width * SWIPE.flickFrom) return -width;
+  if (velocity > SWIPE.flick && offset > -width * (1 - SWIPE.flickFrom)) return 0;
   return offset < -width / 2 ? -width : 0;
 }
 

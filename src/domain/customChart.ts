@@ -10,9 +10,10 @@ export const REPORT_TYPES = ['table', 'bar', 'line', 'pie'] as const;
 export type ReportType = (typeof REPORT_TYPES)[number];
 
 export const TIMES = ['day', 'week', 'month', 'year'] as const;
-export const GROUPS = ['category', 'subcategory', 'account', 'method', 'type'] as const;
+export const GROUPS = ['category', 'subcategory', 'description', 'account', 'method', 'type'] as const;
 type Time = (typeof TIMES)[number];
-export type Axis = Time | (typeof GROUPS)[number];
+export type GroupAxis = (typeof GROUPS)[number];
+export type Axis = Time | GroupAxis;
 /** `both`: income and expense side by side. Transfers are never money in or out, so only a count has them. */
 export type Measure = 'expense' | 'income' | 'both' | 'count';
 
@@ -58,6 +59,9 @@ export interface ReportRow {
   currency: CurrencyCode;
   count: number;
   totalMinor: MinorUnits;
+  /** Only with descriptions: the subcategory it is in. */
+  subcategoryId?: string | null;
+  subcategoryName?: string | null;
 }
 
 export type Values = Record<'expense' | 'income' | 'count', number>;
@@ -81,9 +85,16 @@ function following(day: DateKey, time: Time): DateKey {
   return `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}-01`;
 }
 
-const METHODS: Record<string, string> = { upi: 'Bank / UPI', credit_card: 'Credit Card', cash: 'Cash' };
+/** The last day of the week, month or year that starts on `day`. */
+export const endOf = (day: DateKey, time: Time): DateKey => addDays(following(day, time), -1);
+
+const METHODS: Record<string, string> = { upi: 'Bank', credit_card: 'Credit Card', cash: 'Cash' };
 export const TYPE_NAMES: Record<TransactionKind, string> = { expense: 'Expense', income: 'Income', transfer: 'Transfer', card_payment: 'Card payment', adjustment: 'Adjustment', opening_balance: 'Opening balance' };
-const NONE: Partial<Record<Axis, string>> = { subcategory: 'No subcategory', category: 'No category', method: 'No payment method' };
+const NONE: Partial<Record<Axis, string>> = { subcategory: 'No subcategory', category: 'No category', method: 'No payment method', description: 'No description' };
+/** The one that belongs to none. A description may be the word "none" itself. */
+const noneOf = (axis: Axis): string => (axis === 'description' ? '' : 'none');
+/** Whether a bar or slice stands for one thing that can be asked for, not for none of them or the rest together. */
+export const canOpen = (key: string): boolean => key !== '' && key !== 'none' && key !== 'other';
 
 /** Not ok: too many days for one chart. Times without anything in between read as zero. */
 export function buildChart(rows: readonly ReportRow[], shape: ReportShape, base: CurrencyCode, rates: readonly RateQuote[], weekStart: number): ReportChart {
@@ -92,7 +103,7 @@ export function buildChart(rows: readonly ReportRow[], shape: ReportShape, base:
   const missing = new Set<CurrencyCode>();
   const groups = new Map<string, ReportRow[]>();
   for (const row of wanted) {
-    const key = isTime(x) ? startOf(row.key ?? '', x, weekStart) : (row.key ?? 'none');
+    const key = isTime(x) ? startOf(row.key ?? '', x, weekStart) : (row.key ?? noneOf(x));
     const group = groups.get(key);
     if (group) group.push(row);
     else groups.set(key, [row]);
@@ -117,7 +128,7 @@ export function buildChart(rows: readonly ReportRow[], shape: ReportShape, base:
   const measure = y === 'both' ? 'expense' : y;
   const items = [...groups].map(([key, group]) => {
     const [first] = group;
-    const label = key === 'none' ? NONE[x] : x === 'method' ? METHODS[key] : x === 'type' ? TYPE_NAMES[key as TransactionKind] : first?.label;
+    const label = key === noneOf(x) ? NONE[x] : x === 'method' ? METHODS[key] : x === 'type' ? TYPE_NAMES[key as TransactionKind] : first?.label;
     return { key, label: label ?? 'Unknown', icon: first?.icon ?? null, totalMinor: valuesOf(group)[measure] };
   });
   const whole = items.reduce((all, item) => all + item.totalMinor, 0);

@@ -15,6 +15,8 @@ import { AccountCarousel } from './AccountPicker';
 import { CurrencySelect } from './CurrencySelect';
 import { refuse } from '../../utils/shake';
 import { AmountInput } from '../ui/AmountInput';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 /** Create or edit a savings goal: name, target, due date, current amount saved, optional account to follow. */
 export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean; goal: ShownGoal | null; onClose: () => void; onSaved?: (id: string) => void }) {
@@ -31,6 +33,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
   const goals = useGoals();
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  useClearOnChange({ name, target, starting, dueOn }, (field) => setErrors((all) => (all[field] ? Object.fromEntries(Object.entries(all).filter(([key]) => key !== field)) : all)));
   const [busy, setBusy] = useState(false);
   const ids = useRef({ goal: newId(), op: newId(), key: '' });
   const fid = useId();
@@ -105,7 +108,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
       >
         <div className="field">
           <label htmlFor={id('name')} className="field__label">
-            Goal name
+            Goal name<Req />
           </label>
           <input id={id('name')} className="field__input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Emergency fund" data-autofocus data-testid="goal-name" />
           {errors.name && <span className="field__error">{errors.name}</span>}
@@ -113,14 +116,14 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
         <div className="field-pair">
           <div className="field">
             <label htmlFor={id('target')} className="field__label">
-              Target
+              Target<Req />
             </label>
             <AmountInput id={id('target')} className="field__input" value={target} onValue={(text) => setTarget(text)} data-testid="goal-target" />
             {errors.target && <span className="field__error">{errors.target}</span>}
           </div>
           <div className="field">
             <label htmlFor={id('currency')} className="field__label">
-              Currency
+              Currency<Req />
             </label>
             <CurrencySelect id={id('currency')} value={currency} onChange={setCurrency} disabled={lockedCurrency} />
           </div>
@@ -128,7 +131,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
         {!goal && !follow && (
           <div className="field">
             <label htmlFor={id('starting')} className="field__label">
-              Already saved (optional)
+              Already saved
             </label>
             <AmountInput id={id('starting')} className="field__input" value={starting} onValue={(text) => setStarting(text)} data-testid="goal-starting" />
             {errors.starting && <span className="field__error">{errors.starting}</span>}
@@ -136,14 +139,14 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
         )}
         <div className="field">
           <label htmlFor={id('due')} className="field__label">
-            Due date (optional)
+            Due date
           </label>
           <DateField id={id('due')} optional min={goal ? undefined : todayKey()} value={dueOn} onChange={setDueOn} testId="goal-due" />
           {errors.dueOn && <span className="field__error">{errors.dueOn}</span>}
         </div>
         <div className="field">
           <span className="field__label" id={id('account')}>
-            Account (optional)
+            Account
           </span>
           <AccountCarousel
             accounts={inPaymentOrder(accounts.filter((a) => (a.archivedAt === null || a.id === goal?.accountId) && a.kind !== 'credit_card'))}

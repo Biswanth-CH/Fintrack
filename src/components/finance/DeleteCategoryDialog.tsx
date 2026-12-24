@@ -12,6 +12,7 @@ import { Modal } from '../Modal';
 import { HoldButton } from '../ui/HoldButton';
 import { Select } from '../ui/Select';
 import { SkeletonBlock } from '../ui/Skeleton';
+import { Req } from '../ui/Req';
 
 const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 
@@ -117,7 +118,7 @@ export function DeleteCategoryDialog({ category, isOpen, onClose }: { category: 
         {move && known && !empty && (
           <div className="field">
             <label className="field__label" htmlFor={`${fid}-target`}>
-              Move to
+              Move to<Req />
             </label>
             <Select id={`${fid}-target`} value={targetId} options={targets.map((c) => ({ value: c.id, label: c.name }))} onChange={setTargetId} placeholder="Choose a category" disabled={busy} testId="delete-target" />
           </div>

@@ -13,6 +13,8 @@ interface DescriptionInputProps {
   onChange: (value: string) => void;
 }
 
+const LEAVE_MS = 250;
+
 /** Description with suggestions from earlier transactions, shown under the field while typing. */
 export function DescriptionInput({ id, value, placeholder, invalid, history, onChange }: DescriptionInputProps) {
   const listId = useId();
@@ -26,6 +28,8 @@ export function DescriptionInput({ id, value, placeholder, invalid, history, onC
     if (shown) list.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [shown, suggestions.length]);
 
+  const leaving = useRef(0);
+  useEffect(() => () => window.clearTimeout(leaving.current), []);
   const choose = (text: string) => {
     onChange(text);
     setOpen(false);
@@ -64,7 +68,9 @@ export function DescriptionInput({ id, value, placeholder, invalid, history, onC
           setOpen(true);
           setActive(-1);
         }}
-        onBlur={() => setOpen(false)}
+        // A tap on a suggestion may take the focus first: the list waits for it.
+        onBlur={() => (leaving.current = window.setTimeout(() => setOpen(false), LEAVE_MS))}
+        onFocus={() => window.clearTimeout(leaving.current)}
         onKeyDown={onKeyDown}
         data-testid="tx-description"
       />
@@ -76,8 +82,8 @@ export function DescriptionInput({ id, value, placeholder, invalid, history, onC
             role="option"
             aria-selected={index === active}
             className={`suggest__item${index === active ? ' is-active' : ''}`}
-            // Before blur, so the tap is not lost when the field loses focus.
-            onPointerDown={(event) => event.preventDefault()}
+            // Keeps the field focused, so the list is still there when the tap ends. Only this event does it on iPhone.
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => choose(text)}
             data-testid="description-suggestion"
           >

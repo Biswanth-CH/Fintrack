@@ -15,6 +15,8 @@ import { refuse } from '../../utils/shake';
 import { WalletCards } from 'lucide-react';
 import { EmptyNote } from '../EmptyNote';
 import { AmountInput } from '../ui/AmountInput';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 /**
  * Record (or edit) a card payment: choose the source account, enter the amount, confirm.
@@ -34,6 +36,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
   const notes = previous?.notes ?? '';
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ fromId, amount, fromAmount, date }, () => setError(null));
   const [busy, setBusy] = useState(false);
   const ids = useRef({ tx: previous?.id ?? newId(), op: newId(), key: '' });
   const fid = useId();
@@ -95,7 +98,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
       >
         <div className="field">
           <span className="field__label" id={id('from')}>
-            Pay from
+            Pay from<Req />
           </span>
           {sources.length === 0 ? (
             <EmptyNote row icon={WalletCards} text="No cash or bank account yet. Add one first." />
@@ -105,7 +108,7 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
         </div>
         <div className="field">
           <label htmlFor={id('amount')} className="field__label">
-            Amount ({c})
+            Amount ({c})<Req />
           </label>
           <AmountInput id={id('amount')} className="field__input" value={amount} onValue={(text) => (setAmount(text), setConfirming(false))} data-autofocus data-testid="pay-amount" />
           {owed > 0 && (
@@ -117,14 +120,14 @@ export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { i
         {cross && source && (
           <div className="field">
             <label htmlFor={id('fromAmount')} className="field__label">
-              Amount taken from {source.name} ({source.currency})
+              Amount taken from {source.name} ({source.currency})<Req />
             </label>
             <AmountInput id={id('fromAmount')} className="field__input" value={fromAmount} onValue={(text) => (setFromAmount(text), setConfirming(false))} />
           </div>
         )}
         <div className="field">
           <label htmlFor={id('date')} className="field__label">
-            Date
+            Date<Req />
           </label>
           <DateField id={id('date')} value={date} onChange={setDate} />
         </div>

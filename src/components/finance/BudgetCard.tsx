@@ -2,33 +2,31 @@ import { useState } from 'react';
 import { ChevronDown, Pencil, ReceiptText, Settings2, Ungroup } from 'lucide-react';
 import { EmptyNote } from '../EmptyNote';
 import { monthRange, todayKey } from '../../domain/ledger';
-import { formatPercent, type BudgetLine } from '../../domain/plans';
+import { type BudgetLine } from '../../domain/plans';
 import { useCloudQuery } from '../../hooks/useCloudQuery';
 import { listTransactions } from '../../services/cloud/transactionService';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../../domain/transactionQuery';
-import { formatMoney } from '../../utils/money';
-import { Facts } from './Facts';
-import { CategoryBadge } from './icons';
+import { BudgetBar } from './BudgetBar';
 import { SkeletonRows } from '../ui/Skeleton';
-import { ProgressBar } from './ProgressBar';
 import { TransactionRow } from './TransactionRow';
-import { describeRule } from './BudgetModal';
 
-const STATUS_LABEL = { none: 'No budget', ok: 'On track', near: 'Nearly used', over: 'Exceeded' } as const;
+/** The latest ones, before "Show all". */
+const FEW = 3;
 
 interface BudgetCardProps {
   line: BudgetLine;
-  monthIncomeMinor: number;
+  open: boolean;
+  onToggle: () => void;
   onEdit: () => void;
   onEditCategory: () => void;
   onOpenTransaction: (id: string) => void;
 }
 
-/** One category's month: allocated, spent, remaining and progress; expands to its transactions. */
-export function BudgetCard({ line, monthIncomeMinor, onEdit, onEditCategory, onOpenTransaction }: BudgetCardProps) {
-  const [open, setOpen] = useState(false);
+/** One budget as its bar, which says it all. Opens to its latest transactions and to changing it. */
+export function BudgetCard({ line, open, onToggle, onEdit, onEditCategory, onOpenTransaction }: BudgetCardProps) {
+  const [all, setAll] = useState(false);
   const month = monthRange(todayKey());
-  const { category, currency, members } = line;
+  const { category, members } = line;
   const ids = members?.map((member) => member.id) ?? [category.id];
   const { data, error, loading } = useCloudQuery(open ? `${ids.join(',')}|${month.from}` : null, async () => {
     const pages = await Promise.all(ids.map((categoryId) => listTransactions({ ...DEFAULT_FILTERS, type: 'expense', categoryId, from: month.from, to: month.to }, 0)));
@@ -37,48 +35,40 @@ export function BudgetCard({ line, monthIncomeMinor, onEdit, onEditCategory, onO
   });
   return (
     <article className={`budget-card budget-card--${line.status}${line.within ? ' budget-card--within' : ''}`} data-testid="budget-card">
-      <button type="button" className="budget-card__head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <CategoryBadge icon={category.icon} />
-        <span className="budget-card__text">
-          <span className="budget-card__name">{category.name}</span>
-          {members && <span className="budget-card__members">{members.map((member) => member.name).join(', ')}</span>}
-          {line.within && <span className="budget-card__members">Also in {line.within.name}</span>}
-          <span className="budget-card__spent">{formatMoney(line.spentMinor, currency)}</span>
-          <span className="budget-card__meta">{line.limitMinor === null ? 'spent, no limit' : `of ${formatMoney(line.limitMinor, currency)}`}</span>
-        </span>
-        <span className="budget-card__percent">{line.limitMinor === null ? '' : formatPercent(line.usedBasisPoints)}</span>
-        <ChevronDown size={18} aria-hidden="true" className={`budget-card__chevron${open ? ' is-open' : ''}`} />
+      <button type="button" className="budget-card__head" onClick={onToggle} aria-expanded={open}>
+        <BudgetBar
+          line={line}
+          end={<ChevronDown size={18} aria-hidden="true" className={`budget-card__chevron${open ? ' is-open' : ''}`} />}
+        />
       </button>
-      {line.limitMinor !== null && <ProgressBar basisPoints={line.usedBasisPoints} tone={line.status} label={`${category.name}: ${formatPercent(line.usedBasisPoints)} used`} />}
       {open && (
         <div className="budget-card__body">
-          <Facts
-            items={[
-              { label: 'Monthly limit', value: line.budget ? describeRule(line.budget.rule, currency, monthIncomeMinor) : line.limitMinor !== null ? formatMoney(line.limitMinor, currency) : 'No budget' },
-              { label: 'Spent this month', value: formatMoney(line.spentMinor, currency) },
-              line.remainingMinor !== null && { label: line.remainingMinor < 0 ? 'Over by' : 'Remaining', value: formatMoney(Math.abs(line.remainingMinor), currency), tone: line.remainingMinor < 0 ? 'expense' : undefined },
-              { label: 'Status', value: STATUS_LABEL[line.status] },
-            ]}
-          />
           {line.missingCurrencies.length > 0 && <p className="field__hint">{line.missingCurrencies.join(', ')} amounts not included (no exchange rate).</p>}
-          <div className="action-row">
-            <button type="button" className="button button--ghost button--small" onClick={onEdit} data-testid="edit-budget">
-              <Pencil size={16} aria-hidden="true" /> {members ? 'Edit group' : line.budget ? 'Edit budget' : 'Set budget'}
+          {(members || line.within) && <p className="budget-card__group">{members ? members.map((member) => member.name).join(', ') : `Also in ${line.within?.name}`}</p>}
+          <div className="budget-card__bar">
+            <h3 className="budget-card__subtitle">This month</h3>
+            {line.status === 'near' && <span className="budget-card__status">Nearly used</span>}
+            <button type="button" className="icon-button" onClick={onEdit} aria-label={`${members ? 'Edit group' : 'Edit budget'} ${category.name}`} data-testid="edit-budget">
+              <Pencil size={18} aria-hidden="true" />
             </button>
-            <button type="button" className="button button--ghost button--small" onClick={onEditCategory} data-testid="edit-category">
-              {members ? <Ungroup size={16} aria-hidden="true" /> : <Settings2 size={16} aria-hidden="true" />} {members ? 'Ungroup' : 'Edit category'}
+            <button type="button" className="icon-button" onClick={onEditCategory} aria-label={`${members ? 'Ungroup' : 'Edit category'} ${category.name}`} data-testid="edit-category">
+              {members ? <Ungroup size={18} aria-hidden="true" /> : <Settings2 size={18} aria-hidden="true" />}
             </button>
           </div>
-          <h3 className="budget-card__subtitle">This month</h3>
           {loading && <SkeletonRows rows={2} />}
           {error && <p className="inline-alert">{error}</p>}
           {data && data.items.length === 0 && <EmptyNote icon={ReceiptText} text="No spending here yet" />}
           {data && data.items.length > 0 && (
             <div className="list">
-              {data.items.map((item) => (
+              {data.items.slice(0, all ? undefined : FEW).map((item) => (
                 <TransactionRow key={item.id} item={item} onOpen={() => onOpenTransaction(item.id)} />
               ))}
             </div>
+          )}
+          {data && data.items.length > FEW && (
+            <button type="button" className="link-button card__more" onClick={() => setAll((v) => !v)} aria-expanded={all} data-testid="budget-all">
+              {all ? 'Show fewer' : `Show all ${data.items.length}`} <ChevronDown size={16} aria-hidden="true" className={`chevron${all ? ' is-open' : ''}`} />
+            </button>
           )}
         </div>
       )}

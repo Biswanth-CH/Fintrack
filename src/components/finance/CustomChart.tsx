@@ -4,21 +4,21 @@ import { buildChart, isTime, type Axis, type Measure, type ReportRow, type Repor
 import { useFinance } from '../../store/financeStore';
 import { firstDayOfWeek } from '../../utils/calendar';
 import { formatDate } from '../../utils/intl';
-import { BarChart, type ChartSeries } from '../charts/BarChart';
-import { CategoryPlot } from '../charts/CategoryPlot';
-import { ChartFrame } from '../charts/ChartFrame';
+import type { ChartSeries } from '../charts/BarChart';
+import { OpenableChart } from '../charts/OpenableChart';
+import { TimeChart } from '../charts/TimeChart';
 import { COUNT_SCALE, moneyScale } from '../charts/scale';
 import type { SearchFilters } from '../../domain/customQuery';
-import { formatPercent } from '../../domain/plans';
 import { EmptyNote } from '../EmptyNote';
+import { ReportTotals } from './ReportTotals';
 
-export const AXIS_LABEL: Record<Axis, string> = { day: 'Day', week: 'Week', month: 'Month', year: 'Year', category: 'Category', subcategory: 'Subcategory', account: 'Account', method: 'Payment', type: 'Type' };
+export const AXIS_LABEL: Record<Axis, string> = { day: 'Day', week: 'Week', month: 'Month', year: 'Year', category: 'Category', subcategory: 'Subcategory', description: 'Description', account: 'Account', method: 'Payment', type: 'Type' };
 export const MEASURE_LABEL: Record<Measure, string> = { expense: 'Expense', income: 'Income', both: 'Both', count: 'Transactions' };
 const NAME: Record<Measure, string> = { ...MEASURE_LABEL, both: 'Income and expense' };
 const SERIES: Record<'income' | 'expense' | 'count', ChartSeries> = {
-  income: { key: 'income', label: 'Income', colorVar: '--series-1', inkVar: '--series-ink-1' },
-  expense: { key: 'expense', label: 'Expense', colorVar: '--series-2', inkVar: '--series-ink-2' },
-  count: { key: 'count', label: 'Transactions', colorVar: '--series-3', inkVar: '--series-ink-3' },
+  income: { key: 'income', label: 'Income', colorVar: '--series-1' },
+  expense: { key: 'expense', label: 'Expense', colorVar: '--series-2' },
+  count: { key: 'count', label: 'Transactions', colorVar: '--series-3' },
 };
 const TIME: Record<'day' | 'week' | 'month' | 'year', { short: Intl.DateTimeFormatOptions; long: Intl.DateTimeFormatOptions }> = {
   day: { short: { day: 'numeric', month: 'short' }, long: { day: 'numeric', month: 'long', year: 'numeric' } },
@@ -54,12 +54,13 @@ export function CustomChart({ rows, shape, filters }: { rows: readonly ReportRow
       {chart.missingCurrencies.length > 0 && <p className="inline-note">{chart.missingCurrencies.join(', ')} amounts not included (no exchange rate).</p>}
       {(items ?? points).length === 0 ? (
         <EmptyNote icon={SearchX} text={empty} />
-      ) : items ? (
-        <ChartFrame title={title} hasData emptyText={empty} columns={[AXIS_LABEL[x], NAME[y], 'Share']} rows={items.map((item) => ({ key: item.key, cells: [item.label, scale.full(item.totalMinor), formatPercent(item.shareBasisPoints)] }))}>
-          <CategoryPlot kind={type === 'table' ? 'bar' : type} title={title} items={items} scale={scale} tone={y === 'income' ? 'income' : y === 'count' ? 'plain' : 'expense'} whole="the total" icons={x === 'category'} swipeHint="Swipe the chart for more" details={x === 'category' && y !== 'both' ? { filters, measure: y } : undefined} />
-        </ChartFrame>
+      ) : items && !isTime(x) && y !== 'both' ? (
+        <>
+          <ReportTotals count={rows.reduce((sum, row) => sum + (y === 'count' || row.kind === y ? row.count : 0), 0)} sums={y === 'count' ? [] : rows.filter((row) => row.kind === y)} />
+          <OpenableChart id="overview.custom" title={title} items={items} axis={x} axisLabel={AXIS_LABEL[x]} valueLabel={NAME[y]} kind={type === 'table' ? 'bar' : type} scale={scale} tone={y === 'income' ? 'income' : y === 'count' ? 'plain' : 'expense'} whole="the total" emptyText={empty} filters={filters} measure={y} />
+        </>
       ) : (
-        <BarChart kind={type === 'line' ? 'line' : 'bar'} title={title} series={y === 'both' ? [SERIES.income, SERIES.expense] : [SERIES[y]]} points={points} scale={scale} periodLabel="In total" emptyText={empty} />
+        <TimeChart id="overview.custom" shareOf={y === 'both' ? 'income' : 'total'} step={isTime(x) ? x : 'day'} sides={y === 'both' ? ['expense', 'income'] : [y]} filters={filters} kind={type === 'line' ? 'line' : 'bar'} title={title} series={y === 'both' ? [SERIES.income, SERIES.expense] : [SERIES[y]]} points={points} scale={scale} periodLabel="In total" emptyText={empty} />
       )}
     </>
   );

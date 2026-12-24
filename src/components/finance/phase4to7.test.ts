@@ -3,7 +3,27 @@ import { targetOf } from '../../pages/NotificationsPage';
 import { parseDay } from './EditCardModal';
 import type { AppNotification } from '../../types/finance';
 import { compactMoney } from '../charts/scale';
+import { formatDateRange } from './format';
+import { datesOf } from './CardDates';
 import { describeRule, parseBudgetDraft } from './BudgetModal';
+
+describe('dates of a card', () => {
+  it('writes each day with its ending', () => {
+    expect(formatDateRange('2026-12-01', '2026-12-31')).toBe('Dec 1st of 2026 - Dec 31st of 2026');
+    expect(formatDateRange(null, null)).toBe('All time');
+    expect(formatDateRange('2026-01-05', null)).toBe('From Jan 5th of 2026');
+    const endings = Array.from({ length: 31 }, (_, index) => {
+      const day = `2026-01-${String(index + 1).padStart(2, '0')}`;
+      return formatDateRange(day, day).slice(4, -8);
+    });
+    expect(endings.filter((each) => !each.endsWith('th'))).toEqual(['1st', '2nd', '3rd', '21st', '22nd', '23rd', '31st']);
+    expect(endings.slice(9, 14)).toEqual(['10th', '11th', '12th', '13th', '14th']);
+  });
+  it('says nothing for two stretches of time at once', () => {
+    expect(datesOf({})).toEqual({ from: null, to: null });
+    expect(datesOf({ date: [{ from: '2026-01-01', to: '2026-01-31' }, { from: '2026-03-01', to: '2026-03-31' }] })).toBeUndefined();
+  });
+});
 
 const note = (entityType: AppNotification['entityType'], entityId: string | null): AppNotification => ({
   id: 'n',

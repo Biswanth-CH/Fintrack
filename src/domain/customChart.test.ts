@@ -5,7 +5,7 @@ const row = (key: string | null, kind: ReportRow['kind'], totalMinor: number, pa
 
 describe('custom report as a chart', () => {
   it('asks only for what goes together', () => {
-    expect(axesFor('pie', true)).toEqual(['category', 'subcategory', 'account', 'method', 'type']);
+    expect(axesFor('pie', true)).toEqual(['category', 'subcategory', 'description', 'account', 'method', 'type']);
     expect(axesFor('bar', false)).not.toContain('subcategory');
     expect(measuresFor('month')).toContain('both');
     expect(measuresFor('category')).not.toContain('both');
@@ -25,6 +25,11 @@ describe('custom report as a chart', () => {
     expect(count).toMatchObject({ points: [{ key: '2026-01-01', values: { count: 4 } }] });
     const weeks = buildChart(rows.slice(0, 2), { type: 'bar', x: 'week', y: 'expense' }, 'INR', [], 1);
     expect(weeks.ok && weeks.points?.map((point) => point.key)).toEqual(['2025-12-29', '2026-01-05', '2026-01-12', '2026-01-19', '2026-01-26']);
+  });
+  it('adds one description up over its subcategories, and keeps the word none apart from none', () => {
+    const rows = [row('milk', 'expense', 100, { subcategoryId: 'a' }), row('milk', 'expense', 50, { subcategoryId: null }), row('none', 'expense', 30), row(null, 'expense', 20)];
+    const chart = buildChart(rows, { type: 'bar', x: 'description', y: 'expense' }, 'INR', [], 1);
+    expect(chart.ok && chart.items?.map(({ label, totalMinor }) => [label, totalMinor])).toEqual([['milk', 150], ['none', 30], ['No description', 20]]);
   });
   it('refuses more days than a chart can show', () => {
     const rows = [row('2026-01-01', 'expense', 1), row('2026-06-01', 'expense', 1)];

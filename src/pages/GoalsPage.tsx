@@ -5,6 +5,7 @@ import { ClearGoalDialog } from '../components/finance/ClearGoalDialog';
 import { ContributionModal } from '../components/finance/ContributionModal';
 import { CardHead } from '../components/finance/CardHead';
 import { GoalCard } from '../components/finance/GoalCard';
+import { CardArt } from '../components/finance/CardArt';
 import { GoalModal } from '../components/finance/GoalModal';
 import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
@@ -68,7 +69,8 @@ export function GoalsPage({ navigate, goBack }: PageProps) {
               id: 'total',
               title: 'All goals',
               content: (
-                <section ref={overviewRef} className="card summary" aria-label="All goals">
+                <section ref={overviewRef} className="card summary card--piggy" aria-label="All goals">
+                  <CardArt kind="piggy" level={overview.percentBasisPoints} />
                   <CardHead title="Saved so far" value={balance(overview.savedMinor, base)} sub={`${overview.achieved} of ${goals.length} reached`} note={`of ${formatMoney(overview.targetMinor, base)}`} />
                   {overview.missingCurrencies.length > 0 && <p className="metric__note">{overview.missingCurrencies.join(', ')} goals not in the total (no exchange rate).</p>}
                 </section>
@@ -81,8 +83,8 @@ export function GoalsPage({ navigate, goBack }: PageProps) {
                   className="swipe-row--card"
                   testId="goal-swipe"
                   actions={[
-                    ...(goal.follows ? [] : [{ label: 'Save', icon: PiggyBank, tone: 'brand' as const, onPress: () => setTarget({ id: goal.id, action: 'save' }) }]),
-                    { label: 'Edit', icon: Pencil, onPress: () => setTarget({ id: goal.id, action: 'edit' }) },
+                    ...(goal.follows ? [] : [{ label: 'Save', icon: PiggyBank, tone: 'positive' as const, onPress: () => setTarget({ id: goal.id, action: 'save' }) }]),
+                    { label: 'Edit', icon: Pencil, tone: 'brand', onPress: () => setTarget({ id: goal.id, action: 'edit' }) },
                     { label: goal.savedMinor >= goal.targetMinor ? 'Clear' : 'Delete', icon: Trash2, tone: 'danger', onPress: () => setTarget({ id: goal.id, action: 'delete' }) },
                   ]}
                 >

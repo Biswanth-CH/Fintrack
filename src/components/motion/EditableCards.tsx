@@ -223,12 +223,8 @@ export function EditableCards({ cards, editing, onReorder, onHide }: { cards: re
   };
 
   const hide = (card: EditableCard) => {
-    const node = nodes.current.get(card.id);
     setAnnouncement(`${card.title} hidden`);
-    if (!node || prefersReducedMotion() || typeof node.animate !== 'function') return onHide(card.id);
-    const leaving = node.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(0.6)', opacity: 0 }], { duration: 200, easing: EASE_MOVE, fill: 'forwards' });
-    leaving.onfinish = () => onHide(card.id);
-    return undefined;
+    onHide(card.id);
   };
 
   return (

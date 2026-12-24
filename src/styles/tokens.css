@@ -1,4 +1,4 @@
-/* FinTrack design tokens: tinted Liquid Glass. Every surface carries some of the accent colour.
+/* FinTrack design tokens: plain cards with a touch of the accent colour, on a page that has a breath of it in one corner.
    <html data-color-scheme="light|dark"> is set before first paint (index.html) and by services/theme.ts.
    utils/themeColor.ts checks the accent against the same tinted surfaces: change both together. */
 
@@ -57,6 +57,17 @@
   --radius-xl: 28px;
   --radius-md: calc(var(--radius-lg) - var(--pad-card));
   --radius-in-sheet: calc(var(--radius-xl) - var(--pad-sheet));
+  /* The only text sizes (labels inside charts and the tab bar may be smaller). A line of detail, a note at the
+     right of a title, a title and a figure each always have the same one. */
+  --text-tiny: 0.72rem;
+  --text-small: 0.8rem;
+  --text-detail: 0.86rem;
+  --text-body: 0.92rem;
+  --text-title: 1rem;
+  --text-amount: 1.2rem;
+  --text-large: 1.5rem;
+  --text-huge: 1.8rem;
+
   /* A small floating list and its options. */
   --radius-menu: 16px;
   --radius-option: calc(var(--radius-menu) - var(--pad-menu));
@@ -76,6 +87,8 @@
   --duration: 200ms;
   --move: 280ms;
   --slow: 300ms;
+  /* A swiped row settles with some weight, slower than the rest (see SWIPE in utils/motion.ts). */
+  --swipe-settle: 480ms;
   /* Between one item of a list and the next. */
   --stagger: 30ms;
   --ease: cubic-bezier(0.25, 0.9, 0.3, 1);
@@ -87,10 +100,14 @@
      indicator lies on the bar's own lower edge (--nav-lift keeps the labels above it), not in a strip below it. */
   --nav-height: 64px;
   --nav-gap: clamp(8px, env(safe-area-inset-bottom), 12px);
+  --nav-add: 54px;
   --nav-lift: min(4px, env(safe-area-inset-bottom));
   --nav-space: calc(var(--nav-height) + var(--nav-gap));
   --footer-height: 60px;
   --content-max: 640px;
+
+  /* Between rows: a faint line that fades out to both sides. For border-image, over a 1px border. */
+  --line: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-border) 78%, transparent) 30% 70%, transparent) 1;
 }
 
 @supports (transition-timing-function: linear(0, 1)) {
@@ -105,17 +122,17 @@
 :root,
 html[data-color-scheme='dark'] {
   color-scheme: dark;
-  --color-brand: #34d399;
-  --color-brand-rgb: 52, 211, 153;
-  /* The two tones of the Home cards: cardTones() in utils/themeColor.ts, which sets them for other accents. */
-  --color-tone-rgb: 36, 166, 118;
-  --color-second-rgb: 52, 123, 211;
-  --color-brand-hover: #5ee3b0;
-  --color-brand-ink: #04140d;
+  /* Sky, the default theme: what accentStylesheet() in utils/themeColor.ts makes of it (checked by its test). */
+  --color-brand: #b3daf8;
+  --color-brand-rgb: 179, 218, 248;
+  /* The touch of colour on every card: cardTone() in utils/themeColor.ts, which sets it for other accents. */
+  --color-tone-rgb: 58, 159, 237;
+  --color-brand-hover: #d8ecfb;
+  --color-brand-ink: #0b0d10;
 
-  --color-bg: #080d10;
-  --color-surface-solid: #182126;
-  --color-surface-raised-solid: #202b31;
+  --color-bg: #07090c;
+  --color-surface-solid: #1a1c21;
+  --color-surface-raised-solid: #22252b;
   --color-surface: var(--color-surface-solid);
   /* Page, cards, bars that float over them, sheets and menus. */
   --elev-0: var(--color-bg);
@@ -143,12 +160,14 @@ html[data-color-scheme='dark'] {
   --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.16), 0 4px 8px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.14), 0 4px 8px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.36), 0 8px 20px rgba(0, 0, 0, 0.26), 0 1px 4px rgba(0, 0, 0, 0.36);
+  /* The edge of a card: hardly there. Its surface and shadow set it apart from the page. */
+  --card-edge: rgba(255, 255, 255, 0.035);
+  --card-rim: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --lg-rim: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
   --lg-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 42%);
-  --tint-strength: 0.12;
-  --tone-strength: 0.2;
-  --glow-strength: 0.34;
-  --nav-fill: #1c262c;
+  --tone-strength: 0.15;
+  --page-tone: 0.12;
+  --nav-fill: #1e2126;
   --nav-shadow: 0 0 32px rgba(0, 0, 0, 0.36), 0 8px 20px rgba(0, 0, 0, 0.36), 0 1px 4px rgba(0, 0, 0, 0.4);
   --skeleton-base: rgba(255, 255, 255, 0.07);
   --skeleton-shine: rgba(255, 255, 255, 0.14);
@@ -175,24 +194,21 @@ html[data-color-scheme='dark'] {
   --slice-6: #0aac23;
   --slice-7: #9887ef;
   --slice-8: #eb6263;
-  --series-ink-1: #04140d;
-  --series-ink-2: #ffffff;
-  --series-ink-3: var(--color-brand-ink);
   --chart-grid: rgba(255, 255, 255, 0.09);
+  --row-rgb: 255, 255, 255;
 }
 
 /* ---------- Light ---------- */
 html[data-color-scheme='light'] {
   color-scheme: light;
-  --color-brand: #0a7550;
-  --color-brand-rgb: 10, 117, 80;
-  --color-tone-rgb: 11, 126, 86;
-  --color-second-rgb: 18, 101, 211;
-  --color-brand-hover: #085f41;
+  --color-brand: #0f65a7;
+  --color-brand-rgb: 15, 101, 167;
+  --color-tone-rgb: 17, 112, 186;
+  --color-brand-hover: #0c548b;
   --color-brand-ink: #ffffff;
 
-  --color-bg: #e6eff0;
-  --color-surface-solid: #fbfefd;
+  --color-bg: #eceff3;
+  --color-surface-solid: #ffffff;
   --color-surface-raised-solid: #ffffff;
   --color-surface: var(--color-surface-solid);
   --color-surface-raised: rgba(15, 23, 42, 0.06);
@@ -212,15 +228,16 @@ html[data-color-scheme='light'] {
   --color-danger-soft: rgba(198, 47, 64, 0.1);
   --color-success-soft: rgba(11, 125, 85, 0.1);
 
-  --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.06), 0 4px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.1);
+  --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.08), 0 4px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.08);
   --shadow-raised: 0 4px 16px rgba(15, 23, 42, 0.08), 0 4px 8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.16);
   --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.14), 0 8px 20px rgba(15, 23, 42, 0.1), 0 1px 4px rgba(15, 23, 42, 0.12);
+  --card-edge: rgba(15, 23, 42, 0.035);
+  --card-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95);
   --lg-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(15, 23, 42, 0.03);
   --lg-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.75), transparent 42%);
-  --tint-strength: 0.1;
-  --tone-strength: 0.13;
-  --glow-strength: 0.24;
-  --nav-fill: #f6fbfa;
+  --tone-strength: 0.1;
+  --page-tone: 0.1;
+  --nav-fill: #ffffff;
   --nav-shadow: 0 0 24px rgba(15, 23, 42, 0.08), 0 8px 20px rgba(15, 23, 42, 0.1), 0 1px 4px rgba(15, 23, 42, 0.14);
   --skeleton-base: rgba(15, 23, 42, 0.07);
   --skeleton-shine: rgba(15, 23, 42, 0.12);
@@ -245,40 +262,30 @@ html[data-color-scheme='light'] {
   --slice-6: #008a17;
   --slice-7: #6a4ce2;
   --slice-8: #ec4647;
-  --series-ink-1: #04140d;
-  --series-ink-2: #ffffff;
-  --series-ink-3: var(--color-brand-ink);
   --chart-grid: rgba(15, 23, 42, 0.09);
+  --row-rgb: 15, 23, 42;
 }
 
 @supports (background: color-mix(in srgb, red 10%, transparent)) {
   :root,
   html[data-color-scheme='dark'] {
-    --color-bg: color-mix(in srgb, rgb(var(--color-brand-rgb)) 5%, #06080c);
-    --color-surface-solid: color-mix(in srgb, rgb(var(--color-brand-rgb)) 6%, #1a1f28);
-    --color-surface-raised-solid: color-mix(in srgb, rgb(var(--color-brand-rgb)) 7%, #232a34);
-    --nav-fill: color-mix(in srgb, rgb(var(--color-brand-rgb)) 7%, #1e242e);
+    --color-surface-raised-solid: color-mix(in srgb, rgb(var(--color-brand-rgb)) 7%, #22252b);
+    --nav-fill: color-mix(in srgb, rgb(var(--color-brand-rgb)) 7%, #1e2126);
   }
 
   html[data-color-scheme='light'] {
-    --color-bg: color-mix(in srgb, rgb(var(--color-brand-rgb)) 7%, #f2f5fa);
-    --color-surface-solid: color-mix(in srgb, rgb(var(--color-brand-rgb)) 2%, #ffffff);
     --color-surface-raised-solid: color-mix(in srgb, rgb(var(--color-brand-rgb)) 2%, #ffffff);
     --nav-fill: color-mix(in srgb, rgb(var(--color-brand-rgb)) 5%, #ffffff);
   }
 }
 
-/* Filled glass: the accent, lit from above. Computed here, so a card can redefine --color-brand inside itself. */
+/* Computed here, so it follows the chosen colour. */
 :root {
-  --hero-fill: var(--color-brand);
-  --hero-ink: var(--color-brand-ink);
-  --tint-rgb: var(--color-brand-rgb);
+  --page-glow: radial-gradient(130% 75% at 100% 0%, rgba(var(--color-tone-rgb), var(--page-tone)), rgba(var(--color-tone-rgb), calc(var(--page-tone) * 0.45)) 40%, rgba(var(--color-tone-rgb), 0));
 }
 
-@supports (background: color-mix(in srgb, red 10%, transparent)) {
-  :root {
-    --hero-fill:
-      radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, #ffffff 26%, transparent), transparent 60%),
-      linear-gradient(135deg, var(--color-brand), color-mix(in srgb, var(--color-brand) 74%, #1f8fff));
-  }
+/* The Add button: Sky itself, under dark text. Other accents set their own. */
+:root {
+  --hero-fill: linear-gradient(135deg, #cae5fa, #b3daf8);
+  --hero-ink: #0b0d10;
 }

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { SwipeHint } from '../SwipeHint';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { AccountWithBalance } from '../../domain/ledger';
 import { NO_ACCOUNT_STYLE } from '../../domain/uiPreferences';
@@ -7,7 +6,8 @@ import { useCards } from '../../hooks/useCards';
 import { useUiPreferences } from '../../store/uiPreferencesStore';
 import { useBalanceText } from '../../hooks/useBalanceText';
 import { prefersReducedMotion } from '../../utils/motion';
-import { BankCardFace, accountColor, cardClass, cardVars } from './BankCard';
+import { Modal } from '../Modal';
+import { BankCardFace, MiniCard, accountColor, cardClass, cardVars } from './BankCard';
 
 interface AccountCarouselProps {
   accounts: readonly AccountWithBalance[];
@@ -28,6 +28,7 @@ export function AccountCarousel({ accounts, selectedId, onSelect, labelledBy, no
   const swiped = useRef(false);
   const timer = useRef(0);
   const placed = useRef(false);
+  const [listed, setListed] = useState(false);
   const { balance } = useBalanceText();
   const looks = useUiPreferences((p) => p.accountStyles);
   const creditCards = useCards(true);
@@ -57,12 +58,13 @@ export function AccountCarousel({ accounts, selectedId, onSelect, labelledBy, no
     }, 140);
   };
 
+  const valueOf = (account: AccountWithBalance) => balance(account.kind === 'credit_card' ? (available.get(account.id) ?? 0) : account.balanceMinor, account.currency);
   const none = !selectedId;
   return (
     <>
     <div
       ref={track}
-      className="carousel"
+      className={`carousel${accounts.length === 1 && !noneLabel ? ' carousel--single' : ''}`}
       role="radiogroup"
       aria-labelledby={labelledBy}
       data-gesture=""
@@ -72,6 +74,12 @@ export function AccountCarousel({ accounts, selectedId, onSelect, labelledBy, no
         swiped.current = true;
       }}
     >
+      {/* In the room before the first card: every account in a list, for when there are many to swipe past. */}
+      {accounts.length > 1 && (
+        <button type="button" className="carousel__all" onClick={() => setListed(true)} aria-label="Choose from a list" data-testid="account-list">
+          <span>Choose</span>
+        </button>
+      )}
       {noneLabel && (
         <button type="button" role="radio" aria-checked={none} data-card="" className={`bank-card bank-card--none${none ? ' is-selected' : ''}`} onClick={() => onSelect('')} data-testid="account-none">
           <span className="bank-card__row">
@@ -100,12 +108,34 @@ export function AccountCarousel({ accounts, selectedId, onSelect, labelledBy, no
             onClick={() => onSelect(account.id)}
             data-testid="account-option"
           >
-            <BankCardFace account={account} look={look} picked={selected} label={isCard ? 'Available credit' : 'Balance'} value={balance(isCard ? (available.get(account.id) ?? 0) : account.balanceMinor, account.currency)} />
+            <BankCardFace account={account} look={look} picked={selected} label={isCard ? 'Available credit' : 'Balance'} value={valueOf(account)} />
           </button>
         );
       })}
     </div>
-    {accounts.length + (noneLabel ? 1 : 0) > 1 && <SwipeHint>Swipe to choose an account</SwipeHint>}
+    <Modal isOpen={listed} onClose={() => setListed(false)} title="Account">
+      <div className="account-choices" role="radiogroup" aria-label="Account">
+        {accounts.map((account) => (
+          <button
+            key={account.id}
+            type="button"
+            role="radio"
+            aria-checked={account.id === selectedId}
+            className="account-choice"
+            onClick={() => {
+              onSelect(account.id);
+              setListed(false);
+            }}
+            data-testid="account-choice"
+          >
+            <MiniCard account={account} />
+            <span className="account-choice__name">{account.name}</span>
+            <span className="account-choice__value">{valueOf(account)}</span>
+            <span className="account-choice__mark">{account.id === selectedId && <Check size={18} aria-hidden="true" />}</span>
+          </button>
+        ))}
+      </div>
+    </Modal>
     </>
   );
 }

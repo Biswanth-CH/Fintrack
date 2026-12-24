@@ -5,6 +5,8 @@ import { showToast } from '../../store/toastStore';
 import { updateUiPreferences, useUiPreferences } from '../../store/uiPreferencesStore';
 import { refuse } from '../../utils/shake';
 import { Modal } from '../Modal';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 interface SaveReportModalProps {
   isOpen: boolean;
@@ -21,6 +23,7 @@ export function SaveReportModal({ isOpen, onClose, setup, current, onSaved }: Sa
   const reports = useUiPreferences((p) => p.savedReports);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ name }, () => setError(null));
   const fid = useId();
   useEffect(() => {
     if (!isOpen) return;
@@ -32,9 +35,9 @@ export function SaveReportModal({ isOpen, onClose, setup, current, onSaved }: Sa
   const save = (id: string) => {
     const trimmed = name.trim();
     if (!trimmed) return setError(refuse('Give it a name.'));
-    if (reports.some((each) => each.id !== id && each.name.toLowerCase() === trimmed.toLowerCase())) return setError(refuse('Another report has this name.'));
+    if (reports.some((each) => each.id !== id && each.name.toLowerCase() === trimmed.toLowerCase())) return setError(refuse('Another filter has this name.'));
     const next = withSavedReport(reports, { id, name: trimmed, ...setup });
-    if (!next) return setError(refuse('No room for another report. Delete one first.'));
+    if (!next) return setError(refuse('No room for another filter. Delete one first.'));
     updateUiPreferences(() => ({ savedReports: next }));
     showToast(`${trimmed} saved`);
     onSaved(id);
@@ -53,7 +56,7 @@ export function SaveReportModal({ isOpen, onClose, setup, current, onSaved }: Sa
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={current ? 'Edit report' : 'Save report'} placement="top">
+    <Modal isOpen={isOpen} onClose={onClose} title={current ? 'Edit filter' : 'Save filter'} placement="top">
       <form
         className="form"
         onSubmit={(event) => {
@@ -64,13 +67,13 @@ export function SaveReportModal({ isOpen, onClose, setup, current, onSaved }: Sa
       >
         <div className="field">
           <label htmlFor={`${fid}-name`} className="field__label">
-            Name
+            Name<Req />
           </label>
           <input id={`${fid}-name`} className="field__input" maxLength={MAX_REPORT_NAME} value={name} onChange={(event) => setName(event.target.value)} data-autofocus data-testid="report-name" />
         </div>
         {current && (
           <button type="button" className="link-button" onClick={() => save(newId())} data-testid="save-report-new">
-            Save as a new report
+            Save as a new filter
           </button>
         )}
         {error && (

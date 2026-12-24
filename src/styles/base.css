@@ -17,17 +17,22 @@ body {
   margin: 0;
   min-height: 100dvh;
   font-family: var(--font-sans);
-  font-size: 1rem;
+  font-size: var(--text-title);
   line-height: 1.4;
   color: var(--color-text);
-  /* Still pools of the accent for the glass to sit on. */
-  background:
-    radial-gradient(70vmax 46vmax at 105% -8%, rgba(var(--color-brand-rgb), var(--glow-strength)), transparent 70%),
-    radial-gradient(60vmax 50vmax at -25% 60%, rgba(var(--color-brand-rgb), calc(var(--glow-strength) * 0.4)), transparent 70%),
-    var(--color-bg);
-  background-attachment: fixed;
   font-variant-numeric: tabular-nums;
   overflow-x: hidden;
+}
+
+/* The page: dark or light, with a breath of the chosen colour that fades out from the top right corner. Fixed, on a layer of
+   its own, so it stays put and is never painted again while something scrolls. Cards still stand clear of it. */
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--page-glow);
+  content: '';
+  pointer-events: none;
 }
 
 button,
@@ -86,7 +91,7 @@ code {
 .page-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: var(--text-large);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -108,7 +113,7 @@ code {
 .top-bar__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.6rem;
+  font-size: var(--text-large);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -133,7 +138,7 @@ code {
   border-radius: var(--radius-full);
   background: var(--color-expense);
   color: #fff;
-  font-size: 0.7rem;
+  font-size: var(--text-tiny);
   font-weight: 700;
   line-height: 18px;
   text-align: center;
@@ -171,37 +176,21 @@ code {
 }
 
 /* ---------- Cards ---------- */
-/* Tinted glass: a solid base (rows slide over it), the card's own tint from the top corner, light on the rim. */
+/* A plain solid base (rows slide over it) with a touch of the chosen colour that fades from the top corner. */
 .card,
 .goal-card,
 .card-tile {
   padding: var(--pad-card);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--card-edge);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface-solid);
-  background-image: linear-gradient(150deg, rgba(var(--tint-rgb), calc(var(--tint-strength) * 1.5)), rgba(var(--tint-rgb), calc(var(--tint-strength) * 0.35)) 55%), var(--lg-sheen);
-  box-shadow: var(--lg-rim), var(--shadow-card);
-}
-
-
-/* Home cards alternate between the accent and its partner, as a soft tint. Total balance stays plain. */
-.card.tone {
-  --tone-rgb: var(--color-tone-rgb);
-  border-color: rgba(var(--tone-rgb), 0.24);
-  background-image: linear-gradient(150deg, rgba(var(--tone-rgb), var(--tone-strength)), rgba(var(--tone-rgb), calc(var(--tone-strength) * 0.65))), var(--lg-sheen);
-}
-
-.card.tone--second {
-  --tone-rgb: var(--color-second-rgb);
-}
-
-.card.card--quiet {
-  background-image: var(--lg-sheen);
+  background-image: linear-gradient(150deg, rgba(var(--color-tone-rgb), var(--tone-strength)), rgba(var(--color-tone-rgb), calc(var(--tone-strength) * 0.2)) 60%);
+  box-shadow: var(--card-rim), var(--shadow-card);
 }
 
 .card__title {
   margin: 0 0 var(--space-2);
-  font-size: 1rem;
+  font-size: var(--text-title);
   font-weight: 650;
 }
 
@@ -226,7 +215,7 @@ code {
   padding: 0 var(--space-5);
   border: 1px solid transparent;
   border-radius: var(--radius-full);
-  font-size: 0.95rem;
+  font-size: var(--text-body);
   font-weight: 650;
   transition: background-color var(--duration) var(--ease), opacity var(--duration) var(--ease);
 }
@@ -357,7 +346,7 @@ code {
 }
 
 .field__label {
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
   font-weight: 600;
   color: var(--color-text-muted);
 }
@@ -402,18 +391,33 @@ code {
 }
 
 .field__hint {
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   color: var(--color-text-subtle);
 }
 
+/* What is wrong: only small red words, right below what they are about. */
 .field__error,
 .inline-alert {
   margin: 0;
-  padding: 4px var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-danger-soft);
   color: var(--color-danger);
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
+  line-height: 1.35;
+}
+
+.field__error {
+  font-size: var(--text-small);
+}
+
+.req {
+  margin-left: 1px;
+  font-size: 0.8em;
+}
+
+.field__optional {
+  margin-left: 4px;
+  color: var(--color-text-subtle);
+  font-size: var(--text-small);
+  font-weight: 500;
 }
 
 .inline-success {
@@ -424,7 +428,7 @@ code {
   border-radius: var(--radius-md);
   background: var(--color-success-soft);
   color: var(--color-income);
-  font-size: 0.875rem;
+  font-size: var(--text-detail);
 }
 
 /* ---------- Segmented control (theme) ---------- */
@@ -472,7 +476,7 @@ code {
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-full);
-  font-size: 0.92rem;
+  font-size: var(--text-body);
   background: transparent;
   color: var(--color-text-muted);
   font-weight: 600;
@@ -505,7 +509,7 @@ code {
 
 .profile-card__name {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--text-amount);
   font-weight: 700;
 }
 
@@ -519,7 +523,7 @@ code {
 }
 
 .profile-card__meta {
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   color: var(--color-text-subtle);
 }
 
@@ -537,6 +541,7 @@ code {
   padding: 4px 0;
   border: 0;
   border-bottom: 1px solid var(--color-border);
+  border-image: var(--line);
   background: none;
   text-align: left;
 }
@@ -577,7 +582,7 @@ code {
 
 .empty-state__title {
   margin: var(--space-2) 0 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-title);
 }
 
 .empty-state__message {
@@ -604,7 +609,7 @@ code {
 .empty-note__text {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 
 .empty-note--row {
@@ -654,7 +659,7 @@ code {
 .brand__name {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.75rem;
+  font-size: var(--text-huge);
   font-weight: 800;
   letter-spacing: -0.03em;
 }
@@ -670,7 +675,7 @@ code {
 
 .auth-card__title {
   margin: 0 0 var(--space-3);
-  font-size: 1.25rem;
+  font-size: var(--text-amount);
 }
 
 .auth-tabs {
@@ -708,7 +713,7 @@ code {
 .auth-google__or {
   margin: var(--space-3) 0;
   color: var(--color-text-subtle);
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
   text-align: center;
 }
 
@@ -721,7 +726,7 @@ code {
 .auth-page__privacy {
   margin: 0;
   color: var(--color-text-subtle);
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   text-align: center;
 }
 
@@ -743,7 +748,7 @@ code {
   padding: calc(env(safe-area-inset-top) + 4px) var(--space-4) 4px;
   background: var(--color-surface-raised-solid);
   border-bottom: 1px solid var(--color-border);
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   color: var(--color-text-muted);
 }
 
@@ -852,13 +857,13 @@ code {
 .modal__title {
   margin: 0 0 var(--space-2);
   padding-right: 40px;
-  font-size: 1.15rem;
+  font-size: var(--text-amount);
 }
 
 .modal__description {
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
-  font-size: 0.92rem;
+  font-size: var(--text-body);
 }
 
 .modal__actions {
@@ -890,7 +895,7 @@ code {
   gap: var(--space-2);
   padding: 8px 16px;
   border: 1px solid var(--color-border-strong);
-  font-size: 0.875rem;
+  font-size: var(--text-detail);
   font-weight: 600;
 }
 

@@ -31,7 +31,7 @@ export interface UserProfile {
   avatarPath: string | null;
   baseCurrency: CurrencyCode;
   themePreference: ThemePreference;
-  /** Custom accent colour (#RRGGBB) or null for FinTrack green (Phase 9). */
+  /** Custom accent colour (#RRGGBB) or null where none was chosen (Sky). */
   accentColor: string | null;
   joinedAt: Timestamp;
   version: number;

@@ -17,6 +17,7 @@
   gap: 0 var(--space-4);
   padding: 8px 0;
   border-top: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .facts__row:first-child {
@@ -29,7 +30,7 @@
 
 .facts__label {
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 
 /* Two or three short figures side by side instead of a line each. */
@@ -46,17 +47,17 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
-  gap: 1px;
+  gap: 4px;
   padding: 0;
   border: 0;
 }
 
 .facts--row .facts__label {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 
 .facts--row .facts__value {
-  font-size: 0.95rem;
+  font-size: var(--text-body);
   text-align: left;
 }
 
@@ -69,7 +70,7 @@
 }
 
 .facts__row--strong .facts__value {
-  font-size: 1.25rem;
+  font-size: var(--text-amount);
   font-weight: 700;
 }
 
@@ -98,43 +99,17 @@
 
 .tx-row__meta--quiet {
   color: var(--color-text-subtle);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 
 .account-row__balance {
-  font-size: 1rem;
+  font-size: var(--text-title);
 }
 
 .account-row__unit {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-weight: 500;
-}
-
-.notification__body {
-  padding-right: var(--space-4);
-}
-
-.list--swipe .notification {
-  display: block;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.list--swipe .notification:last-child {
-  border-bottom: 0;
-}
-
-.list--swipe .notification .swipe-row {
-  border-bottom: 0;
-}
-
-.list--swipe .notification__body {
-  width: 100%;
-  padding-left: calc(var(--space-4) + 12px);
-}
-
-.list--swipe .notification__dot {
-  left: var(--space-4);
 }
 
 .list--swipe .list__day {
@@ -144,6 +119,7 @@
 
 .list--swipe .list__group:not(:last-child) .swipe-row {
   border-bottom: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 /* Long lists: rows off screen are not laid out or painted until they come near. */
@@ -165,7 +141,7 @@
 
 .group__title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-title);
   font-weight: 650;
 }
 
@@ -255,7 +231,7 @@ body:has(.form-footer) .toast-region {
 
 .first-account__title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-title);
   font-weight: 650;
 }
 
@@ -335,12 +311,35 @@ body:has(.form-footer) .toast-region {
   width: 100%;
 }
 
-.is-half .summary {
-  padding: var(--space-4) var(--space-3);
+/* Cards side by side read alike: a quiet label, the figure that leads, and a line of detail. */
+.is-half .summary,
+.metric-grid .metric {
+  gap: var(--space-2);
+  padding: var(--pad-card);
 }
 
-.is-half .summary__value {
-  font-size: clamp(1rem, 4.6vw, 1.25rem);
+.is-half .card-head,
+.metric-grid .card-head {
+  column-gap: var(--space-1);
+}
+
+.is-half .card-head__title,
+.metric-grid .card-head__title {
+  color: var(--color-text-muted);
+  font-size: var(--text-detail);
+  font-weight: 600;
+}
+
+.is-half .summary__value,
+.metric-grid .metric__value {
+  font-size: clamp(0.92rem, 4.4vw, var(--text-amount));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.is-half .summary__meta {
+  font-size: var(--text-small);
 }
 
 .is-half .summary__split {
@@ -352,12 +351,11 @@ body:has(.form-footer) .toast-region {
 .swipe-row--stacked .swipe-row__actions {
   flex-direction: column;
   align-items: stretch;
-  justify-content: center;
 }
 
 .swipe-row--stacked .swipe-row__action {
   flex-direction: row;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .install-steps {
@@ -371,7 +369,7 @@ body:has(.form-footer) .toast-region {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--space-2);
 }
 
 .summary .card__header {
@@ -393,7 +391,7 @@ body:has(.form-footer) .toast-region {
 .summary__value {
   overflow-wrap: anywhere;
   font-family: var(--font-display);
-  font-size: 1.6rem;
+  font-size: var(--text-large);
   font-weight: 720;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -403,12 +401,12 @@ body:has(.form-footer) .toast-region {
 .summary__meta,
 .metric__sub {
   color: var(--color-text-muted);
-  font-size: 0.86rem;
+  font-size: var(--text-detail);
 }
 
 .metric__sub {
   color: var(--color-text-subtle);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 
 .summary__split {
@@ -440,7 +438,7 @@ body:has(.form-footer) .toast-region {
 .balance-summary__count {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-detail);
 }
 
 .edit-bar {
@@ -461,7 +459,7 @@ body:has(.form-footer) .toast-region {
 .edit-bar__text {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
 }
 
 .edit-bar__done {
@@ -495,21 +493,54 @@ body:has(.form-footer) .toast-region {
   grid-area: 1 / 1;
 }
 
+.ring > svg {
+  overflow: visible;
+}
+
 .ring__track {
-  stroke: var(--color-border-strong);
+  stroke: color-mix(in srgb, #000000 16%, transparent);
+}
+
+.ring__groove {
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 1px;
 }
 
 .ring__fill {
   stroke: var(--series-3);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.32));
+}
+
+.ring__shine {
+  stroke: rgba(255, 255, 255, 0.26);
+  stroke-width: 1.25px;
+}
+
+.ring__fill,
+.ring__shine {
   animation: ring-fill 300ms var(--ease);
 }
 
+.ring__pin {
+  fill: #e8283c;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45));
+  animation: ring-pin 200ms 200ms var(--ease) backwards;
+}
+
+.ring__pin-light {
+  fill: rgba(255, 255, 255, 0.7);
+}
+
 .ring--ok .ring__fill {
-  stroke: var(--color-brand);
+  stroke: color-mix(in srgb, var(--color-brand) 78%, rgb(var(--color-tone-rgb)));
 }
 
 .ring--near .ring__fill {
   stroke: var(--color-warning);
+}
+
+html[data-color-scheme='light'] .ring--near .ring__fill {
+  stroke: #d8952a;
 }
 
 .ring--over .ring__fill {
@@ -518,18 +549,22 @@ body:has(.form-footer) .toast-region {
 
 .ring__value {
   grid-area: 1 / 1;
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
 .ring[style*='128px'] .ring__value,
 .ring[style*='136px'] .ring__value {
-  font-size: 1.5rem;
+  font-size: var(--text-large);
 }
 
 @keyframes ring-fill {
-  from { stroke-dashoffset: var(--ring-length); }
+  from { stroke-dashoffset: 100; }
+}
+
+@keyframes ring-pin {
+  from { opacity: 0; }
 }
 
 .ring-hero {
@@ -540,38 +575,14 @@ body:has(.form-footer) .toast-region {
   gap: var(--space-4) var(--space-6);
 }
 
+.ring-hero .facts__row:first-child {
+  padding-top: 0;
+}
+
 .ring-hero .facts {
   min-width: 200px;
   flex: 1;
   margin: 0;
-}
-
-.ring-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: var(--space-5) var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ring-grid__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  text-align: center;
-}
-
-.ring-grid__name {
-  margin-top: var(--space-2);
-  font-weight: 600;
-}
-
-.ring-grid__meta {
-  color: var(--color-text-muted);
-  font-size: 0.82rem;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Goals, cards, budgets ---------- */
@@ -597,14 +608,14 @@ body:has(.form-footer) .toast-region {
 
 .goal-card__value {
   font-family: var(--font-display);
-  font-size: 1.1rem;
+  font-size: var(--text-amount);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
 .goal-card__meta {
   font-family: var(--font-body, inherit);
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
   font-weight: 400;
 }
 
@@ -614,7 +625,7 @@ body:has(.form-footer) .toast-region {
 }
 
 .card-tile__name {
-  font-size: 1.05rem;
+  font-size: var(--text-title);
 }
 
 .swipe-row--card {
@@ -628,6 +639,33 @@ body:has(.form-footer) .toast-region {
   border-radius: var(--radius-lg);
 }
 
+/* The actions are as tall as the paper, without its clip and the sheets below. */
+.swipe-row--card:has(.card--pad) .swipe-row__actions {
+  top: 9px;
+  bottom: 13px;
+}
+
+.swipe-row--card:has(.card--month) .swipe-row__actions {
+  top: 7px;
+  bottom: 5px;
+}
+
+/* As tall as the body of the bank, and on under its round side and snout. */
+.swipe-row--card:has(.card--piggy) {
+  --under: 56px;
+}
+
+.swipe-row--card:has(.card--piggy) .swipe-row__actions {
+  top: 11px;
+  bottom: 8px;
+}
+
+/* Paper has small corners. */
+.swipe-row--card:has(.card--pad),
+.swipe-row--card:has(.card--pad) .swipe-row__surface {
+  border-radius: 10px;
+}
+
 .swipe-row--card .goal-card:hover,
 .swipe-row--card .card-tile:hover {
   transform: none;
@@ -635,9 +673,10 @@ body:has(.form-footer) .toast-region {
 
 .swipe-row--card .goal-card,
 .swipe-row--card .card-tile {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--card-edge);
 }
 
+.account-hero .piggy,
 .account-hero .ring {
   align-self: center;
 }
@@ -657,23 +696,13 @@ body:has(.form-footer) .toast-region {
 
 .budget-overview__value {
   overflow-wrap: anywhere;
-  font-size: 1.15rem;
+  font-size: var(--text-amount);
 }
 
 .budget-card {
   gap: var(--space-3);
   padding-top: var(--space-4);
   padding-bottom: var(--space-4);
-}
-
-.budget-card__text {
-  gap: 0;
-}
-
-.budget-card__spent {
-  font-size: 1.05rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
 }
 
 .plan-row__inputs {
@@ -687,6 +716,7 @@ body:has(.form-footer) .toast-region {
 /* ---------- Switches ---------- */
 .account-manage {
   border-bottom: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .account-manage:last-child,
@@ -703,7 +733,7 @@ body:has(.form-footer) .toast-region {
   padding-top: 0;
   padding-bottom: var(--space-2);
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   cursor: pointer;
 }
 
@@ -824,7 +854,7 @@ html[data-motion='off'] .switch.is-pressed::before {
 
 .category-tile {
   padding: var(--space-2) 4px;
-  font-size: 0.74rem;
+  font-size: var(--text-tiny);
 }
 
 .category-tile > span:last-child {
@@ -845,6 +875,7 @@ html[data-motion='off'] .switch.is-pressed::before {
   align-items: center;
   border: 0;
   border-bottom: 1px solid var(--color-border);
+  border-image: var(--line);
   border-radius: 0;
 }
 
@@ -917,7 +948,7 @@ html[data-motion='off'] .switch.is-pressed::before {
 
 .choice__hint {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-detail);
 }
 
 /* A long dialog keeps its buttons in reach. */
@@ -956,7 +987,7 @@ html[data-motion='off'] .switch.is-pressed::before {
   margin: 0;
   overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1084,7 +1115,7 @@ html[data-motion='off'] .switch.is-pressed::before {
 }
 
 .metric__note {
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 
 .metric__note--good {
@@ -1113,11 +1144,12 @@ html[data-motion='off'] .switch.is-pressed::before {
 .months__item + .months__item {
   padding-top: var(--space-5);
   border-top: 1px solid var(--color-border-strong);
+  border-image: var(--line);
 }
 
 .months__name {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--text-body);
 }
 
 .months .trend {
@@ -1131,12 +1163,14 @@ html[data-motion='off'] .switch.is-pressed::before {
   }
 
   .summary__value {
-    font-size: 1.5rem;
+    font-size: var(--text-large);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ring__fill,
+  .ring__shine,
+  .ring__pin,
   .suggest__list {
     animation: none;
   }
@@ -1177,6 +1211,7 @@ html[data-motion='off'] .switch.is-pressed::before {
     padding-left: 0;
   }
 
+  .auth-card .segmented__option > svg,
   .tx-form .segmented__option > svg {
     display: none;
   }
@@ -1204,6 +1239,7 @@ label.settings-row {
   margin-top: var(--space-4);
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .profile-overview .facts--row {
@@ -1217,7 +1253,7 @@ label.settings-row {
   }
 
   .profile-overview .facts--row .facts__value {
-    font-size: 0.88rem;
+    font-size: var(--text-detail);
     letter-spacing: -0.02em;
     overflow-wrap: normal;
   }
@@ -1273,6 +1309,45 @@ label.settings-row {
   margin-top: var(--space-4);
 }
 
+.custom-report__tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+/* What was there stays while the next answer is on its way. */
+.custom-report__chart,
+.custom-table {
+  transition: opacity 200ms var(--ease);
+}
+
+.custom-report__chart[aria-busy='true'],
+.custom-table[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.report-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-4) 0 var(--space-3);
+}
+
+.custom-report__chart > .report-totals {
+  margin-top: 0;
+}
+
+.report-totals dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.report-totals dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
 .custom-report__chart {
   margin-top: var(--space-4);
 }
@@ -1302,7 +1377,7 @@ label.settings-row {
   min-height: 24px;
   margin-right: 36px;
   padding: 0;
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 
 .custom-filter__mode::after {
@@ -1333,8 +1408,13 @@ label.settings-row {
   color: var(--color-text-muted);
 }
 
+.custom-table__actions .picker {
+  flex: none;
+}
+
 .custom-table__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -1359,8 +1439,9 @@ label.settings-row {
 
 .custom-table table {
   min-width: 100%;
-  border-collapse: collapse;
-  font-size: 0.88rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-detail);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1368,13 +1449,8 @@ label.settings-row {
 .custom-table th,
 .custom-table td {
   height: 44px;
-  padding: 0 var(--space-4) 0 0;
-  border-bottom: 1px solid var(--color-border);
+  padding: 0 10px;
   text-align: left;
-}
-
-.custom-table tbody tr:last-child td {
-  border-bottom: 0;
 }
 
 .custom-table .is-number {
@@ -1433,11 +1509,7 @@ label.settings-row {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: rgb(var(--color-tone-rgb));
-}
-
-.theme-dots i + i {
-  background: rgb(var(--color-second-rgb));
+  border: 1px solid var(--color-border-strong);
 }
 
 .accent-presets {
@@ -1457,7 +1529,7 @@ label.settings-row {
   border: 0;
   background: none;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font-size: var(--text-small);
   text-align: center;
   cursor: pointer;
 }
@@ -1520,6 +1592,7 @@ label.settings-row {
 
 .login-list__saved + .login-list__saved {
   border-top: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 /* ---------- PIN ---------- */
@@ -1535,7 +1608,7 @@ label.settings-row {
   padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
   overflow-y: auto;
   outline: none;
-  background: var(--color-bg);
+  background: var(--page-glow), var(--color-bg);
 }
 
 /* Its own questions sit on top of it; whatever was open before stays underneath. */
@@ -1598,7 +1671,7 @@ label.settings-row {
   min-height: 1.5em;
   margin: var(--space-3) 0;
   color: var(--color-danger);
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   text-align: center;
 }
 
@@ -1617,7 +1690,7 @@ label.settings-row {
   background: var(--color-surface-raised);
   color: var(--color-text);
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: var(--text-large);
   font-weight: 550;
   touch-action: manipulation;
   cursor: pointer;
@@ -1637,18 +1710,10 @@ label.settings-row {
   }
 }
 
-/* Two cards side by side on the narrowest phones: the title stays in one piece. */
+/* Two cards don't fit side by side on the narrowest phones: they go below each other, as wide as the rest. */
 @media (max-width: 350px) {
-  .is-half .card-head {
-    column-gap: 4px;
-  }
-
-  .is-half .card-head__title {
-    font-size: 0.86rem;
-  }
-
-  .is-half .card-head__small {
-    font-size: 0.7rem;
+  .sortable--paired > .is-half {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1685,4 +1750,31 @@ label.settings-row {
 
 .stars__star:has(:focus-visible) {
   outline: 3px solid var(--color-brand);
+}
+
+/* On the smallest phones a name keeps its words whole: the balance goes below it. */
+@media (max-width: 350px) {
+  button.account-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+
+  button.account-row > .account-row__balance {
+    grid-row: 2;
+    grid-column: 2;
+    text-align: left;
+  }
+
+  button.account-row > .account-row__chevron {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    align-self: center;
+  }
+}
+
+.photo-view {
+  display: grid;
+  place-items: center;
+  padding: var(--space-3) 0 var(--space-5);
 }

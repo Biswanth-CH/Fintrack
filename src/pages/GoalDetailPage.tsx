@@ -8,7 +8,7 @@ import { formatDay } from '../components/finance/format';
 import { GoalModal } from '../components/finance/GoalModal';
 import { CustomCards } from '../components/finance/CustomCards';
 import { PageHeader } from '../components/finance/PageHeader';
-import { Ring } from '../components/finance/Ring';
+import { Piggy } from '../components/finance/Piggy';
 import { Facts } from '../components/finance/Facts';
 import { SwipeHint } from '../components/SwipeHint';
 import { SwipeRow } from '../components/motion/SwipeRow';
@@ -66,7 +66,7 @@ export function GoalDetailPage({ id, navigate, goBack }: PageProps & { id: strin
             title: 'Progress',
             content: (
               <section ref={heroRef} className="card account-hero">
-                <Ring size={128} basisPoints={progress.percentBasisPoints} label={`${formatPercent(progress.percentBasisPoints)} saved`} />
+                <Piggy figure size={148} basisPoints={progress.percentBasisPoints} label={`${formatPercent(progress.percentBasisPoints)} saved`} />
                 <span className="metric__label">
                   {progress.achieved ? (
                     <>

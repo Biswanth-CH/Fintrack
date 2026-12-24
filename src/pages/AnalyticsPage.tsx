@@ -2,22 +2,30 @@
 import { useMemo, useState } from 'react';
 import { CalendarRange, LayoutGrid, PiggyBank, Target, TrendingDown, TrendingUp } from 'lucide-react';
 import { EmptyAction, EmptyNote } from '../components/EmptyNote';
-import { BarChart, type ChartPoint, type ChartSeries } from '../components/charts/BarChart';
+import type { ChartSeries } from '../components/charts/BarChart';
 import { BreakdownList } from '../components/charts/BreakdownList';
-import { moneyScale } from '../components/charts/scale';
+import { ChartStack } from '../components/charts/ChartStack';
+import { SwipeHint } from '../components/SwipeHint';
+import { periodLevel } from '../components/charts/TimeChart';
+import { PeriodChart } from '../components/charts/PeriodChart';
 import { CategoryChart } from '../components/charts/CategoryChart';
+import { DatedTitle } from '../components/finance/CardDates';
+import { CardArt } from '../components/finance/CardArt';
 import { CardHead } from '../components/finance/CardHead';
 import { CustomReport } from '../components/finance/CustomReport';
 import { CustomCards, type CustomCard } from '../components/finance/CustomCards';
+import { formatDay } from '../components/finance/format';
 import { Facts } from '../components/finance/Facts';
 import { GoalCard } from '../components/finance/GoalCard';
+import { BudgetBar } from '../components/finance/BudgetBar';
 import { Ring } from '../components/finance/Ring';
-import { PillBar, Segmented } from '../components/motion/PillBar';
+import { PillBar } from '../components/motion/PillBar';
 import { DateField } from '../components/ui/DateField';
 import { Select } from '../components/ui/Select';
 import { SkeletonBlock } from '../components/ui/Skeleton';
 import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
-import { breakdown, changeBasisPoints, rowsOfDay, summarize, timeSeries, type PeriodChoice, type PeriodRange, type SeriesPoint } from '../domain/analytics';
+import { breakdown, changeBasisPoints, rowsOfDay, summarize, timeSeries, type PeriodChoice, type PeriodRange } from '../domain/analytics';
+import type { SearchFilters } from '../domain/customQuery';
 import { isValidDateKey, monthRange, todayKey } from '../domain/ledger';
 import { formatPercent } from '../domain/plans';
 import { useGoals } from '../hooks/useGoals';
@@ -25,7 +33,7 @@ import { useBudgets } from '../hooks/useBudgets';
 import { useCloudQuery } from '../hooks/useCloudQuery';
 import { periodQuery, previousQuery, recentQuery, trendQuery } from '../store/analyticsQueries';
 import { useFinance } from '../store/financeStore';
-import type { SummaryRow } from '../types/finance';
+import type { DateKey, SummaryRow } from '../types/finance';
 import type { AnalyticsView } from '../types/routes';
 import { ANALYTICS_VIEWS } from '../utils/routes';
 import { formatMoney } from '../utils/money';
@@ -33,17 +41,12 @@ import type { PageProps } from './pageProps';
 import { formatDate } from '../utils/intl';
 
 const VIEW_LABEL: Record<AnalyticsView, string> = { expense: 'Expense', overview: 'Overview', income: 'Income', budgets: 'Budgets', savings: 'Savings' };
-const INCOME: ChartSeries = { key: 'income', label: 'Income', colorVar: '--series-1', inkVar: '--series-ink-1' };
-const EXPENSE: ChartSeries = { key: 'expense', label: 'Expense', colorVar: '--series-2', inkVar: '--series-ink-2' };
-const SAVINGS: ChartSeries = { key: 'savings', label: 'Savings', colorVar: '--series-3', inkVar: '--series-ink-3' };
+const INCOME: ChartSeries = { key: 'income', label: 'Income', colorVar: '--series-1' };
+const EXPENSE: ChartSeries = { key: 'expense', label: 'Expense', colorVar: '--series-2' };
+const SAVINGS: ChartSeries = { key: 'savings', label: 'Savings', colorVar: '--series-3' };
 
-type Span = 'year' | 'month' | 'week';
-const SPANS: { value: Span; label: string; period: string; days: number }[] = [
-  { value: 'year', label: 'Year', period: 'Last 12 months', days: 0 },
-  { value: 'month', label: 'Month', period: 'Last 30 days', days: 30 },
-  { value: 'week', label: 'Week', period: 'Last 7 days', days: 7 },
-];
 const PERIODS: { value: PeriodChoice['kind']; label: string }[] = [
+  { value: 'day', label: 'Day' },
   { value: 'week', label: 'This week' },
   { value: 'month', label: 'This month' },
   { value: 'year', label: 'This year' },
@@ -52,35 +55,40 @@ const PERIODS: { value: PeriodChoice['kind']; label: string }[] = [
 ];
 const NO_ROWS: SummaryRow[] = [];
 
-function toPoints(series: SeriesPoint[], bucket: 'day' | 'month'): ChartPoint[] {
-  const every = series.length > 20 ? 3 : series.length > 14 ? 2 : 1;
-  return series.map((p, index) => {
-    const date = new Date(`${p.bucket}T00:00:00`);
-    const short = bucket === 'month' ? formatDate(date, { month: 'short' }).slice(0, 3) : series.length <= 7 ? formatDate(date, { weekday: 'short' }) : String(date.getDate());
-    const long = bucket === 'day' ? formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }) : formatDate(date, { month: 'long', year: 'numeric' });
-    return { key: p.bucket, label: (series.length - 1 - index) % every === 0 ? short : '', longLabel: long, values: { income: p.incomeMinor, expense: p.expenseMinor, savings: p.savingsMinor } };
-  });
+const monthName = (bucket: string) => formatDate(new Date(`${bucket}T00:00:00`), { month: 'long', year: 'numeric' });
+
+/** What a period is compared with: its `name` after "than", and `when` for a figure of it, e.g. "last month", "Dec 13" and "on Dec 13". */
+function earlierPeriod(kind: PeriodChoice['kind'], previous: PeriodRange, today: DateKey): { name: string; when: string } {
+  if (kind === 'week' || kind === 'month' || kind === 'year') return { name: `last ${kind}`, when: `last ${kind}` };
+  const from = dayName(previous.from ?? today, today);
+  if (previous.from === previous.to) return { name: from, when: onDay(from) };
+  const name = `${from} to ${dayName(previous.to ?? today, today)}`;
+  return { name, when: `from ${name}` };
 }
 
-/** The last seven of the daily points, each under its weekday. */
-function toWeek(points: ChartPoint[]): ChartPoint[] {
-  return points.slice(-7).map((p) => ({ ...p, label: formatDate(new Date(`${p.key}T00:00:00`), { weekday: 'short' }) }));
+/** "today", "yesterday" or "Dec 13", inside a sentence. */
+function dayName(day: DateKey, today: DateKey): string {
+  const name = formatDay(day, today);
+  return name === 'Today' || name === 'Yesterday' ? name.toLowerCase() : name;
 }
 
-function rangeLabel(range: PeriodRange): string {
-  if (!range.from || !range.to) return 'All time';
-  const f = (d: string) => formatDate(new Date(`${d}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' });
-  return `${f(range.from)} to ${f(range.to)}`;
+const onDay = (name: string) => (name === 'today' || name === 'yesterday' ? name : `on ${name}`);
+
+/** "₹24,000.00 spent ÷ 24 days so far this month". */
+function averageNote(spent: string, days: number, kind: PeriodChoice['kind'], unfinished: boolean): string {
+  const period = kind === 'week' ? 'this week' : kind === 'month' ? 'this month' : 'in this range';
+  return `${spent} spent ÷ ${days} ${days === 1 ? 'day' : 'days'}${unfinished ? ' so far' : ''} ${period}`;
 }
 
-function Change({ value, goodWhenUp }: { value: number | null; goodWhenUp: boolean }) {
-  if (value === null) return <span className="metric__note">No earlier data to compare</span>;
-  if (value === 0) return <span className="metric__note">Same as the previous period</span>;
+/** Nothing where there is nothing to compare with. */
+function Change({ value, than, goodWhenUp }: { value: number | null; /** The earlier period, by name. */ than: string; goodWhenUp: boolean }) {
+  if (value === null) return null;
+  if (value === 0) return <span className="metric__note metric__note--quiet">Same as {than}</span>;
   const up = value > 0;
   const Icon = up ? TrendingUp : TrendingDown;
   return (
     <span className={`trend metric__note metric__note--${up === goodWhenUp ? 'good' : 'bad'}`}>
-      <Icon size={16} aria-hidden="true" /> {formatPercent(Math.abs(value))} {up ? 'more' : 'less'} than the previous period
+      <Icon size={16} aria-hidden="true" /> {formatPercent(Math.abs(value))} {up ? 'more' : 'less'} than {than}
     </span>
   );
 }
@@ -88,7 +96,7 @@ function Change({ value, goodWhenUp }: { value: number | null; goodWhenUp: boole
 const VIEW_TABS = ANALYTICS_VIEWS.map((value) => ({ value, label: VIEW_LABEL[value] }));
 
 /**
- * Analytics, one section at a time, over this week, month or year, all time or a custom range. Built only from
+ * Analytics, one section at a time, over a day, this week, month or year, all time or a custom range. Built only from
  * income and expense rows, so transfers and card payments never count.
  */
 export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsView }) {
@@ -98,25 +106,26 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
   const { lines, overview: budgetTotals } = useBudgets();
   const today = todayKey();
   const [choice, setChoice] = useState<PeriodChoice>({ kind: 'month' });
+  const [chosenDay, setChosenDay] = useState(today);
   const [customFrom, setCustomFrom] = useState(monthRange(today).from);
   const [customTo, setCustomTo] = useState(today);
-  const [span, setSpan] = useState<Span>('year');
   const [editing, setEditing] = useState(false);
   const asked = useMemo(() => {
     const period = periodQuery(choice, today);
-    return { period, previous: previousQuery(period.range), trend: trendQuery(today), recent: recentQuery(today) };
+    return { period, previous: previousQuery(period.range), trend: trendQuery(today), recent: recentQuery(today), year: periodQuery({ kind: 'year' }, today) };
   }, [choice, today]);
   const { range } = asked.period;
   const { previous } = asked;
   const trendRange = asked.trend.range;
-  const recentRange = asked.recent.range;
 
   const current = useCloudQuery(asked.period.key, asked.period.load);
   const before = useCloudQuery(previous?.key ?? null, () => previous?.load() ?? Promise.resolve<SummaryRow[]>([]));
   const trend = useCloudQuery(asked.trend.key, asked.trend.load);
   const recent = useCloudQuery(asked.recent.key, asked.recent.load);
+  // What the charts over time open on.
+  const year = useCloudQuery(asked.year.key, asked.year.load);
   // The cards come in once, with every figure on them.
-  const waiting = current.loading || trend.loading || recent.loading || before.loading;
+  const waiting = current.loading || trend.loading || recent.loading || year.loading || before.loading;
 
   const rows = current.data ?? NO_ROWS;
   const figures = useMemo(() => {
@@ -130,22 +139,28 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
     };
   }, [rows, range, base, rates, today]);
   const trendSeries = useMemo(() => timeSeries(trend.data ?? NO_ROWS, trendRange, base, rates.quotes, today), [trend.data, trendRange, base, rates, today]);
-  const trendPoints = useMemo(() => toPoints(trendSeries, 'month'), [trendSeries]);
-  const recentPoints = useMemo(() => toPoints(timeSeries(recent.data ?? NO_ROWS, recentRange, base, rates.quotes, today), 'day'), [recent.data, recentRange, base, rates, today]);
   const todaySpent = useMemo(() => (recent.data ? summarize(rowsOfDay(recent.data, today), base, rates.quotes).expenseMinor : null), [recent.data, base, rates, today]);
   const { summary } = figures;
   const prevSummary = useMemo(() => (before.data ? summarize(before.data, base, rates.quotes) : null), [before.data, base, rates]);
   const money = (v: number) => formatMoney(v, base);
-  const periodName = choice.kind === 'custom' ? 'in this period' : (PERIODS.find((p) => p.value === choice.kind)?.label.toLowerCase() ?? '');
-  const shownSpan = SPANS.find((option) => option.value === span) ?? SPANS[0]!;
-  const lastSix = trendPoints.slice(-6).map((p) => ({ ...p, label: formatDate(new Date(`${p.key}T00:00:00`), { month: 'short' }) }));
+  const periodName = choice.kind === 'custom' ? 'in this period' : choice.kind === 'day' ? onDay(dayName(choice.on, today)) : (PERIODS.find((p) => p.value === choice.kind)?.label.toLowerCase() ?? '');
 
+  /** A figure's name with its period, and its dates behind a small button. */
+  const dated = (what: string) => <DatedTitle title={`${what} ${periodName}`} dates={range} />;
   const setCustom = (from: string, to: string) => {
     setCustomFrom(from);
     setCustomTo(to);
     if (isValidDateKey(from) && isValidDateKey(to)) setChoice({ kind: 'custom', from, to });
   };
-  const previousFact = (pick: (s: NonNullable<typeof prevSummary>) => number) => previous && prevSummary && { label: 'Previous period', value: money(pick(prevSummary)) };
+  const setDay = (on: string) => {
+    if (!isValidDateKey(on)) return;
+    setChosenDay(on);
+    setChoice({ kind: 'day', on });
+  };
+  const earlier = previous ? earlierPeriod(choice.kind, previous.range, today) : { name: '', when: '' };
+  const previousFact = (pick: (s: NonNullable<typeof prevSummary>) => number) => previous && prevSummary?.hasData && { label: earlier.name.charAt(0).toUpperCase() + earlier.name.slice(1), value: money(pick(prevSummary)) };
+
+  const incomeFilters: SearchFilters = { type: ['income'], ...(range.from || range.to ? { date: [{ from: range.from, to: range.to }] } : {}) };
 
   const cardsFor = (section: AnalyticsView): CustomCard[] => {
     switch (section) {
@@ -155,56 +170,41 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
             id: 'expense.period',
             title: 'Expense for the period',
             content: (
-              <section className="card summary" data-testid="period-expense">
+              <section className="card summary card--art card--trend metric--expense" data-testid="period-expense">
+                <CardArt kind="fall" />
                 <CardHead
-                  title={`Spent ${periodName}`}
+                  title={dated('Spent')}
                   value={money(summary.expenseMinor)}
                 />
-                <div className="card-split">
-                  <Facts
-                    row
-                    items={[
-                      figures.dayCount !== null && figures.dayCount > 0 && { label: 'Avg expense per day', value: money(Math.round(summary.expenseMinor / figures.dayCount)) },
-                      { label: 'Today’s expense', value: <span data-testid="today-expense">{todaySpent === null ? '…' : money(todaySpent)}</span> },
-                    ]}
-                  />
-                </div>
-                {previous && <Change value={prevSummary ? changeBasisPoints(summary.expenseMinor, prevSummary.expenseMinor) : null} goodWhenUp={false} />}
+                {choice.kind !== 'day' && (
+                  <div className="card-split">
+                    <Facts
+                      row
+                      items={[
+                        figures.dayCount !== null && figures.dayCount > 0 && { label: 'Avg expense per day', value: money(Math.round(summary.expenseMinor / figures.dayCount)), info: averageNote(money(summary.expenseMinor), figures.dayCount, choice.kind, range.to !== null && range.to > today) },
+                        { label: 'Today’s expense', value: <span data-testid="today-expense">{todaySpent === null ? '…' : money(todaySpent)}</span> },
+                      ]}
+                    />
+                  </div>
+                )}
+                {previous && <Change value={prevSummary ? changeBasisPoints(summary.expenseMinor, prevSummary.expenseMinor) : null} than={earlier.name} goodWhenUp={false} />}
               </section>
             ),
           },
           { id: 'expense.category', title: 'Expense by category', content: <section className="card"><CategoryChart id="expense.category" range={range} title="Expense by category" items={figures.expenseByCategory} currency={base} noun="spending" emptyText="No expense in this period" /></section> },
-          {
-            id: 'expense.trend',
-            title: 'Expense over time',
-            content: (
-              <section className="card">
-                <BarChart
-                  id="expense.trend"
-                  key={span}
-                  title="Expense over time"
-                  series={[EXPENSE]}
-                  points={span === 'year' ? trendPoints : span === 'month' ? recentPoints : toWeek(recentPoints)}
-                  scale={moneyScale(base)}
-                  periodLabel={shownSpan.period}
-                  emptyText={`Nothing spent in the ${shownSpan.period.toLowerCase()}`}
-                  aside={
-                    <Segmented className="chart-switch chart-switch--wide" label="Period of this chart" testPrefix="span-" value={span} onChange={setSpan} options={SPANS} />
-                  }
-                />
-              </section>
-            ),
-          },
+          { id: 'expense.trend', title: 'Expense over time', content: <section className="card"><PeriodChart id="expense.trend" title="Expense over time" series={[EXPENSE]} sides={['expense']} daily="expense" /></section> },
         ];
       case 'overview':
         return [
+          { id: 'overview.custom', title: 'Custom report', content: <CustomReport onOpen={(id) => navigate({ name: 'transaction', id })} /> },
           {
             id: 'overview.summary',
             title: 'Summary',
             content: (
-              <section className="card summary">
+              <section className="card summary card--art card--trend">
+                <CardArt kind="both" />
                 <CardHead
-                  title={`Left over ${periodName}`}
+                  title={dated('Left over')}
                   value={money(summary.savingsMinor)}
                   tone={summary.savingsMinor < 0 ? 'expense' : undefined}
                   note={summary.savingsRateBasisPoints !== null && `${summary.savingsRateBasisPoints < 0 ? '−' : ''}${formatPercent(Math.abs(summary.savingsRateBasisPoints))} of income`}
@@ -221,44 +221,54 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               </section>
             ),
           },
-          { id: 'overview.compare', title: 'Income and expense', content: <section className="card"><BarChart id="overview.compare" title="Income and expense" series={[INCOME, EXPENSE]} points={lastSix} scale={moneyScale(base)} periodLabel="Last 6 months" /></section> },
+          { id: 'overview.compare', title: 'Income and expense', content: <section className="card"><PeriodChart id="overview.compare" title="Income and expense" series={[INCOME, EXPENSE]} sides={['expense', 'income']} shareOf="income" /></section> },
           {
             id: 'overview.months',
             title: 'Month by month',
             content: (
               <section className="card" aria-label="Month by month">
-                <CardHead title={<span role="heading" aria-level={2}>Month by month</span>} value={<span className="card-head__small">left over</span>} />
-                <ul className="months">
-                  {trendSeries
-                    .map((p, index) => ({ p, change: changeBasisPoints(p.expenseMinor, trendSeries[index - 1]?.expenseMinor ?? 0) }))
-                    .slice(-4)
-                    .reverse()
-                    .map(({ p, change }) => (
-                      <li key={p.bucket} className="months__item">
-                        <div className="months__head">
-                          <h3 className="months__name">{formatDate(new Date(`${p.bucket}T00:00:00`), { month: 'long', year: 'numeric' })}</h3>
-                          <span className={`months__kept${p.savingsMinor < 0 ? ' amount--expense' : ''}`}>{money(p.savingsMinor)}</span>
-                        </div>
-                        <div className="months__flows">
-                          <span>
-                            <span className="chart__swatch" style={{ background: 'var(--series-1)' }} aria-hidden="true" /> Income {money(p.incomeMinor)}
-                          </span>
-                          <span>
-                            <span className="chart__swatch" style={{ background: 'var(--series-2)' }} aria-hidden="true" /> Expense {money(p.expenseMinor)}
-                          </span>
-                        </div>
-                        {change !== null && change !== 0 && (
-                          <span className={`trend metric__note metric__note--${change < 0 ? 'good' : 'bad'}`}>
-                            {change > 0 ? <TrendingUp size={16} aria-hidden="true" /> : <TrendingDown size={16} aria-hidden="true" />} Spent {formatPercent(Math.abs(change))} {change > 0 ? 'more' : 'less'} than the month before
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                </ul>
+                <ChartStack id="overview.months" title="Month by month">
+                  {(open) => (
+                    <>
+                      <CardHead title={<span role="heading" aria-level={2}>Month by month</span>} value={<span className="card-head__small">left over</span>} />
+                      <ul className="months">
+                        {trendSeries
+                          .map((p, index) => ({ p, change: changeBasisPoints(p.expenseMinor, trendSeries[index - 1]?.expenseMinor ?? 0) }))
+                          .slice(-4)
+                          .reverse()
+                          .map(({ p, change }) => (
+                            <li key={p.bucket} className="months__item" onClick={p.incomeMinor || p.expenseMinor ? () => open(periodLevel(monthName(p.bucket), p.bucket, 'month', p.expenseMinor ? ['expense', 'income'] : ['income', 'expense']), 'bar') : undefined} data-testid="month-row">
+                              <div className="months__head">
+                                <h3 className="months__name">
+                                  <button type="button" className="chart__row-open" disabled={!p.incomeMinor && !p.expenseMinor}>
+                                    {monthName(p.bucket)}
+                                  </button>
+                                </h3>
+                                <span className={`months__kept${p.savingsMinor < 0 ? ' amount--expense' : ''}`}>{money(p.savingsMinor)}</span>
+                              </div>
+                              <div className="months__flows">
+                                <span>
+                                  <span className="chart__swatch" style={{ background: 'var(--series-1)' }} aria-hidden="true" /> Income {money(p.incomeMinor)}
+                                </span>
+                                <span>
+                                  <span className="chart__swatch" style={{ background: 'var(--series-2)' }} aria-hidden="true" /> Expense {money(p.expenseMinor)}
+                                </span>
+                              </div>
+                              {change !== null && change !== 0 && (
+                                <span className={`trend metric__note metric__note--${change < 0 ? 'good' : 'bad'}`}>
+                                  {change > 0 ? <TrendingUp size={16} aria-hidden="true" /> : <TrendingDown size={16} aria-hidden="true" />} Spent {formatPercent(Math.abs(change))} {change > 0 ? 'more' : 'less'} than the month before
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                      </ul>
+                      <SwipeHint>Tap a month for details</SwipeHint>
+                    </>
+                  )}
+                </ChartStack>
               </section>
             ),
           },
-          { id: 'overview.custom', title: 'Custom report', content: <CustomReport onOpen={(id) => navigate({ name: 'transaction', id })} /> },
         ];
       case 'income':
         return [
@@ -266,15 +276,16 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
             id: 'income.period',
             title: 'Income for the period',
             content: (
-              <section className="card summary">
-                <CardHead title={`Income ${periodName}`} value={money(summary.incomeMinor)} tone="income" note={previous && prevSummary && `${money(prevSummary.incomeMinor)} before`} />
-                {previous && <Change value={prevSummary ? changeBasisPoints(summary.incomeMinor, prevSummary.incomeMinor) : null} goodWhenUp />}
+              <section className="card summary card--art card--trend metric--income">
+                <CardArt kind="rise" />
+                <CardHead title={dated('Income')} value={money(summary.incomeMinor)} tone="income" note={previous && prevSummary && prevSummary.incomeMinor > 0 && `${money(prevSummary.incomeMinor)} ${earlier.when}`} />
+                {previous && <Change value={prevSummary ? changeBasisPoints(summary.incomeMinor, prevSummary.incomeMinor) : null} than={earlier.name} goodWhenUp />}
               </section>
             ),
           },
           { id: 'income.source', title: 'Income by source', content: <section className="card"><CategoryChart id="income.source" range={range} green title="Income by source" items={figures.incomeByCategory} currency={base} noun="income" emptyText="No income in this period" /></section> },
-          { id: 'income.account', title: 'Income by account', content: <BreakdownList title="Income by account" items={figures.incomeByAccount} currency={base} emptyText="No income in this period" /> },
-          { id: 'income.year', title: 'Income over time', content: <section className="card"><BarChart id="income.year" title="Income over time" series={[INCOME]} points={trendPoints} scale={moneyScale(base)} periodLabel="Last 12 months" /></section> },
+          { id: 'income.account', title: 'Income by account', content: <BreakdownList dates={range} filters={incomeFilters} title="Income by account" items={figures.incomeByAccount} currency={base} emptyText="No income in this period" /> },
+          { id: 'income.year', title: 'Income over time', content: <section className="card"><PeriodChart id="income.year" title="Income over time" series={[INCOME]} sides={['income']} daily="income" /></section> },
         ];
       case 'budgets': {
         const limited = lines.filter((line) => line.limitMinor !== null).sort((a, b) => b.usedBasisPoints - a.usedBasisPoints);
@@ -284,13 +295,14 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
             id: 'budgets.total',
             title: 'All budgets',
             content: (
-              <section className="card summary">
+              <section className="card summary card--pad">
+                <CardArt kind="pad" />
                 <h2 className="card__title">All budgets this month</h2>
                 {limited.length === 0 ? (
                   <EmptyNote icon={PiggyBank} text="No budgets yet" />
                 ) : (
                   <div className="ring-hero">
-                    <Ring size={112} basisPoints={used} tone={used > 10_000 ? 'over' : used >= 8000 ? 'near' : 'ok'} label={`${formatPercent(used)} of all budgets used`} />
+                    <Ring size={100} basisPoints={used} tone={used > 10_000 ? 'over' : used >= 8000 ? 'near' : 'ok'} label={`${formatPercent(used)} of all budgets used`} />
                     <Facts items={[{ label: 'Spent', value: money(budgetTotals.spentMinor) }, { label: 'Limit', value: money(budgetTotals.allocatedMinor) }, { label: budgetTotals.remainingMinor < 0 ? 'Over by' : 'Remaining', value: money(Math.abs(budgetTotals.remainingMinor)), tone: budgetTotals.remainingMinor < 0 ? 'expense' : undefined }]} />
                   </div>
                 )}
@@ -304,18 +316,16 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
             id: 'budgets.each',
             title: 'Each budget',
             content: (
-              <section className="card" aria-label="Each budget">
+              <section className="card card--pad" aria-label="Each budget">
+                <CardArt kind="pad" />
                 <h2 className="card__title">Each budget this month</h2>
                 {limited.length === 0 ? (
                   <EmptyNote icon={PiggyBank} text="Set a monthly limit to track it" />
                 ) : (
-                  <ul className="ring-grid">
+                  <ul className="budget-rows">
                     {limited.map((line) => (
-                      <li key={line.category.id} className="ring-grid__item">
-                        <Ring size={72} basisPoints={line.usedBasisPoints} tone={line.status} label={`${line.category.name}: ${formatPercent(line.usedBasisPoints)} used`} />
-                        <span className="ring-grid__name">{line.category.name}</span>
-                        <span className="ring-grid__meta">{formatMoney(line.spentMinor, line.currency)}</span>
-                        <span className="ring-grid__meta">of {formatMoney(line.limitMinor ?? 0, line.currency)}</span>
+                      <li key={line.category.id}>
+                        <BudgetBar line={line} listed />
                       </li>
                     ))}
                   </ul>
@@ -331,12 +341,15 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
             id: 'savings.rate',
             title: 'Savings rate',
             content: (
-              <section className="card summary">
-                <h2 className="card__title">Kept {periodName}</h2>
-                <div className="ring-hero">
-                  {summary.savingsRateBasisPoints !== null && summary.savingsRateBasisPoints >= 0 && <Ring size={112} basisPoints={summary.savingsRateBasisPoints} label={`${formatPercent(summary.savingsRateBasisPoints)} of income kept`} />}
-                  <Facts items={[{ label: 'Left over', value: money(summary.savingsMinor), tone: summary.savingsMinor < 0 ? 'expense' : undefined }, { label: 'Income', value: money(summary.incomeMinor) }, previousFact((s) => s.savingsMinor)]} />
-                </div>
+              <section className="card summary card--piggy">
+                <CardArt kind="piggy" level={summary.savingsRateBasisPoints ?? 0} />
+                <CardHead
+                  title={dated('Kept')}
+                  value={money(summary.savingsMinor)}
+                  tone={summary.savingsMinor < 0 ? 'expense' : undefined}
+                  note={summary.savingsRateBasisPoints !== null && summary.savingsRateBasisPoints >= 0 && `${formatPercent(summary.savingsRateBasisPoints)} of income`}
+                />
+                <Facts items={[{ label: 'Income', value: money(summary.incomeMinor) }, previousFact((s) => s.savingsMinor)]} />
                 {summary.savingsRateBasisPoints === null && <p className="metric__note">No income in this period</p>}
               </section>
             ),
@@ -351,7 +364,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
               </section>
             ),
           },
-          { id: 'savings.year', title: 'Last 12 months', content: <section className="card"><BarChart id="savings.year" title="Savings over time" series={[SAVINGS]} points={trendPoints} scale={moneyScale(base)} periodLabel="Last 12 months" /></section> },
+          { id: 'savings.year', title: 'Savings over time', content: <section className="card"><PeriodChart id="savings.year" title="Savings over time" series={[SAVINGS]} sides={['expense', 'income']} shareOf="income" /></section> },
         ];
     }
   };
@@ -366,7 +379,7 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
           ariaLabel="Period"
           value={choice.kind}
           options={PERIODS}
-          onChange={(kind) => (kind === 'custom' ? setCustom(customFrom, customTo) : setChoice({ kind }))}
+          onChange={(kind) => (kind === 'custom' ? setCustom(customFrom, customTo) : kind === 'day' ? setDay(chosenDay) : setChoice({ kind }))}
           testId="analytics-filter"
         />
         {!editing && (
@@ -375,13 +388,13 @@ export function AnalyticsPage({ view, navigate }: PageProps & { view: AnalyticsV
           </button>
         )}
       </div>
+      {choice.kind === 'day' && <DateField ariaLabel="Day" value={choice.on} max={today} onChange={setDay} testId="period-day" />}
       {choice.kind === 'custom' && (
         <div className="field-pair">
           <DateField ariaLabel="From" value={customFrom} max={customTo} onChange={(from) => setCustom(from, customTo)} testId="period-from" />
           <DateField ariaLabel="To" value={customTo} min={customFrom} onChange={(to) => setCustom(customFrom, to)} testId="period-to" />
         </div>
       )}
-      <p className="page-subtitle analytics-range">{rangeLabel(range)}, in {base}</p>
 
       {current.error && <p className="inline-alert">{current.error}</p>}
       <SkeletonHandoff

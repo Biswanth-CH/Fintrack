@@ -50,7 +50,8 @@ body:has(.form-footer) .bottom-nav::before {
 .bottom-nav__inner {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--tab-count, 5), minmax(0, 1fr));
+  /* As wide as its name needs. Two halves of 1fr, so Add is in the middle of the bar. */
+  grid-template-columns: minmax(0, 0.47fr) minmax(0, 0.53fr) var(--nav-add) minmax(0, 0.6fr) minmax(0, 0.4fr);
   max-width: 480px;
   height: var(--nav-height);
   margin: 0 auto;
@@ -68,15 +69,21 @@ body:has(.form-footer) .bottom-nav::before {
   transform-origin: 50% 100%;
 }
 
+.bottom-nav__inner[data-shown='analytics'] { --before: 0.47; --after: 1; }
+.bottom-nav__inner[data-shown='add'] { --before: 1; --after: 1; --add-after: 0; }
+.bottom-nav__inner[data-shown='transactions'] { --before: 1; --after: 0.4; --add-before: 1; --add-after: 0; }
+.bottom-nav__inner[data-shown='profile'] { --before: 1.6; --after: 0; --add-before: 1; --add-after: 0; }
+
 /* Glide: the edge facing the new tab sets off first, the other edge follows. Position is set by both
    edges, so the pill stretches between them instead of being scaled (its round ends stay round). */
 .bottom-nav__pill {
-  --slot: calc((100% - 8px) / var(--tab-count, 5));
+  /* The same shares as the columns above: how much of a half lies before and after the open tab. */
+  --half: calc((100% - 8px - var(--nav-add)) / 2);
   position: absolute;
   top: 4px;
-  right: calc(4px + (var(--tab-count, 5) - 1 - var(--active-index, 0)) * var(--slot));
+  right: calc(4px + var(--after, 1.53) * var(--half) + var(--add-after, 1) * var(--nav-add));
   bottom: 4px;
-  left: calc(4px + var(--active-index, 0) * var(--slot));
+  left: calc(4px + var(--before, 0) * var(--half) + var(--add-before, 0) * var(--nav-add));
   border-radius: var(--radius-full);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.02)),
@@ -132,7 +139,7 @@ body:has(.form-footer) .bottom-nav::before {
   color: var(--color-brand);
 }
 
-/* One icon box for all five tabs. 32px + label fits inside the pill with room to spare. */
+/* One icon box for the four named tabs. 32px + label fits inside the pill with room to spare. */
 .bottom-nav__icon {
   display: inline-flex;
   width: 32px;
@@ -149,8 +156,14 @@ body:has(.form-footer) .bottom-nav::before {
   transition-duration: 90ms;
 }
 
-/* Centre Add tab: the same box, filled. */
+/* Centre Add tab: an icon alone, in the middle of a round pill. */
+.bottom-nav__item--add {
+  padding: 0;
+}
+
 .bottom-nav__item--add .bottom-nav__icon {
+  width: 40px;
+  height: 40px;
   background: var(--hero-fill);
   color: var(--hero-ink);
 }

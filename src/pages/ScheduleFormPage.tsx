@@ -12,18 +12,20 @@ import { Select } from '../components/ui/Select';
 import { PageHeader } from '../components/finance/PageHeader';
 import { inPaymentOrder, isValidDateKey, todayKey } from '../domain/ledger';
 import { deviceTimeZone, FREQUENCY_LABEL, upcomingRuns } from '../domain/plans';
+import { useSubcategories, useSubcategoriesOn } from '../hooks/useSubcategories';
 import { useGoals } from '../hooks/useGoals';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { saveSchedule, useFinance } from '../store/financeStore';
 import { showToast } from '../store/toastStore';
-import { useUiPreferences } from '../store/uiPreferencesStore';
 import type { AccountKind, Frequency, PaymentMethod, RecurringSchedule } from '../types/finance';
 import { formatMoney, parseAmount, toDecimalString } from '../utils/money';
 import { formatDay } from '../components/finance/format';
 import type { PageProps } from './pageProps';
 import { refuse } from '../utils/shake';
 import { AmountInput } from '../components/ui/AmountInput';
+import { Req } from '../components/ui/Req';
+import { useClearOnChange } from '../hooks/useClearOnChange';
 
 const METHOD_FOR: Record<AccountKind, PaymentMethod> = { cash: 'cash', bank: 'bank', wallet: 'upi', credit_card: 'credit_card' };
 const FREQUENCIES: Frequency[] = ['daily', 'weekly', 'monthly', 'yearly'];
@@ -54,13 +56,15 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
   const [amount, setAmount] = useState(existing ? toDecimalString(existing.amountMinor, existing.currency) : '');
   const [categoryId, setCategoryId] = useState(existing?.categoryId ?? '');
   const [subcategoryId, setSubcategoryId] = useState(existing?.subcategoryId ?? null);
-  const withSubcategories = useUiPreferences((p) => p.subcategories);
+  const withSubcategories = useSubcategoriesOn();
+  const subcategories = useSubcategories(categoryId || null);
   const [description, setDescription] = useState(existing?.description ?? '');
   const [frequency, setFrequency] = useState<Frequency>(existing?.frequency ?? 'monthly');
   const [startOn, setStartOn] = useState(existing?.startOn ?? todayKey());
   const [endOn, setEndOn] = useState(existing?.endOn ?? '');
   const [goalId, setGoalId] = useState(existing?.goalId ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  useClearOnChange({ name, accountId, amount, categoryId, subcategoryId, startOn, endOn }, (field) => setErrors((all) => (all[field] ? Object.fromEntries(Object.entries(all).filter(([key]) => key !== field)) : all)));
   const [saving, setSaving] = useState(false);
   const ids = useRef({ schedule: existing?.id ?? newId(), op: newId(), key: '' });
   const fid = useId();
@@ -83,6 +87,7 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
     const parsed = parseAmount(amount, account?.currency ?? 'INR');
     if (!parsed.ok) next.amount = parsed.error;
     if (!categoryId) next.categoryId = 'Choose a category.';
+    if (subcategories.length > 0 && !subcategories.some((each) => each.id === subcategoryId)) next.subcategoryId = 'Choose a subcategory.';
     if (!isValidDateKey(startOn)) next.startOn = 'Choose a start date.';
     if (endOn && (!isValidDateKey(endOn) || endOn < startOn)) next.endOn = 'The end date must be on or after the start date.';
     setErrors(refuse(next));
@@ -94,7 +99,8 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
       amountMinor: parsed.amountMinor,
       accountId: account.id,
       categoryId,
-      ...(withSubcategories ? { subcategoryId } : {}),
+      // Said only when it changes, so it keeps the one it has while they are switched off.
+      ...(withSubcategories && subcategoryId !== (existing?.categoryId === categoryId ? existing.subcategoryId : null) ? { subcategoryId } : {}),
       description: description.trim(),
       paymentMethod: METHOD_FOR[account.kind],
       goalId: kind === 'income' && goalId ? goalId : null,
@@ -133,14 +139,14 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
       >
         <div className="field">
           <label htmlFor={f('name')} className="field__label">
-            Name
+            Name<Req />
           </label>
           <input id={f('name')} className="field__input" maxLength={80} placeholder={kind === 'income' ? 'e.g. Salary' : 'e.g. Rent'} value={name} onChange={(e) => setName(e.target.value)} data-testid="schedule-name" />
           {errors.name && <span className="field__error">{errors.name}</span>}
         </div>
         <div className="field">
           <span className="field__label" id={f('account')}>
-            {kind === 'income' ? 'Paid into' : 'Paid from'}
+            {kind === 'income' ? 'Paid into' : 'Paid from'}<Req />
           </span>
           {eligible.length === 0 ? (
             <EmptyNote row icon={WalletCards} text="No account for this yet. Add one first." />
@@ -153,20 +159,20 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
         <div className="field-pair">
           <div className="field">
             <label htmlFor={f('amount')} className="field__label">
-              Amount{account ? ` (${account.currency})` : ''}
+              Amount{account ? ` (${account.currency})` : ''}<Req />
             </label>
             <AmountInput id={f('amount')} className="field__input" value={amount} onValue={(text) => setAmount(text)} data-testid="schedule-amount" />
             {errors.amount && <span className="field__error">{errors.amount}</span>}
           </div>
           <div className="field">
             <label htmlFor={f('category')} className="field__label">
-              Category
+              Category<Req />
             </label>
             <CategoryField id={f('category')} kind={kind} value={categoryId || null} categories={kindCategories} existing={categories} invalid={Boolean(errors.categoryId)} onChange={(next) => (next !== categoryId && setSubcategoryId(null), setCategoryId(next))} testId="schedule-category" />
             {errors.categoryId && <span className="field__error">{errors.categoryId}</span>}
           </div>
         </div>
-        <SubcategoryField categoryId={categoryId || null} value={subcategoryId} onChange={setSubcategoryId} />
+        <SubcategoryField categoryId={categoryId || null} value={subcategoryId} error={errors.subcategoryId} onChange={setSubcategoryId} />
         <div className="field">
           <span className="field__label">Repeats</span>
           <Segmented label="Frequency" testPrefix="frequency-" value={frequency} onChange={setFrequency} options={FREQUENCIES.map((value) => ({ value, label: FREQUENCY_LABEL[value] }))} />
@@ -174,14 +180,14 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
         <div className="field-pair">
           <div className="field">
             <label htmlFor={f('start')} className="field__label">
-              Starts
+              Starts<Req />
             </label>
             <DateField id={f('start')} value={startOn} onChange={setStartOn} testId="schedule-start" />
             {errors.startOn && <span className="field__error">{errors.startOn}</span>}
           </div>
           <div className="field">
             <label htmlFor={f('end')} className="field__label">
-              Ends (optional)
+              Ends
             </label>
             <DateField id={f('end')} optional min={startOn} value={endOn} onChange={setEndOn} testId="schedule-end" />
             {errors.endOn && <span className="field__error">{errors.endOn}</span>}
@@ -194,14 +200,14 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
         )}
         <div className="field">
           <label htmlFor={f('desc')} className="field__label">
-            Description (optional)
+            Description
           </label>
           <input id={f('desc')} className="field__input" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
         {kind === 'income' && goalChoices.length > 0 && (
           <div className="field">
             <label htmlFor={f('goal')} className="field__label">
-              Also count toward a goal (optional)
+              Also count toward a goal
             </label>
             <Select id={f('goal')} value={goalId} options={[{ value: '', label: 'No goal' }, ...goalChoices.map((g) => ({ value: g.id, label: g.name }))]} onChange={setGoalId} />
           </div>

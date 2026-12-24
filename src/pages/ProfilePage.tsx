@@ -16,6 +16,8 @@ import { Segmented } from '../components/motion/PillBar';
 import { ImageCropper } from '../components/ImageCropper';
 import { Modal } from '../components/Modal';
 import { ProfileAvatar } from '../components/ProfileAvatar';
+import { useAccentColor } from '../services/accent';
+import { DEFAULT_ACCENT } from '../utils/themeColor';
 import { useThemePreference } from '../hooks/useTheme';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { totalInBase } from '../domain/ledger';
@@ -31,6 +33,7 @@ import { THEME_PREFERENCES } from '../utils/theme';
 import type { PageProps } from './pageProps';
 import { formatDate } from '../utils/intl';
 import { refuse } from '../utils/shake';
+import { Req } from '../components/ui/Req';
 
 const OPEN_LABEL: Record<OpenScreen, string> = {
   home: 'Home',
@@ -74,6 +77,7 @@ export function ProfilePage({ navigate }: PageProps) {
   const accounts = useMemo(() => allAccounts.filter((a) => a.archivedAt === null), [allAccounts]);
   const categoryCount = useFinance((s) => s.categories.filter((c) => c.archivedAt === null).length);
   const base = useFinance((s) => s.profile?.baseCurrency ?? 'INR');
+  const accent = useAccentColor();
   const rates = useFinance((s) => s.rates);
   const excluded = useUiPreferences((p) => p.excludedAccountIds);
   const mutedCount = useUiPreferences((p) => p.mutedTopics.length);
@@ -88,7 +92,10 @@ export function ProfilePage({ navigate }: PageProps) {
   const unsynced = sync.pending + sync.failed.length;
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
-  const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  /** Asked once more before the picture goes. */
+  const [removing, setRemoving] = useState(false);
+  const hasPhoto = Boolean(profile?.avatarPath);
   const [cropping, setCropping] = useState<File | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [busy, setBusy] = useState<'name' | 'photo' | 'currency' | null>(null);
@@ -102,6 +109,7 @@ export function ProfilePage({ navigate }: PageProps) {
   const displayName = profile?.fullName || email.split('@')[0] || 'Your profile';
 
   const changeTheme = (next: ThemePreference) => {
+    if (next === 'system') updateUiPreferences(() => ({ followsDeviceTheme: true }));
     setTheme(next);
     if (profile && profile.themePreference !== next) {
       saveProfile({ themePreference: next }).catch((error: unknown) => showToast(errorMessage(error), 'error'));
@@ -128,6 +136,15 @@ export function ProfilePage({ navigate }: PageProps) {
     } finally {
       setBusy(null);
     }
+  };
+
+  const removePhoto = () => {
+    setPhotoOpen(false);
+    setBusy('photo');
+    clearAvatar()
+      .then(() => showToast('Picture removed'))
+      .catch((error: unknown) => showToast(errorMessage(error), 'error'))
+      .finally(() => setBusy(null));
   };
 
   const saveName = async () => {
@@ -179,8 +196,11 @@ export function ProfilePage({ navigate }: PageProps) {
                 <button
                   type="button"
                   className="profile-card__photo"
-                  onClick={() => (profile?.avatarPath ? setPhotoMenuOpen(true) : fileInput.current?.click())}
-                  aria-label={profile?.avatarPath ? 'Change or remove profile picture' : 'Add a profile picture'}
+                  onClick={() => {
+                    setRemoving(false);
+                    setPhotoOpen(true);
+                  }}
+                  aria-label="Open your profile picture"
                   disabled={!profile || busy === 'photo'}
                   data-testid="edit-photo"
                 >
@@ -281,8 +301,7 @@ export function ProfilePage({ navigate }: PageProps) {
                   label="Custom theme"
                   value={
                     <span className="theme-dots" aria-hidden="true">
-                      <i />
-                      <i />
+                      <i style={{ background: accent ?? DEFAULT_ACCENT }} />
                     </span>
                   }
                   onOpen={() => navigate({ name: 'theme' })}
@@ -351,7 +370,7 @@ export function ProfilePage({ navigate }: PageProps) {
         >
           <div className="field">
             <label htmlFor={nameId} className="field__label">
-              Full name
+              Full name<Req />
             </label>
             <input id={nameId} className="field__input" autoComplete="name" maxLength={120} value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} data-autofocus data-testid="name-input" />
             {nameError && <span className="field__error">{nameError}</span>}
@@ -371,32 +390,33 @@ export function ProfilePage({ navigate }: PageProps) {
         {cropping && <ImageCropper file={cropping} busy={busy === 'photo'} onCancel={() => setCropping(null)} onConfirm={(picture) => void savePhoto(picture)} onError={cropFailed} />}
       </Modal>
 
-      <Modal isOpen={photoMenuOpen} onClose={() => setPhotoMenuOpen(false)} title="Profile picture">
-        <div className="modal__actions modal__actions--stack">
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() => {
-              setPhotoMenuOpen(false);
-              fileInput.current?.click();
-            }}
-          >
-            <Camera size={18} aria-hidden="true" /> Choose a new picture
-          </button>
-          <button
-            type="button"
-            className="button button--danger"
-            onClick={() => {
-              setPhotoMenuOpen(false);
-              setBusy('photo');
-              clearAvatar()
-                .then(() => showToast('Picture removed'))
-                .catch((error: unknown) => showToast(errorMessage(error), 'error'))
-                .finally(() => setBusy(null));
-            }}
-          >
-            <Trash2 size={18} aria-hidden="true" /> Remove picture
-          </button>
+      <Modal isOpen={photoOpen} onClose={() => setPhotoOpen(false)} title={removing ? 'Remove your picture?' : 'Profile picture'}>
+        <div className="photo-view" role="img" aria-label={hasPhoto ? `Profile picture of ${displayName}` : 'No profile picture yet'} data-testid="photo-view">
+          <ProfileAvatar name={displayName} photoUrl={avatarUrl} size={240} />
+        </div>
+        <div className="modal__actions">
+          {hasPhoto && (
+            <button type="button" className="button button--ghost" onClick={() => setRemoving(!removing)} data-testid={removing ? 'photo-keep' : 'photo-remove'}>
+              {removing ? 'Cancel' : <><Trash2 size={18} aria-hidden="true" /> Remove</>}
+            </button>
+          )}
+          {removing ? (
+            <button type="button" className="button button--danger" onClick={removePhoto} data-testid="photo-remove-yes">
+              Remove
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => {
+                setPhotoOpen(false);
+                fileInput.current?.click();
+              }}
+              data-testid="photo-update"
+            >
+              <Camera size={18} aria-hidden="true" /> {hasPhoto ? 'Update' : 'Add picture'}
+            </button>
+          )}
         </div>
       </Modal>
 

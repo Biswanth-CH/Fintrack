@@ -24,6 +24,8 @@ const TOPIC_OF: Record<string, NotificationTopic> = {
   account_created: 'accounts',
 };
 
+export const topicOf = (kind: string): NotificationTopic | undefined => TOPIC_OF[kind];
+
 /** What the person wants to see. A kind this version doesn't know always shows. */
 export function wantedNotifications(all: readonly AppNotification[], muted: readonly NotificationTopic[]): AppNotification[] {
   return all.filter((each) => {

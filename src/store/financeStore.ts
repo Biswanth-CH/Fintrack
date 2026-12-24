@@ -18,6 +18,7 @@ import * as transactionsApi from '../services/cloud/transactionService';
 import { cachedTransactions, cacheTransactions, forgetTransactions, forgetUserData, kvGet, kvSet } from '../services/local/localDb';
 import { setAccentColor } from '../services/accent';
 import { themeStore } from '../services/theme';
+import { chosenTheme } from '../utils/theme';
 import type { QueuedOperation, RunResult } from '../sync/syncQueue';
 import type { AppNotification, Category, CategoryBudget, CreditCardDetails, PeriodTotal, RecurringSchedule, SavingsGoal, SummaryRow, TransactionListItem, UserProfile } from '../types/finance';
 import { OPERATIONS, type DataSlice, type OpPayload, type OpType, type OperationDefinition } from './operations';
@@ -25,7 +26,7 @@ import { CATCH_UP_MS, changesSettings, Freshness, RATES_FRESH_MS, SETTINGS_FRESH
 import * as sync from './syncEngine';
 import { showToast } from './toastStore';
 import { reuse } from '../utils/reuse';
-import { forgetSavedUiPreferences, loadUiPreferences, syncUiPreferences } from './uiPreferencesStore';
+import { forgetSavedUiPreferences, getUiPreferences, loadUiPreferences, subscribeUiPreferences, syncUiPreferences } from './uiPreferencesStore';
 
 export type { OpType } from './operations';
 export { OPERATION_LABEL } from './operations';
@@ -184,9 +185,12 @@ function replay(): void {
 function applyProfileTheme(profile: UserProfile | null): void {
   if (!profile) return;
   // The profile is the source of truth for the theme across devices.
-  if (themeStore.getPreference() !== profile.themePreference) themeStore.setPreference(profile.themePreference);
+  const theme = chosenTheme(profile.themePreference, getUiPreferences().followsDeviceTheme);
+  if (themeStore.getPreference() !== theme) themeStore.setPreference(theme);
   setAccentColor(profile.accentColor);
 }
+// "System" picked on another device arrives with the screen preferences.
+subscribeUiPreferences(() => applyProfileTheme(state.profile));
 
 async function setBaseline(userId: string, data: DataSlice): Promise<void> {
   baseline = data;
@@ -619,7 +623,7 @@ async function fetchReport<T>(read: () => Promise<T | null>): Promise<T> {
   if (found === null) throw new CloudError('This needs the latest database update.', 'unknown');
   return found;
 }
-export const searchTransactions = (filters: SearchFilters, sort: Sort, offset: number): Promise<{ total: number; items: TransactionListItem[] }> => fetchReport(() => transactionsApi.searchTransactions(filters, sort, offset));
+export const searchTransactions = (filters: SearchFilters, sort: Sort, offset: number): Promise<transactionsApi.SearchPage> => fetchReport(() => transactionsApi.searchTransactions(filters, sort, offset));
 export const reportTransactions = (filters: SearchFilters, axis: Axis): Promise<ReportRow[]> => fetchReport(() => transactionsApi.reportTransactions(filters, axis));
 
 /* ---------- Subcategories (Phase 16) ---------- */

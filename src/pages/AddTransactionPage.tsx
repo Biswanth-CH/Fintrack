@@ -1,5 +1,6 @@
 import { WalletCards } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
+import { CardArt } from '../components/finance/CardArt';
 import { TransactionForm } from '../components/finance/TransactionForm';
 import { SkeletonScreen } from '../components/ui/Skeleton';
 import { useFinance } from '../store/financeStore';
@@ -19,7 +20,8 @@ export function AddTransactionPage({ navigate }: PageProps) {
   }
   return (
     <div className="page">
-      <section className="card">
+      <section className="card card--bill">
+        <CardArt kind="bill" />
         <TransactionForm
           item={null}
           onCancel={() => navigate({ name: 'home' })}

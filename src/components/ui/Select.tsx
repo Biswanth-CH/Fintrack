@@ -39,6 +39,8 @@ export function Select<T extends string>({ value, onChange, ...field }: SelectPr
 
 /** A shorter list is read faster than it is searched. */
 const SEARCH_FROM = 6;
+/** More than this are found by searching. */
+const MOST_SHOWN = 80;
 
 /**
  * The same for any number of choices: each tap ticks or clears one, and the menu stays until tapped outside.
@@ -54,7 +56,8 @@ function Dropdown<T extends string>({ id, chosen: values, multiple, options: all
   const [search, setSearch] = useState('');
   const searchable = multiple && all.length >= SEARCH_FROM;
   const wanted = search.trim().toLocaleLowerCase();
-  const options = wanted ? all.filter((option) => option.label.toLocaleLowerCase().includes(wanted)) : all;
+  const matching = wanted ? all.filter((option) => option.label.toLocaleLowerCase().includes(wanted)) : all;
+  const options = searchable ? matching.slice(0, MOST_SHOWN) : matching;
   const button = useRef<HTMLButtonElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -189,6 +192,7 @@ function Dropdown<T extends string>({ id, chosen: values, multiple, options: all
                 {!multiple && values.includes(option.value) && <Check size={16} aria-hidden="true" />}
               </div>
             ))}
+            {options.length < matching.length && <p className="menu__none">Search to find the others</p>}
           </div>
         </Popover>
       )}

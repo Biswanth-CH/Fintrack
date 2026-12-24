@@ -1,4 +1,4 @@
-/* Charts: solid rounded bars that carry their own amounts, a figure above them, a table behind them. */
+/* Charts: tinted, see-through shapes with a faint edge in their own colour, like the area under a line. No blur, so they stay quick. */
 
 .chart {
   display: flex;
@@ -18,17 +18,65 @@
   font-weight: 650;
 }
 
-.chart__corner {
-  display: flex;
+.chart__options-button {
   flex: none;
-  align-items: center;
-  gap: var(--space-3);
-  margin: -4px 0 -4px auto;
+  margin: -8px -8px -8px auto;
+  color: var(--color-text-muted);
 }
 
-.chart__toggle {
-  min-height: 32px;
-  font-size: 0.86rem;
+.chart__options-button[aria-expanded='true'] {
+  color: var(--color-brand);
+}
+
+.chart__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  animation: chart-appear 200ms ease-out backwards;
+}
+
+/* The switches of how it is drawn, on one line. On a phone they share its width. */
+.chart__corner {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* No box of its own: its switches stand in the same line as the last one, and keep their room while hidden. */
+.chart__drawn {
+  display: contents;
+}
+
+.chart__drawn[hidden] {
+  visibility: hidden;
+}
+
+
+.chart__corner .chart-switch {
+  display: flex;
+  gap: 2px;
+}
+
+/* A small word above a switch or picker, in line with its first option. */
+.labelled {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.labelled__caption {
+  padding-left: 4px;
+  color: var(--color-text-muted);
+  font-size: var(--text-tiny);
+  line-height: 1;
+}
+
+@media (max-width: 480px) {
+  .chart__corner .labelled {
+    flex: 1 1 auto;
+  }
 }
 
 .chart__swatch {
@@ -43,9 +91,32 @@
   align-self: stretch;
 }
 
+.chart .segmented {
+  padding: 3px;
+}
+
+/* Lower to the eye than to the finger. */
+.chart .segmented__option {
+  min-height: 26px;
+  font-size: var(--text-small);
+}
+
+.chart .segmented__option::after {
+  position: absolute;
+  inset: -8px 0;
+  content: '';
+}
+
+.chart__options .picker {
+  min-height: 36px;
+  font-size: var(--text-detail);
+}
+
 .segmented--compact.chart-switch .segmented__option {
-  min-width: 40px;
-  min-height: 32px;
+  width: 36px;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-inline: 0;
 }
 
 /* ---------- The figure above a chart: the whole period, or the bar being touched ---------- */
@@ -66,21 +137,26 @@
   align-items: center;
   gap: 4px;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 
 .readout__value {
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--text-amount);
   font-variant-numeric: tabular-nums;
   font-weight: 720;
   line-height: 1.2;
 }
 
+.readout__open {
+  min-height: 32px;
+  margin: -4px 0 -4px auto;
+}
+
 .readout__when {
   flex-basis: 100%;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 
 /* ---------- Bars ---------- */
@@ -103,7 +179,7 @@
   right: 0;
   left: 0;
   height: 1px;
-  background: var(--color-border-strong);
+  background: var(--chart-grid);
 }
 
 .bars__slot {
@@ -135,9 +211,9 @@
   align-items: flex-start;
   justify-content: center;
   border-radius: 4px 4px 0 0;
-  background-color: var(--bar);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 60%);
-  color: var(--bar-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bar) 58%, transparent), color-mix(in srgb, var(--bar) 24%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar) 14%, transparent);
+  color: var(--color-text);
   transform-origin: bottom;
   transition: height 300ms var(--spring-soft), top 300ms var(--spring-soft), bottom 300ms var(--spring-soft);
   animation: bar-grow 300ms var(--spring) backwards;
@@ -146,6 +222,8 @@
 .bars__bar--down {
   align-items: flex-end;
   border-radius: 0 0 4px 4px;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--bar) 58%, transparent), color-mix(in srgb, var(--bar) 24%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar) 14%, transparent);
   transform-origin: top;
 }
 
@@ -156,7 +234,7 @@
 
 .bars__amount,
 .category-bars__amount {
-  font-size: 0.72rem;
+  font-size: var(--text-tiny);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   line-height: 1;
@@ -182,7 +260,7 @@
   gap: var(--bars-gap, 4px);
   margin-top: 4px;
   color: var(--color-text-muted);
-  font-size: 0.74rem;
+  font-size: var(--text-tiny);
 }
 
 .bars__labels span {
@@ -194,13 +272,12 @@
 }
 
 @media (max-width: 350px) {
-  .chart__head,
-  .chart__corner {
+  .chart__head {
     gap: var(--space-2);
   }
 
-  .segmented--compact.chart-switch .segmented__option {
-    min-width: 32px;
+  .chart__corner {
+    gap: 4px;
   }
 
   .bars__labels {
@@ -305,7 +382,7 @@
   bottom: 0;
   left: 50%;
   width: 1px;
-  background: var(--color-border-strong);
+  background: var(--chart-grid);
   content: '';
 }
 
@@ -390,7 +467,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
-  border-bottom: 1px solid var(--color-border-strong);
+  border-bottom: 1px solid var(--chart-grid);
 }
 
 .category-bars__bar {
@@ -400,15 +477,15 @@
   align-items: center;
   justify-content: center;
   border-radius: 8px 8px 0 0;
-  background-color: var(--bar);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 60%);
-  color: var(--bar-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bar) 58%, transparent), color-mix(in srgb, var(--bar) 24%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar) 14%, transparent);
+  color: var(--color-text);
   transform-origin: bottom;
   animation: bar-grow 300ms var(--spring) backwards;
 }
 
 .category-bars__amount {
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 
 .category-bars__label {
@@ -417,7 +494,7 @@
   align-items: center;
   gap: 4px;
   color: var(--color-text-muted);
-  font-size: 0.76rem;
+  font-size: var(--text-small);
   line-height: 1.2;
 }
 
@@ -437,23 +514,11 @@
 .chart__readout {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.86rem;
+  font-size: var(--text-detail);
 }
 
 .chart__readout:empty {
   display: none;
-}
-
-.chart__pick {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.chart__pick .button {
-  margin-left: auto;
 }
 
 /* ---------- Table ---------- */
@@ -464,21 +529,167 @@
 
 .chart__table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 0.86rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-detail);
   font-variant-numeric: tabular-nums;
 }
 
 .chart__table th,
 .chart__table td {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--color-border);
+  padding: 4px 10px;
   text-align: right;
 }
 
 .chart__table th:first-child {
-  padding-left: 0;
   text-align: left;
+}
+
+/* Rows take turns, a lighter and a darker one, so no lines are needed. */
+:is(.chart__table, .custom-table table) tbody tr {
+  --row: rgba(var(--row-rgb), 0.055);
+}
+
+:is(.chart__table, .custom-table table) tbody tr:nth-child(even) {
+  --row: rgba(var(--row-rgb), 0.015);
+}
+
+:is(.chart__table, .custom-table table) tbody tr > * {
+  background: var(--row);
+  transition: background-color 280ms var(--ease);
+}
+
+:is(.chart__table, .custom-table table) tbody tr > :first-child {
+  border-radius: 10px 0 0 10px;
+}
+
+:is(.chart__table, .custom-table table) tbody tr > :last-child {
+  border-radius: 0 10px 10px 0;
+}
+
+/* Touched: the same rounded row in the theme's colour. It comes quickly and leaves softly. */
+:is(.chart__table, .custom-table table) tbody .is-openable:is(:active, :has(:focus-visible)) {
+  --row: rgba(var(--color-brand-rgb), 0.24);
+}
+
+:is(.chart__table, .custom-table table) tbody .is-openable:active > * {
+  transition-duration: 90ms;
+}
+
+/* A row that opens is tall enough to tap. */
+.chart__table .is-openable > * {
+  height: 40px;
+}
+
+.is-openable {
+  cursor: pointer;
+}
+
+.chart__row-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+.months__item:has(.chart__row-open:enabled) {
+  cursor: pointer;
+}
+
+.months + .swipe-hint,
+.custom-table__scroll + .swipe-hint {
+  margin-top: var(--space-3);
+}
+
+.custom-table__scroll + .swipe-hint {
+  margin-bottom: var(--space-3);
+}
+
+.chart__table .is-text {
+  text-align: left;
+}
+
+.chart__table tbody .is-text,
+.chart__table tbody th {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* ---------- A chart opened from a bar, in the same place ---------- */
+.chart-turn {
+  outline: none;
+  user-select: none; /* a double tap opens, and marks nothing */
+  -webkit-user-select: none;
+}
+
+.chart-turn .chart__table {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Its height glides from one content to the next, so nothing below jumps. The movement itself is in utils/turn.ts. */
+.chart-stack {
+  position: relative;
+}
+
+/* What was there, on its way out. */
+.chart-ghost {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+/* Back to what was there: its bars don't grow anew. */
+.chart-turn--back .category-bars__bar,
+.chart-turn--back .bars__bar,
+.chart-turn--back .line-area,
+.chart-turn--back .breakdown__fill,
+.chart-ghost * {
+  animation: none;
+}
+
+.chart__table-wrap {
+  animation: chart-appear 200ms ease-out backwards;
+}
+
+.chart-turn--back .chart__table-wrap,
+.chart-turn--back .chart__options {
+  animation: none;
+}
+
+@keyframes chart-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.chart__head .chart__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chart__back {
+  flex: none;
+  margin: -8px -4px -8px -8px;
+  color: var(--color-brand);
+}
+
+.chart__readout strong {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-inside__wait {
+  min-height: 220px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart__table-wrap,
+  .chart__options {
+    animation: none;
+  }
 }
 
 /* ---------- Donut ---------- */
@@ -506,7 +717,7 @@
   flex-direction: column;
   align-items: center;
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: var(--text-amount);
 }
 
 .donut__legend {
@@ -521,6 +732,12 @@
 
 .donut__slice {
   cursor: pointer;
+  fill: currentColor;
+  fill-opacity: 0.58;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-opacity: 0.16;
+  stroke-width: 1px;
   transition: opacity 200ms var(--ease-move);
 }
 
@@ -530,6 +747,7 @@
 
 .donut__legend li + li {
   border-top: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .donut__item {
@@ -560,7 +778,7 @@
 
 .donut__share {
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 
 .donut__value {
@@ -578,10 +796,19 @@
   list-style: none;
 }
 
+.breakdown + .swipe-hint {
+  margin-top: var(--space-3);
+}
+
 /* The bar is the row itself, so a long list stays short. */
 .breakdown__row {
   position: relative;
   display: flex;
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   min-height: 40px;
   overflow: hidden;
   align-items: center;
@@ -595,8 +822,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: var(--radius-md);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 60%), var(--bar);
-  opacity: 0.42;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bar) 24%, transparent), color-mix(in srgb, var(--bar) 46%, transparent));
   transform-origin: left;
   animation: share-grow 300ms var(--spring-soft) backwards;
 }
@@ -621,7 +847,7 @@
 
 .breakdown__share {
   min-width: 3em;
-  font-size: 0.86rem;
+  font-size: var(--text-detail);
   text-align: right;
 }
 
@@ -644,6 +870,7 @@
   gap: 4px;
   padding: var(--space-3) 0;
   border-top: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .months__item:first-child {
@@ -664,12 +891,12 @@
 
 .months__name {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--text-body);
 }
 
 .months__kept {
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: var(--text-title);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
@@ -679,7 +906,7 @@
   flex-wrap: wrap;
   gap: 0 var(--space-4);
   color: var(--color-text-muted);
-  font-size: 0.86rem;
+  font-size: var(--text-detail);
   font-variant-numeric: tabular-nums;
 }
 

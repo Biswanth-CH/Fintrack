@@ -22,6 +22,8 @@ import { formatMoney, parseAmount, toDecimalString } from '../utils/money';
 import type { PageProps } from './pageProps';
 import { refuse } from '../utils/shake';
 import { AmountInput } from '../components/ui/AmountInput';
+import { Req } from '../components/ui/Req';
+import { useClearOnChange } from '../hooks/useClearOnChange';
 
 type NewKind = 'bank' | 'wallet' | 'cash';
 const KINDS: { value: NewKind; label: string }[] = [
@@ -69,6 +71,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
   const [budgetRows, setBudgetRows] = useState<Record<string, BudgetRow>>({});
   const [goals, setGoals] = useState<GoalRow[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  useClearOnChange({ name, opening, ...Object.fromEntries(Object.entries(budgetRows).map(([id, row]) => [`budget:${id}`, row.text])), ...Object.fromEntries(goals.flatMap((goal) => [[`goal:${goal.key}:name`, goal.name], [`goal:${goal.key}:target`, goal.target], [`goal:${goal.key}:saved`, goal.saved], [`goal:${goal.key}:due`, goal.dueOn]])) }, (field) => setErrors((all) => (all[field] ? Object.fromEntries(Object.entries(all).filter(([key]) => key !== field)) : all)));
   const [saving, setSaving] = useState(false);
   // Same ids across retries, so a repeated tap or a retry after a timeout creates one account.
   const ids = useRef({ account: newId(), operation: newId(), key: '' });
@@ -242,7 +245,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
           </div>
           <div className="field">
             <label htmlFor={nameId} className="field__label">
-              Account name
+              Account name<Req />
             </label>
             <input id={nameId} className="field__input" maxLength={60} placeholder={kind === 'bank' ? 'e.g. HDFC Savings' : kind === 'wallet' ? 'e.g. Paytm' : 'e.g. Travel cash'} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={Boolean(errors.name)} data-testid="account-name" />
             {errors.name && <span className="field__error">{errors.name}</span>}
@@ -346,7 +349,7 @@ export function AddAccountPage({ navigate, goBack }: PageProps) {
                   </div>
                   {(err('target') || err('saved')) && <span className="field__error">{err('target') ?? err('saved')}</span>}
                   <label className="field__label" htmlFor={`${goal.key}-due`}>
-                    Due date (optional)
+                    Due date
                   </label>
                   <DateField id={`${goal.key}-due`} optional min={todayKey()} value={goal.dueOn} onChange={(dueOn) => update({ dueOn })} />
                   <button type="button" className="link-button" onClick={() => setGoals((all) => all.filter((g) => g.key !== goal.key))}>

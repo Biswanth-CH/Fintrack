@@ -12,6 +12,8 @@ import { useAccountStyle } from './BankCard';
 import { CardLook } from './CardLook';
 import { refuse } from '../../utils/shake';
 import { AmountInput } from '../ui/AmountInput';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 /** Reads a day-of-month field: empty means "not set". */
 export function parseDay(text: string): { ok: true; day: number | null } | { ok: false; error: string } {
@@ -26,6 +28,7 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
   const c = account.currency;
   const [draft, setDraft] = useState({ name: '', limit: '', statement: '', due: '', notes: '' });
   const [formError, setFormError] = useState<string | null>(null);
+  useClearOnChange({ draft }, () => setFormError(null));
   const [busy, setBusy] = useState(false);
   const fid = useId();
   const fieldId = (n: string) => `${fid}-${n}`;
@@ -84,13 +87,13 @@ export function EditCardModal({ card, isOpen, onClose }: { card: CardView; isOpe
         <CardLook account={{ ...account, name: draft.name.trim() || account.name }} look={look} onChange={setLook} label="Available credit" value={balance(card.summary.availableMinor, c)} />
         <div className="field">
           <label htmlFor={fieldId('name')} className="field__label">
-            Card name
+            Card name<Req />
           </label>
           <input id={fieldId('name')} className="field__input" maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} data-testid="edit-card-name" />
         </div>
         <div className="field">
           <label htmlFor={fieldId('limit')} className="field__label">
-            Credit limit ({c})
+            Credit limit ({c})<Req />
           </label>
           <AmountInput id={fieldId('limit')} className="field__input" value={draft.limit} onValue={(text) => setDraft({ ...draft, limit: text })} data-testid="edit-card-limit" />
         </div>

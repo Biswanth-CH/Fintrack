@@ -6,7 +6,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./logo-graph.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#081213" />
+    <meta name="theme-color" content="#07090c" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="preload" href="./assets/manrope-latin-wght-normal-B6Sd7_ZV.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./assets/manrope-latin-ext-wght-normal-C-cYlMBm.woff2" as="font" type="font/woff2" crossorigin />
@@ -17,13 +17,21 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="FinTrack" />
     <meta name="description" content="FinTrack. Accounts, budgets, cards and goals in one place, online or offline." />
+    <style>
+      /* The page's own colour while the styles are still on their way. */
+      html { background: #07090c; }
+      html:where([data-color-scheme='light']) { background: #eceff3; }
+    </style>
     <script>
       // Apply the saved theme before first paint (no light/dark flash). Key: services/local/preferences.ts.
       (function () {
-        var pref = 'system';
-        try { pref = localStorage.getItem('fintrack-theme') || 'system'; } catch (e) {}
-        var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset.colorScheme = dark ? 'dark' : 'light';
+        // Dark unless light was chosen, or "System" (kept as "device") on a light phone.
+        var pref = null;
+        try { pref = localStorage.getItem('fintrack-theme'); } catch (e) {}
+        var light = pref === 'light' || (pref === 'device' && window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.colorScheme = light ? 'light' : 'dark';
+        document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+        if (light) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#eceff3');
         // Custom accent colour (services/accent.ts keeps this stylesheet up to date).
         try {
           var css = localStorage.getItem('fintrack-accent-css');
@@ -37,10 +45,10 @@
       })();
     </script>
     <title>FinTrack</title>
-    <script type="module" crossorigin src="./assets/index-cFSXhmix.js"></script>
+    <script type="module" crossorigin src="./assets/index-BI2qYOSW.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/react-C58kSzQO.js">
     <link rel="modulepreload" crossorigin href="./assets/supabase-B0cyXza_.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BuC0te8M.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-B27d-egk.css">
   </head>
   <body>
     <div id="root"></div>

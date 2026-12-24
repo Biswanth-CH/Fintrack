@@ -16,19 +16,29 @@ export function activeNavTab(route: Route, previousTab: NavTabId = 'home'): NavT
   return route.name === 'sync' || route.name === 'theme' || route.name === 'security' || route.name === 'login' || route.name === 'feedback' || route.name === 'notification-settings' ? 'profile' : previousTab;
 }
 
-/* Reused verbatim from GymTrack's navTabs.ts (pill dragging maths). */
-
-/** Finger-following pill: left edge (px from the track start) so its centre is under the finger. */
-export function pillOffsetAt(fingerX: number, trackLeft: number, trackWidth: number, count: number = NAV_TABS.length): number {
-  if (trackWidth <= 0) return 0;
-  const slot = trackWidth / count;
-  const offset = fingerX - trackLeft - slot / 2;
-  return Math.max(0, Math.min(trackWidth - slot, offset));
+/** Where a tab lies along the bar, in px. Tabs are as wide as their names need. */
+export interface TabSlot {
+  left: number;
+  width: number;
 }
 
-/** The tab the pill settles on when the finger lifts: the one it covers most. */
-export function nearestTabForOffset(offset: number, trackWidth: number, count: number = NAV_TABS.length): number {
-  if (trackWidth <= 0) return 0;
-  const slot = trackWidth / count;
-  return Math.max(0, Math.min(count - 1, Math.round(offset / slot)));
+const centreOf = (slot: TabSlot): number => slot.left + slot.width / 2;
+
+/** The tab at `x`. */
+export function tabAt(x: number, slots: readonly TabSlot[]): number {
+  const index = slots.findIndex((slot) => x < slot.left + slot.width);
+  return index === -1 ? Math.max(0, slots.length - 1) : index;
+}
+
+/** The pill with its centre under the finger, never past the first or last tab. Its width changes from one tab's to the next. */
+export function pillUnder(x: number, slots: readonly TabSlot[]): TabSlot {
+  const first = slots[0];
+  const last = slots[slots.length - 1];
+  if (!first || !last) return { left: 0, width: 0 };
+  const centre = Math.min(centreOf(last), Math.max(centreOf(first), x));
+  const next = Math.max(1, slots.findIndex((slot) => centreOf(slot) >= centre));
+  const [a, b] = [slots[next - 1] ?? first, slots[next] ?? last];
+  const share = centreOf(b) === centreOf(a) ? 0 : (centre - centreOf(a)) / (centreOf(b) - centreOf(a));
+  const width = a.width + (b.width - a.width) * share;
+  return { left: centre - width / 2, width };
 }

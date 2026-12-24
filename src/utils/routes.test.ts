@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chainFor, initialChain, parseHash, planNavigation, routeToHash } from './routes';
-import { activeNavTab, nearestTabForOffset, NAV_TABS, pillOffsetAt, tabRoute } from './navTabs';
+import { activeNavTab, NAV_TABS, pillUnder, tabAt, tabRoute } from './navTabs';
 import { routeDirection } from './routeMotion';
 
 describe('hash routes', () => {
@@ -47,10 +47,13 @@ describe('navigation tabs', () => {
     expect(activeNavTab({ name: 'analytics', view: 'income' })).toBe('analytics');
   });
 
-  it('pill drag maths (from GymTrack)', () => {
-    expect(pillOffsetAt(0, 0, 500)).toBe(0);
-    expect(pillOffsetAt(1000, 0, 500)).toBe(400);
-    expect(nearestTabForOffset(210, 500)).toBe(2);
+  it('the pill follows the finger over tabs of different widths', () => {
+    const slots = [{ left: 0, width: 60 }, { left: 60, width: 40 }, { left: 100, width: 100 }];
+    expect(pillUnder(-50, slots)).toEqual(slots[0]);
+    expect(pillUnder(80, slots)).toEqual(slots[1]);
+    expect(pillUnder(999, slots)).toEqual(slots[2]);
+    expect(pillUnder(115, slots)).toEqual({ left: 80, width: 70 });
+    expect([tabAt(-5, slots), tabAt(59, slots), tabAt(60, slots), tabAt(150, slots), tabAt(500, slots)]).toEqual([0, 0, 1, 2, 2]);
   });
 });
 

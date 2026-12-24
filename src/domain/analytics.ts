@@ -12,7 +12,7 @@ import type { RateQuote } from './ledger';
  * can never be counted. Amounts keep their own currency until converted here with stored rates.
  */
 
-export type PeriodChoice = { kind: 'week' } | { kind: 'month' } | { kind: 'year' } | { kind: 'all' } | { kind: 'custom'; from: DateKey; to: DateKey };
+export type PeriodChoice = { kind: 'day'; on: DateKey } | { kind: 'week' } | { kind: 'month' } | { kind: 'year' } | { kind: 'all' } | { kind: 'custom'; from: DateKey; to: DateKey };
 export type Bucket = 'day' | 'month';
 
 export interface PeriodRange {
@@ -23,6 +23,7 @@ export interface PeriodRange {
 
 /** `weekStart`: 0 Sunday … 6 Saturday. */
 export function periodRange(choice: PeriodChoice, today: DateKey, weekStart = 1): PeriodRange {
+  if (choice.kind === 'day') return { from: choice.on, to: choice.on, bucket: 'day' };
   if (choice.kind === 'week') return { ...weekRange(today, weekStart), bucket: 'day' };
   if (choice.kind === 'year') return { from: `${today.slice(0, 4)}-01-01`, to: `${today.slice(0, 4)}-12-31`, bucket: 'month' };
   if (choice.kind === 'month') {

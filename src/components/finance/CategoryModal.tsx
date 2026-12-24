@@ -10,6 +10,8 @@ import { IconPicker } from './IconPicker';
 import { CategoryBadge } from './icons';
 import { refuse } from '../../utils/shake';
 import { AmountInput } from '../ui/AmountInput';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 interface CategoryModalProps {
   isOpen: boolean;
@@ -35,6 +37,7 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
   const icon = picked ?? iconFromName(name) ?? 'circle-ellipsis';
   const [limit, setLimit] = useState('');
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ name, description, limit }, () => setError(null));
   const [saving, setSaving] = useState(false);
   /** Set once a new category is saved, so a retry after a failed limit doesn't add it twice. */
   const created = useRef<Category | null>(null);
@@ -100,7 +103,7 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
       >
         <div className="field">
           <label htmlFor={`${fid}-name`} className="field__label">
-            Name
+            Name<Req />
           </label>
           <div className="field__with-badge">
             <CategoryBadge icon={icon} />
@@ -110,7 +113,7 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
         {kind === 'expense' && (
           <div className="field">
             <label htmlFor={`${fid}-limit`} className="field__label">
-              Monthly limit in {currency} (optional)
+              Monthly limit in {currency}
             </label>
             {percentRule ? (
               <p className="inline-note">{percentRule.basisPoints / 100}% of income. Change it in Budgets.</p>
@@ -122,7 +125,7 @@ export function CategoryModal({ isOpen, kind, category = null, existing, onClose
         <IconPicker key={category?.id ?? 'new'} value={icon} name={name} isNew={!category} onChange={setPicked} />
         <div className="field">
           <label htmlFor={`${fid}-description`} className="field__label">
-            Description (optional)
+            Description
           </label>
           <input id={`${fid}-description`} className="field__input" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Plus, SlidersHorizontal } from 'lucide-react';
+import { Plus, Shapes, SlidersHorizontal } from 'lucide-react';
 import type { Category, CategoryKind } from '../../types/finance';
 import { Modal } from '../Modal';
 import { CategoryModal } from './CategoryModal';
@@ -27,9 +27,8 @@ export function CategoryField({ id, kind, value, categories, existing, onChange,
   return (
     <>
       <button id={id} type="button" className="picker" aria-haspopup="dialog" aria-expanded={open} aria-invalid={invalid || undefined} onClick={() => setOpen(true)} data-value={value ?? ''} data-testid={testId}>
-        {chosen && <CategoryBadge icon={chosen.icon} size={15} />}
+        {chosen ? <CategoryBadge icon={chosen.icon} size={16} /> : <Shapes size={16} aria-hidden="true" />}
         <span className={`picker__text${chosen ? '' : ' picker__text--empty'}`}>{chosen?.name ?? 'Choose'}</span>
-        <ChevronDown size={16} aria-hidden="true" />
       </button>
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Category">
         <div className="category-grid" role="radiogroup" aria-label="Category">

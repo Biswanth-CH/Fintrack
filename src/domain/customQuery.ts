@@ -4,7 +4,7 @@ import { parseAmount, toDecimalString } from '../utils/money';
 import type { TypeFilter } from './transactionQuery';
 
 /** The custom report: conditions put together one at a time, like a query. */
-export const FILTER_KINDS = ['amount', 'category', 'subcategory', 'date', 'time', 'account', 'type', 'method'] as const;
+export const FILTER_KINDS = ['amount', 'category', 'subcategory', 'description', 'date', 'time', 'account', 'type', 'method'] as const;
 export type FilterKind = (typeof FILTER_KINDS)[number];
 
 /**
@@ -50,6 +50,24 @@ export function withCondition(conditions: readonly Condition[], added: Condition
   return last < 0 ? [...conditions, added] : [...conditions.slice(0, last + 1), added, ...conditions.slice(last + 1)];
 }
 
+/** A filter added, or taken away with its place in the list, so it can be undone without losing what was filled in since. */
+export type FilterStep = { added: string } | { removed: { condition: Condition; at: number }[] };
+
+/** What changed from one list to the next. Null when only what is inside the filters did. */
+export function stepBetween(before: readonly Condition[], after: readonly Condition[]): FilterStep | null {
+  const added = after.find((each) => !before.some((old) => old.id === each.id));
+  if (added) return { added: added.id };
+  const removed = before.map((condition, at) => ({ condition, at })).filter(({ condition }) => !after.some((each) => each.id === condition.id));
+  return removed.length > 0 ? { removed } : null;
+}
+
+export function undoStep(conditions: readonly Condition[], step: FilterStep): Condition[] {
+  if ('added' in step) return conditions.filter((each) => each.id !== step.added);
+  const next = [...conditions];
+  for (const { condition, at } of step.removed) next.splice(Math.min(at, next.length), 0, condition);
+  return next;
+}
+
 /** Subcategories are asked for only of the chosen categories: without its category, a chosen one goes. */
 export function withoutStrays(conditions: readonly Condition[], subcategories: readonly { id: string; categoryId: string }[]): Condition[] {
   const chosen = new Set(conditions.filter((each) => each.kind === 'category').flatMap((each) => each.values));
@@ -58,7 +76,15 @@ export function withoutStrays(conditions: readonly Condition[], subcategories: r
 }
 
 type Range = { from: string | null; to: string | null };
-export type SearchFilters = Partial<{ category: string[]; subcategory: string[]; account: string[]; type: TransactionKind[]; method: PaymentMethod[]; amount: Range[]; date: { from: DateKey | null; to: DateKey | null }[]; time: Range[] }>;
+export type SearchFilters = Partial<{ category: string[]; subcategory: string[]; description: string[]; account: string[]; type: TransactionKind[]; method: PaymentMethod[]; amount: Range[]; date: { from: DateKey | null; to: DateKey | null }[]; time: Range[] }>;
+
+/** The same filters for a part of the time only. The part has something in it, so at least one of the dates given reaches into it. */
+export function within(filters: SearchFilters, from: DateKey, to: DateKey): SearchFilters {
+  const later = (a: DateKey | null, b: DateKey) => (a && a > b ? a : b);
+  const earlier = (a: DateKey | null, b: DateKey) => (a && a < b ? a : b);
+  const dates = (filters.date ?? [{ from: null, to: null }]).map((each) => ({ from: later(each.from, from), to: earlier(each.to, to) }));
+  return { ...filters, date: dates.filter((each) => each.from <= each.to) };
+}
 
 const KINDS: Record<Exclude<TypeFilter, 'all'>, TransactionKind[]> = { income: ['income'], expense: ['expense'], transfer: ['transfer', 'card_payment'] };
 

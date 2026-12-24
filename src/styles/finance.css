@@ -43,7 +43,7 @@
   background: none;
   box-shadow: none;
   color: var(--color-brand);
-  font-size: 0.92rem;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 
@@ -131,7 +131,7 @@
 .list__day {
   margin: var(--space-3) 0 var(--space-1);
   color: var(--color-text-subtle);
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
   font-weight: 650;
 }
 
@@ -151,6 +151,7 @@
   padding: var(--space-2) 0;
   border: 0;
   border-bottom: 1px solid var(--color-border);
+  border-image: var(--line);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -211,7 +212,7 @@ button.choice-row:hover {
 .account-row__meta {
   overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -252,15 +253,15 @@ button.choice-row:hover {
 
 /* ---------- Balance summary / dashboard ---------- */
 .balance-summary__label {
-  margin: 0 0 var(--space-1);
+  margin: 0 0 var(--space-2);
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   font-weight: 600;
 }
 
 .balance-summary__value {
   font-family: var(--font-display);
-  font-size: 2rem;
+  font-size: var(--text-huge);
   font-weight: 750;
   letter-spacing: -0.02em;
 }
@@ -271,7 +272,7 @@ button.choice-row:hover {
   gap: 4px;
   margin: var(--space-2) 0 0;
   color: var(--color-warning);
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 
 .balance-summary__note--muted {
@@ -293,7 +294,7 @@ button.choice-row:hover {
   align-items: baseline;
   gap: 4px;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font-size: var(--text-small);
   font-weight: 600;
 }
 
@@ -304,14 +305,14 @@ button.choice-row:hover {
 .metric__value {
   overflow-wrap: anywhere;
   font-family: var(--font-display);
-  font-size: 1.2rem;
+  font-size: var(--text-amount);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .metric__note {
   color: var(--color-warning);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
 }
 
 /* ---------- Account detail ---------- */
@@ -325,12 +326,12 @@ button.choice-row:hover {
 .account-hero__meta {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 
 .account-hero__balance {
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: var(--text-huge);
   font-weight: 750;
 }
 
@@ -354,7 +355,7 @@ button.choice-row:hover {
   padding-top: var(--space-2);
   border-top: 3px solid var(--color-border-strong);
   color: var(--color-text-subtle);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-weight: 600;
   counter-increment: step;
 }
@@ -379,7 +380,7 @@ button.choice-row:hover {
   display: block;
   margin-top: 4px;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-weight: 450;
 }
 
@@ -392,7 +393,7 @@ button.choice-row:hover {
   min-width: 92px;
   min-height: 40px;
   padding: 0 32px 0 var(--space-3);
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 
 .settings-row[aria-disabled='true'] {
@@ -448,25 +449,146 @@ button.choice-row:hover {
 }
 
 /* ---------- Notifications ---------- */
-.notification {
+/* The bell hangs from the top edge of its card, beside how many are new. */
+.card.bell-card {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  min-height: 112px;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 0 var(--space-5);
 }
 
-.notification:last-child {
+.bell {
+  --bell: rgb(var(--color-tone-rgb));
+  width: 96px;
+  height: 104px;
+  flex: none;
+  overflow: visible;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.26));
+}
+
+.bell-card .bell {
+  align-self: flex-start;
+  margin-top: -4px;
+}
+
+.bell__light { stop-color: color-mix(in srgb, #ffffff 46%, var(--bell)); }
+.bell__tone { stop-color: color-mix(in srgb, #ffffff 6%, var(--bell)); }
+.bell__shade { stop-color: color-mix(in srgb, #000000 34%, var(--bell)); }
+
+.bell__ring {
+  fill: none;
+  stroke: color-mix(in srgb, #000000 24%, var(--bell));
+  stroke-width: 4px;
+}
+
+.bell__clapper {
+  fill: color-mix(in srgb, #000000 42%, var(--bell));
+}
+
+.bell__band,
+.bell__rim,
+.bell__glint {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.16);
+  stroke-linecap: round;
+  stroke-width: 1.5px;
+}
+
+.bell__rim,
+.bell__glint {
+  stroke: rgba(255, 255, 255, 0.34);
+}
+
+.bell__glint {
+  stroke-width: 3.5px;
+}
+
+.bell__bracket {
+  fill: #8d96a1;
+  stroke: rgba(255, 255, 255, 0.3);
+  stroke-width: 1px;
+}
+
+.bell__swing {
+  transform-origin: 48px 11px;
+}
+
+.bell--ringing .bell__swing {
+  animation: bell-swing 1200ms 350ms ease-in-out;
+}
+
+@keyframes bell-swing {
+  0%, 100% { transform: none; }
+  15% { transform: rotate(11deg); }
+  35% { transform: rotate(-9deg); }
+  55% { transform: rotate(6deg); }
+  75% { transform: rotate(-3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bell--ringing .bell__swing {
+    animation: none;
+  }
+}
+
+html[data-motion='off'] .bell--ringing .bell__swing {
+  animation: none;
+}
+
+.bell-card__text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-title);
+}
+
+.bell-card__count {
+  margin-right: 4px;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.bell-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-8, 48px) 0;
+}
+
+.bell-empty .bell {
+  width: 144px;
+  height: 156px;
+}
+
+.bell-empty__title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 650;
+}
+
+.notification {
+  border-bottom: 1px solid var(--color-border);
+  border-image: var(--line);
+}
+
+.notification:last-child,
+.notification:has(+ .notification > .list__day),
+.list--swipe .notification .swipe-row {
   border-bottom: 0;
 }
 
 .notification__body {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 0;
-  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  display: grid;
+  width: 100%;
+  align-items: start;
+  gap: 2px var(--space-3);
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  padding: var(--space-3) var(--space-4);
   border: 0;
   background: transparent;
   color: inherit;
@@ -475,18 +597,35 @@ button.choice-row:hover {
   cursor: pointer;
 }
 
+/* Tinted like the Home cards they stand for. */
+.notification__icon {
+  flex: none;
+  color: var(--color-brand);
+  fill: rgba(var(--color-tone-rgb), 0.26);
+}
+
+.notification__side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.4em;
+}
+
 .notification__dot {
-  position: absolute;
-  top: calc(var(--space-3) + 4px);
-  left: 4px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--color-brand);
 }
 
+.notification__icon.lucide-wallet {
+  fill: none; /* its open flap would be filled as a triangle */
+}
+
 .notification__title {
   font-weight: 550;
+  overflow-wrap: anywhere;
 }
 
 .notification--unread .notification__title {
@@ -494,13 +633,15 @@ button.choice-row:hover {
 }
 
 .notification__text {
+  grid-column: 2 / -1;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-detail);
+  overflow-wrap: anywhere;
 }
 
 .notification__time {
   color: var(--color-text-subtle);
-  font-size: 0.78rem;
+  font-size: var(--text-small);
 }
 
 /* ---------- Forms ---------- */
@@ -520,7 +661,7 @@ button.choice-row:hover {
 .amount-field__input {
   min-height: 52px;
   font-family: var(--font-display);
-  font-size: 1.75rem;
+  font-size: var(--text-huge);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -555,7 +696,7 @@ button.choice-row:hover {
   background: var(--color-surface-raised);
   color: inherit;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   font-weight: 550;
   cursor: pointer;
 }
@@ -602,7 +743,7 @@ button.choice-row:hover {
   padding: 1px 4px;
   border-radius: var(--radius-full);
   background: var(--color-surface-raised);
-  font-size: 0.7rem;
+  font-size: var(--text-tiny);
 }
 
 .category-grid {
@@ -624,7 +765,7 @@ button.choice-row:hover {
   background: var(--color-surface-raised);
   color: inherit;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-weight: 550;
   text-align: center;
   cursor: pointer;
@@ -645,6 +786,25 @@ button.choice-row:hover {
 .category-tile--new {
   border-style: dashed;
   color: var(--color-text-muted);
+}
+
+/* Names only, so wider and lower. */
+.category-grid--text {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+
+.category-grid--text .category-tile {
+  min-height: 56px;
+  font-size: var(--text-detail);
+}
+
+.category-grid--text .category-tile--new {
+  flex-direction: row;
+}
+
+.category-grid--text .category-tile > span:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .icon-picker {
@@ -686,7 +846,7 @@ button.choice-row:hover {
   grid-column: 1 / -1;
   margin: var(--space-2) 0;
   color: var(--color-text-muted);
-  font-size: 0.86rem;
+  font-size: var(--text-detail);
 }
 
 .letter-icon {
@@ -711,7 +871,7 @@ button.choice-row:hover {
 .tx-detail__amount {
   margin: 0 0 var(--space-3);
   font-family: var(--font-display);
-  font-size: 1.9rem;
+  font-size: var(--text-huge);
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
@@ -726,6 +886,7 @@ button.choice-row:hover {
   gap: var(--space-4);
   padding: var(--space-2) 0;
   border-top: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .tx-detail__row dt {
@@ -745,7 +906,7 @@ button.choice-row:hover {
   }
 
   .balance-summary__value {
-    font-size: 1.8rem;
+    font-size: var(--text-huge);
   }
 }
 
@@ -764,7 +925,7 @@ button.choice-row:hover {
 .page-subtitle {
   margin: calc(var(--space-2) * -1) 0 0;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
 }
 
 .hinted {
@@ -774,16 +935,61 @@ button.choice-row:hover {
   gap: var(--space-3);
 }
 
+/* The button stays with the last word of its label. */
+.info-note__word {
+  white-space: nowrap;
+}
+
+/* Small to the eye, not to the finger. Its middle is the middle of the capitals beside it (0.7em high). */
+.info-note {
+  position: relative;
+  display: inline-grid;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  line-height: 0;
+  vertical-align: calc(0.35em - 6.5px);
+}
+
+.info-note::after {
+  position: absolute;
+  inset: -14px;
+  content: '';
+}
+
+.menu.info-note__text {
+  max-width: min(320px, calc(100vw - 16px));
+  padding: var(--space-2) var(--space-4);
+  /* It sits inside the word that keeps the button on its line. */
+  white-space: normal;
+  text-wrap: pretty;
+  transition: opacity 200ms var(--ease);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  line-height: 1.4;
+}
+
+.menu.info-note__text.is-leaving {
+  opacity: 0;
+}
+
 .swipe-hint {
   display: flex;
   align-items: center;
   gap: 4px;
   margin: 0 0 calc(var(--space-1) * -1);
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
 }
 
 .field__hint:empty,
+.metric__note--quiet {
+  color: var(--color-text-muted);
+}
+
 .metric__note:empty {
   display: none;
 }
@@ -804,7 +1010,7 @@ button.choice-row:hover {
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-detail);
 }
 
 .field__hint--warning {
@@ -876,7 +1082,7 @@ button.choice-row:hover {
 }
 
 .budget-overview__value {
-  font-size: 1.05rem;
+  font-size: var(--text-title);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -892,14 +1098,11 @@ button.choice-row:hover {
   gap: var(--space-2);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .budget-card:last-child {
   border-bottom: 0;
-}
-
-.list--swipe .swipe-row__surface > .budget-card--within {
-  padding-left: calc(var(--space-4) + var(--space-5));
 }
 
 .budget-card__head {
@@ -914,42 +1117,6 @@ button.choice-row:hover {
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.budget-card__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.budget-card__name {
-  font-weight: 600;
-}
-
-.budget-card__meta {
-  color: var(--color-text-muted);
-  font-size: 0.82rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.budget-card__members {
-  color: var(--color-text-muted);
-  font-size: 0.82rem;
-}
-
-.budget-card__percent {
-  font-size: 0.9rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.budget-card--near .budget-card__percent {
-  color: var(--color-warning);
-}
-
-.budget-card--over .budget-card__percent {
-  color: var(--color-danger);
 }
 
 .budget-card__chevron {
@@ -970,7 +1137,7 @@ button.choice-row:hover {
 
 .budget-card__subtitle {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--text-body);
 }
 
 /* Goals and cards */
@@ -1035,13 +1202,13 @@ button.choice-row:hover {
 
 .goal-card__meta {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 
 .card-tile__currency {
   color: var(--color-text-subtle);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   font-weight: 600;
 }
 
@@ -1057,7 +1224,7 @@ button.choice-row:hover {
 }
 
 .card-tile__value {
-  font-size: 0.9rem;
+  font-size: var(--text-body);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -1069,7 +1236,7 @@ button.choice-row:hover {
   border-radius: 999px;
   background: var(--color-surface-raised);
   color: var(--color-text-muted);
-  font-size: 0.72rem;
+  font-size: var(--text-tiny);
   font-weight: 650;
   white-space: nowrap;
 }
@@ -1097,6 +1264,7 @@ button.choice-row:hover {
   gap: var(--space-2);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--color-border);
+  border-image: var(--line);
 }
 
 .plan-row__label {
@@ -1151,7 +1319,7 @@ button.choice-row:hover {
   padding: 4px 8px;
   border-radius: 999px;
   background: var(--color-surface-raised);
-  font-size: 0.82rem;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1192,7 +1360,7 @@ button.choice-row:hover {
 }
 
 .stat-grid .metric__value {
-  font-size: 1.1rem;
+  font-size: var(--text-amount);
   overflow-wrap: normal;
   white-space: nowrap;
 }
@@ -1200,7 +1368,7 @@ button.choice-row:hover {
 .filters__note {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.82rem;
+  font-size: var(--text-small);
 }
 
 .stat-grid .metric__note {
@@ -1275,7 +1443,7 @@ button.choice-row:hover {
 }
 
 .sync-panel__facts dt {
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   color: var(--color-text-subtle);
 }
 
@@ -1286,13 +1454,13 @@ button.choice-row:hover {
 
 .sync-panel__subtitle {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   color: var(--color-danger);
 }
 
 .sync-panel__hint {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   color: var(--color-text-muted);
 }
 
@@ -1319,12 +1487,12 @@ button.choice-row:hover {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-detail);
 }
 
 .sync-panel__item-text span {
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   overflow-wrap: anywhere;
 }
 
@@ -1413,7 +1581,7 @@ button.choice-row:hover {
 
 .accent-editor__note {
   flex-basis: 100%;
-  font-size: 0.8125rem;
+  font-size: var(--text-small);
   color: var(--color-text-muted);
 }
 
@@ -1492,7 +1660,7 @@ button.choice-row:hover {
 
 .card__subtitle {
   margin: var(--space-4) 0 0;
-  font-size: 0.875rem;
+  font-size: var(--text-detail);
   font-weight: 600;
   color: var(--color-text-muted);
 }

@@ -3,6 +3,7 @@ import { CalendarClock, Pause, Pencil, Play, Plus, Repeat, Trash2, TrendingUp } 
 import { EmptyNote } from '../components/EmptyNote';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
+import { CardArt } from '../components/finance/CardArt';
 import { CardHead } from '../components/finance/CardHead';
 import { Facts } from '../components/finance/Facts';
 import { formatDay } from '../components/finance/format';
@@ -59,7 +60,7 @@ export function RecurringPage({ navigate, goBack }: PageProps) {
                 testId="schedule-swipe"
                 actions={[
                   ...(s.status === 'ended' ? [] : [{ label: s.status === 'paused' ? 'Resume' : 'Pause', icon: s.status === 'paused' ? Play : Pause, tone: 'brand' as const, onPress: () => toggle(s) }]),
-                  { label: 'Edit', icon: Pencil, onPress: () => navigate({ name: 'schedule-edit', id: s.id }) },
+                  { label: 'Edit', icon: Pencil, tone: 'brand', onPress: () => navigate({ name: 'schedule-edit', id: s.id }) },
                   { label: 'Delete', icon: Trash2, tone: 'danger', onPress: () => setDeleting(s) },
                 ]}
               >
@@ -87,7 +88,8 @@ export function RecurringPage({ navigate, goBack }: PageProps) {
                 <EmptyState icon={<Repeat size={28} aria-hidden="true" />} title="Nothing recurring yet" message="Add a salary or a monthly bill." />
               </section>
             ) : (
-              <section ref={overviewRef} className="card summary" aria-label="Summary">
+              <section ref={overviewRef} className="card summary card--month" aria-label="Summary">
+                <CardArt kind="month" day={next?.nextRunOn ? Number(next.nextRunOn.slice(8, 10)) : undefined} />
                 {next?.nextRunOn && (
                   <CardHead title={next.name} value={`${next.kind === 'income' ? '+' : '−'}${formatMoney(next.amountMinor, next.currency)}`} tone={next.kind === 'income' ? 'income' : 'expense'} sub="Next" note={formatDay(next.nextRunOn, todayKey())} />
                 )}

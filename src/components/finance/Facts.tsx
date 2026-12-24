@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { InfoLabel } from './InfoNote';
 
 export interface Fact {
   label: string;
@@ -6,6 +7,8 @@ export interface Fact {
   tone?: 'income' | 'expense';
   /** The figure people came for: larger. */
   strong?: boolean;
+  /** How it is worked out, behind a small button. Not for `inline`: a button holds no other button. */
+  info?: string;
 }
 
 /**
@@ -24,7 +27,9 @@ export function Facts({ items, testId, inline = false, row = false }: { items: r
         (item) =>
           item && (
             <Row key={item.label} className={`facts__row${item.strong ? ' facts__row--strong' : ''}`}>
-              <Label className="facts__label">{item.label}</Label>
+              <Label className="facts__label">
+                {item.info && !inline ? <InfoLabel text={item.label} label={`How ${item.label} is worked out`} info={item.info} /> : item.label}
+              </Label>
               <Value className={`facts__value${item.tone ? ` amount--${item.tone}` : ''}`}>{item.value}</Value>
             </Row>
           ),

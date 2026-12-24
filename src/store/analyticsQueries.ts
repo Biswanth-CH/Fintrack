@@ -34,7 +34,7 @@ export function trendQuery(today: DateKey): ReportQuery {
   return query(`trend|${range.from}`, range);
 }
 
-/** The last 30 days, by day: the expense chart's Month and Week, and what was spent today. */
+/** The last 30 days, by day: what was spent today. */
 export function recentQuery(today: DateKey): ReportQuery {
   return query(`recent|${today}`, { from: addDays(today, -29), to: today, bucket: 'day' });
 }
@@ -44,5 +44,5 @@ export async function warmAnalytics(): Promise<void> {
   if (getFinanceState().status !== 'ready') return;
   const today = todayKey();
   const current = periodQuery({ kind: 'month' }, today);
-  await Promise.allSettled([current, previousQuery(current.range), trendQuery(today), recentQuery(today)].map((each) => each && cachedQuery(each.key, each.load)));
+  await Promise.allSettled([current, previousQuery(current.range), trendQuery(today), recentQuery(today), periodQuery({ kind: 'year' }, today)].map((each) => each && cachedQuery(each.key, each.load)));
 }

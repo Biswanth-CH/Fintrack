@@ -2,12 +2,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { setAccentColor, useAccentColor } from '../services/accent';
 import { currentColorScheme } from '../services/theme';
-import { ACCENT_PRESETS, deriveAccentPalette, normalizeHexColor, PASTEL_PRESETS } from '../utils/themeColor';
+import { ACCENT_PRESETS, DEFAULT_ACCENT, deriveAccentPalette, normalizeHexColor, PASTEL_PRESETS } from '../utils/themeColor';
 import { ColorWheel } from './ui/ColorWheel';
 
 interface ColorChoice {
-  /** Saves the choice (null = default FinTrack green). */
-  onSave: (hex: string | null) => void;
+  onSave: (hex: string) => void;
   disabled?: boolean;
 }
 
@@ -15,17 +14,16 @@ const DEFAULT_WHEEL_START = '#3B82F6';
 
 /** Ready-made accent and pastel colours. */
 export function ColorPresets({ onSave, disabled }: ColorChoice) {
-  const accent = useAccentColor();
-  const scheme = currentColorScheme();
-  const row = (title: string, presets: readonly { name: string; hex: string | null }[]) => (
+  const accent = useAccentColor() ?? DEFAULT_ACCENT;
+  const row = (title: string, presets: readonly { name: string; hex: string }[]) => (
     <div>
       <h2 className="card__subtitle">{title}</h2>
       <div className="accent-presets" role="radiogroup" aria-label={title}>
         {presets.map((preset) => {
           const selected = accent === preset.hex;
           return (
-            <button key={preset.name} type="button" role="radio" aria-checked={selected} className="accent-preset" onClick={() => onSave(preset.hex)} disabled={disabled} data-testid={`accent-${preset.hex ?? 'default'}`}>
-              <span className={`accent-swatch${selected ? ' is-active' : ''}`} style={{ background: preset.hex ?? (scheme === 'dark' ? '#34D399' : '#0A7550') }}>
+            <button key={preset.name} type="button" role="radio" aria-checked={selected} className="accent-preset" onClick={() => onSave(preset.hex)} disabled={disabled} data-testid={`accent-${preset.hex}`}>
+              <span className={`accent-swatch${selected ? ' is-active' : ''}`} style={{ background: preset.hex }}>
                 {selected && <Check size={18} aria-hidden="true" />}
               </span>
               {preset.name}
@@ -37,8 +35,8 @@ export function ColorPresets({ onSave, disabled }: ColorChoice) {
   );
   return (
     <div className="accent-editor">
-      {row('Accent colours', ACCENT_PRESETS)}
       {row('Pastel colours', PASTEL_PRESETS)}
+      {row('Accent colours', ACCENT_PRESETS)}
     </div>
   );
 }

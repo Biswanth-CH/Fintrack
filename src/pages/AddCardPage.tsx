@@ -14,6 +14,8 @@ import { formatMoney, parseAmount, subtractMinor } from '../utils/money';
 import type { PageProps } from './pageProps';
 import { refuse } from '../utils/shake';
 import { AmountInput } from '../components/ui/AmountInput';
+import { Req } from '../components/ui/Req';
+import { useClearOnChange } from '../hooks/useClearOnChange';
 
 /** Add credit card: name, currency, limit, current outstanding, statement and due days, notes. */
 export function AddCardPage({ navigate, goBack }: PageProps) {
@@ -28,6 +30,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
   const [notes, setNotes] = useState('');
   const [look, setLook] = useState(NO_ACCOUNT_STYLE);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  useClearOnChange({ name, limit, outstanding, statementDay, dueDay }, (field) => setErrors((all) => (all[field] ? Object.fromEntries(Object.entries(all).filter(([key]) => key !== field)) : all)));
   const [saving, setSaving] = useState(false);
   const ids = useRef({ card: newId(), op: newId(), key: '' });
   const fid = useId();
@@ -85,21 +88,21 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
         <CardLook account={{ id: ids.current.card, kind: 'credit_card', name: name.trim() || 'New card', currency }} look={look} onChange={setLook} label="Available credit" value={formatMoney(available, currency)} />
         <div className="field">
           <label htmlFor={id('name')} className="field__label">
-            Card name
+            Card name<Req />
           </label>
           <input id={id('name')} className="field__input" maxLength={60} placeholder="e.g. HDFC Regalia" value={name} onChange={(e) => setName(e.target.value)} data-testid="card-name" />
           {errors.name && <span className="field__error">{errors.name}</span>}
         </div>
         <div className="field">
           <label htmlFor={id('currency')} className="field__label">
-            Currency
+            Currency<Req />
           </label>
           <CurrencySelect id={id('currency')} value={currency} onChange={setCurrency} />
         </div>
         <div className="field-pair">
           <div className="field">
             <label htmlFor={id('limit')} className="field__label">
-              Credit limit
+              Credit limit<Req />
             </label>
             <AmountInput id={id('limit')} className="field__input" value={limit} onValue={(text) => setLimit(text)} data-testid="card-limit" />
             {errors.limit && <span className="field__error">{errors.limit}</span>}
@@ -115,14 +118,14 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
         <div className="field-pair">
           <div className="field">
             <label htmlFor={id('statement')} className="field__label">
-              Statement day (optional)
+              Statement day
             </label>
             <input id={id('statement')} className="field__input" inputMode="numeric" placeholder="1–31" value={statementDay} onChange={(e) => setStatementDay(e.target.value.replace(/\D/g, ''))} />
             {errors.statementDay && <span className="field__error">{errors.statementDay}</span>}
           </div>
           <div className="field">
             <label htmlFor={id('due')} className="field__label">
-              Payment due day (optional)
+              Payment due day
             </label>
             <input id={id('due')} className="field__input" inputMode="numeric" placeholder="1–31" value={dueDay} onChange={(e) => setDueDay(e.target.value.replace(/\D/g, ''))} data-testid="card-due" />
             {errors.dueDay && <span className="field__error">{errors.dueDay}</span>}
@@ -130,7 +133,7 @@ export function AddCardPage({ navigate, goBack }: PageProps) {
         </div>
         <div className="field">
           <label htmlFor={id('notes')} className="field__label">
-            Notes (optional)
+            Notes
           </label>
           <textarea id={id('notes')} className="field__input field__textarea" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>

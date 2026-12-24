@@ -73,7 +73,14 @@ export function useAccentColor(): string | null {
 }
 
 if (typeof window !== 'undefined') {
-  applyStylesheet(accentStylesheet(accent));
+  const css = accentStylesheet(accent);
+  applyStylesheet(css);
+  try {
+    // What an older version of the app derived would show for a moment at every start.
+    if (css && window.localStorage.getItem(ACCENT_CSS_STORAGE_KEY) !== css) window.localStorage.setItem(ACCENT_CSS_STORAGE_KEY, css);
+  } catch {
+    // Storage blocked: nothing is kept, so nothing is out of date.
+  }
   // Another tab changed the accent.
   window.addEventListener('storage', (event) => {
     if (event.key === ACCENT_STORAGE_KEY) setAccentColor(readStoredAccent());

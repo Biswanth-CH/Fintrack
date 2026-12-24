@@ -3,12 +3,12 @@ import type { LucideIcon } from 'lucide-react';
 
 /**
  * Nothing here yet, inside a card or a form: a tinted icon, a few words, and a button where it helps.
- * `row` puts them on one line. A whole screen uses EmptyState.
+ * No icon on the cards of Home, which are drawn themselves. `row` puts them on one line. A whole screen uses EmptyState.
  */
-export function EmptyNote({ icon: Icon, text, action, row = false, testId = 'empty-note' }: { icon: LucideIcon; text: string; action?: ReactNode; row?: boolean; testId?: string }) {
+export function EmptyNote({ icon: Icon, text, action, row = false, testId = 'empty-note' }: { icon?: LucideIcon; text: string; action?: ReactNode; row?: boolean; testId?: string }) {
   return (
     <div className={`empty-note${row ? ' empty-note--row' : ''}`} data-testid={testId}>
-      <Icon size={row ? 22 : 26} aria-hidden="true" />
+      {Icon && <Icon size={row ? 22 : 26} aria-hidden="true" />}
       <p className="empty-note__text">{text}</p>
       {action}
     </div>

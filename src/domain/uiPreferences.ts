@@ -62,13 +62,15 @@ export interface UiPreferences extends Record<CardScreen, CardLayout> {
   pieCharts: string[];
   lineCharts: string[];
   barCharts: string[];
+  /** Charts that show percentages instead of amounts. */
+  percentCharts: string[];
   /** `smart`: most used first. `manual`: the order from Edit categories. */
   categorySort: CategorySort;
   categoryOrder: string[];
   /** Categories kept out of the pickers. They still count everywhere. */
   hiddenCategoryIds: string[];
-  /** Shows subcategories. Off, the ones there are stay as they are, out of sight. */
-  subcategories: boolean;
+  /** Shows subcategories, unless switched off: then the ones there are stay as they are, out of sight. (`subcategories` was the older switch, off at first.) */
+  subcategoriesOn: boolean;
   /** Last month (YYYY-MM) whose budgets were celebrated, so it happens once. */
   cheeredMonth: string | null;
   /** Colour, owner name and last digits on each account's card, by account id. */
@@ -86,6 +88,8 @@ export interface UiPreferences extends Record<CardScreen, CardLayout> {
   homeBudgetRows: BudgetRows;
   /** The screen the app opens on (utils/openingScreen.ts). */
   openOn: OpenScreen;
+  /** Theme "System" was picked by hand. The profile starts as "system" for everyone, which alone means dark (utils/theme.ts, chosenTheme). */
+  followsDeviceTheme: boolean;
   /** Home no longer asks for a first account. */
   firstAccountSkipped: boolean;
 }
@@ -100,10 +104,11 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   pieCharts: [],
   lineCharts: [],
   barCharts: [],
+  percentCharts: [],
   categorySort: 'smart',
   categoryOrder: [],
   hiddenCategoryIds: [],
-  subcategories: false,
+  subcategoriesOn: true,
   cheeredMonth: null,
   accountStyles: {},
   budgetGroups: [],
@@ -114,6 +119,7 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   cheeredGoalIds: [],
   homeBudgetRows: 3,
   openOn: 'home',
+  followsDeviceTheme: false,
   firstAccountSkipped: false,
 };
 
@@ -200,15 +206,22 @@ type ChartKinds = Pick<UiPreferences, 'pieCharts' | 'lineCharts' | 'barCharts'>;
 
 /** Charts that are a line until someone chooses bars: Income and expense. */
 const LINE_FIRST: readonly string[] = ['overview.compare'];
+/** The same for a pie: Income by source. */
+const PIE_FIRST: readonly string[] = ['income.source'];
 
 export function chartKind(preferences: ChartKinds, id: string): ChartKind {
   if (preferences.pieCharts.includes(id)) return 'pie';
   if (preferences.lineCharts.includes(id)) return 'line';
-  return LINE_FIRST.includes(id) && !preferences.barCharts.includes(id) ? 'line' : 'bar';
+  if (preferences.barCharts.includes(id)) return 'bar';
+  return LINE_FIRST.includes(id) ? 'line' : PIE_FIRST.includes(id) ? 'pie' : 'bar';
 }
 
 export function withChartKind(preferences: ChartKinds, id: string, kind: ChartKind): ChartKinds {
   return { pieCharts: toggleId(preferences.pieCharts, id, kind === 'pie'), lineCharts: toggleId(preferences.lineCharts, id, kind === 'line'), barCharts: toggleId(preferences.barCharts, id, kind === 'bar') };
+}
+
+export function withPercent(preferences: Pick<UiPreferences, 'percentCharts'>, id: string, on: boolean): Pick<UiPreferences, 'percentCharts'> {
+  return { percentCharts: toggleId(preferences.percentCharts, id, on) };
 }
 
 /** Reads saved preferences of any age: unknown or damaged parts fall back to the default. */
@@ -220,10 +233,11 @@ export function normalizeUiPreferences(value: unknown): UiPreferences {
     pieCharts: ids(source.pieCharts),
     lineCharts: ids(source.lineCharts),
     barCharts: ids(source.barCharts),
+    percentCharts: ids(source.percentCharts),
     categorySort: source.categorySort === 'manual' ? 'manual' : 'smart',
     categoryOrder: ids(source.categoryOrder),
     hiddenCategoryIds: ids(source.hiddenCategoryIds),
-    subcategories: source.subcategories === true,
+    subcategoriesOn: source.subcategoriesOn !== false,
     cheeredMonth: typeof source.cheeredMonth === 'string' && /^\d{4}-\d{2}$/.test(source.cheeredMonth) ? source.cheeredMonth : null,
     accountStyles: accountStyles(source.accountStyles),
     budgetGroups: normalizeBudgetGroups(source.budgetGroups),
@@ -234,6 +248,7 @@ export function normalizeUiPreferences(value: unknown): UiPreferences {
     cheeredGoalIds: ids(source.cheeredGoalIds),
     homeBudgetRows: budgetRows(source.homeBudgetRows),
     openOn: OPEN_SCREENS.find((screen) => screen === source.openOn) ?? 'home',
+    followsDeviceTheme: source.followsDeviceTheme === true,
     firstAccountSkipped: source.firstAccountSkipped === true,
   };
 }

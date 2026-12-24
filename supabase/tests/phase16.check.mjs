@@ -1,4 +1,4 @@
-// SQL checks for subcategories and the custom report (Phase 16). To run:
+// SQL checks for subcategories and the custom report (Phases 16 and 17). To run:
 //   node phase16.check.mjs <FinTrack/supabase/migrations folder>
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -228,6 +228,25 @@ check('by category as in the other reports', byCategory.every((each) => each.kin
 check('with the same filters as the table', add(await report({ amount: [{ from: '50', to: '100' }] }, 'day'), 'entry_count') === 2);
 check('a chart is also only one’s own', add(await report({}, 'day', B), 'entry_count') === (await search({}, 'date', true, 50, 0, B)).total);
 check('no other grouping', !(await report({}, 'user_id')).length);
+
+// Phase 17: descriptions and sums.
+await db.exec(`alter table public.transactions disable trigger user; update public.transactions set description = ' Milk ' where id = '${uuid(20)}'; update public.transactions set description = 'milk' where id = '${uuid(22)}'; alter table public.transactions enable trigger user`);
+const milk = await search({ description: ['MILK'] });
+check('by description, whole and in any case', milk.ok && milk.total === 2 && (await search({ description: ['mil'] })).total === 0, milk.error);
+check('with other filters', (await search({ description: ['milk'], date: [{ from: '2026-01-01', to: '2026-01-31' }] })).total === 1);
+const byDescription = await report({}, 'description');
+check('chart by description: every transaction once', Array.isArray(byDescription) && add(byDescription, 'entry_count') === everything.total, byDescription.error);
+check('one key whatever the case, a readable label', byDescription.filter((each) => each.key === 'milk').reduce((sum, each) => sum + each.entry_count, 0) === 2 && byDescription.every((each) => each.key === null || (each.label === each.label.trim() && each.label.toLowerCase() === each.key)));
+const inside = await report({ category: [market], type: ['expense'] }, 'description');
+const beside = await report({ category: [market], type: ['expense'] }, 'subcategory');
+const split = (rows, key) => { const all = {}; for (const each of rows) all[each[key] ?? 'none'] = (all[each[key] ?? 'none'] ?? 0) + Number(each.total_minor); return JSON.stringify(Object.entries(all).sort()); };
+check('split by subcategory as well, same totals', inside.length > 0 && split(inside, 'subcategory_id') === split(beside, 'key'), split(inside, 'subcategory_id'));
+const whole = await search({}, 'date', true, 1, 0);
+const addedUp = (await as(A, 'select public.search_transactions($1, $2, $3, $4, $5, $6) as x', ['{}', 'date', true, 'UTC', 1, 0])).rows[0].x.sums;
+const wanted = {}; for (const each of everything.rows) if (['income', 'expense'].includes(each.kind)) wanted[each.kind] = (wanted[each.kind] ?? 0) + Math.abs(Number(each.primary_amount_minor));
+check('sums of all of them, not only the page', whole.rows.length === 1 && addedUp.length > 0 && addedUp.every((each) => ['income', 'expense'].includes(each.kind)) && addedUp.reduce((all, each) => all + Number(each.total_minor), 0) === Object.values(wanted).reduce((a, b) => a + b, 0), JSON.stringify([addedUp, wanted]));
+check('nothing found: no sums', JSON.stringify((await as(A, 'select public.search_transactions($1, $2, $3, $4, $5, $6) as x', ['{"description":["nope"]}', 'date', true, 'UTC', 1, 0])).rows[0].x.sums) === '[]');
+check('descriptions are only one’s own', !(await report({}, 'description', B)).some((each) => each.key === 'milk'));
 check('nothing but the known columns and filters', !(await search({}, 'date; drop table x')).ok && !(await search({ any: [] })).ok && !(await search({ category: 'x' })).ok);
 
 await db.exec('set role anon');

@@ -10,6 +10,8 @@ import type { Category } from '../../types/finance';
 import { refuse } from '../../utils/shake';
 import { Modal } from '../Modal';
 import { Select } from '../ui/Select';
+import { Req } from '../ui/Req';
+import { useClearOnChange } from '../../hooks/useClearOnChange';
 
 /** Puts a category, with all its transactions, under another one of the same kind. */
 export function ToSubcategoryDialog({ category, isOpen, onClose }: { category: Category; isOpen: boolean; onClose: () => void }) {
@@ -19,6 +21,7 @@ export function ToSubcategoryDialog({ category, isOpen, onClose }: { category: C
   const [parentId, setParentId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useClearOnChange({ parentId }, () => setError(null));
   /** The same ids for the same request, so trying again after a lost connection can't run it twice. */
   const request = useRef({ key: '', id: '', operation: '' });
   const fid = useId();
@@ -60,7 +63,7 @@ export function ToSubcategoryDialog({ category, isOpen, onClose }: { category: C
       <div className="form">
         <div className="field">
           <label className="field__label" htmlFor={`${fid}-parent`}>
-            Category
+            Category<Req />
           </label>
           <Select id={`${fid}-parent`} value={parentId} options={parents.map((c) => ({ value: c.id, label: c.name }))} onChange={setParentId} placeholder="Choose a category" disabled={busy} testId="parent-category" />
         </div>

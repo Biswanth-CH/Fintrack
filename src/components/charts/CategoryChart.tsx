@@ -1,12 +1,10 @@
 import { useMemo } from 'react';
 import type { BreakdownItem, PeriodRange } from '../../domain/analytics';
 import type { SearchFilters } from '../../domain/customQuery';
-import { formatPercent } from '../../domain/plans';
 import { chartKind } from '../../domain/uiPreferences';
 import { useUiPreferences } from '../../store/uiPreferencesStore';
-import { CategoryPlot } from './CategoryPlot';
-import { ChartFrame } from './ChartFrame';
 import { ChartKindSwitch } from './ChartKindSwitch';
+import { OpenableChart } from './OpenableChart';
 import { moneyScale } from './scale';
 
 /** Totals by category as bars (the default), a line or a pie, remembered for each card. */
@@ -15,20 +13,23 @@ export function CategoryChart({ id, title, items, currency, emptyText, noun, ran
   const scale = moneyScale(currency);
   const { from, to } = range;
   const measure = green ? 'income' : 'expense';
-  const details = useMemo(() => {
-    const filters: SearchFilters = { type: [measure], ...(from || to ? { date: [{ from, to }] } : {}) };
-    return { filters, measure } as const;
-  }, [from, to, measure]);
+  const filters = useMemo((): SearchFilters => ({ type: [measure], ...(from || to ? { date: [{ from, to }] } : {}) }), [from, to, measure]);
   return (
-    <ChartFrame
+    <OpenableChart
+      id={id}
       title={title}
-      hasData={items.length > 0}
-      emptyText={emptyText}
-      columns={['Category', 'Amount', 'Share']}
-      rows={items.map((item) => ({ key: item.key, cells: [item.label, scale.full(item.totalMinor), formatPercent(item.shareBasisPoints)] }))}
+      items={items}
+      axis="category"
+      axisLabel="Category"
+      valueLabel="Amount"
+      kind={kind}
       corner={<ChartKindSwitch id={id} value={kind} kinds={['bar', 'line', 'pie']} />}
-    >
-      <CategoryPlot kind={kind} title={title} items={items} scale={scale} tone={measure} whole={`this ${noun}`} icons details={details} />
-    </ChartFrame>
+      scale={scale}
+      tone={measure}
+      whole={`this ${noun}`}
+      emptyText={emptyText}
+      filters={filters}
+      measure={measure}
+    />
   );
 }
