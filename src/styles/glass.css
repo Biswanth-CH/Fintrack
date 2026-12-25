@@ -237,6 +237,13 @@ body:has(.form-footer) .bottom-nav::before {
   animation-delay: 0ms;
 }
 
+/* Reached by the phone's own swipe back, which has already shown this page: nothing comes in again. */
+.page-transition[data-still] .page > *,
+.page-transition[data-still] .cascade > *,
+.page-transition[data-still] .card-drop > * {
+  animation: none !important;
+}
+
 /* Items added later ("Load more") are already below the fold: no waiting. */
 .cascade.cascade--done > * {
   animation: none;

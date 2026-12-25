@@ -308,10 +308,6 @@
   place-items: center;
 }
 
-.calendar__day:hover:not(:disabled) {
-  background: var(--color-surface-raised);
-}
-
 .calendar__day.is-today {
   color: var(--color-brand);
   font-weight: 750;
@@ -388,6 +384,11 @@
   width: 56px;
   height: 24px;
   opacity: 0.92;
+}
+
+/* Small cards: above the balance, so a long one never runs under it. */
+.carousel .bank-card > .card-chip {
+  bottom: 36px;
 }
 
 /* Pressed into the plastic. */
@@ -609,6 +610,11 @@
   font-size: var(--text-detail);
 }
 
+.bank-card--note:not(.bank-card--large) .bank-card__value {
+  font-size: var(--text-body);
+  white-space: nowrap;
+}
+
 /* The card on its own, on a detail page or while it is being designed. */
 .bank-card--large {
   max-width: 360px;
@@ -682,17 +688,19 @@
 }
 
 /* ---------- Card carousel ---------- */
+/* A small stack: the chosen card in front, the others behind it, showing at the sides (useCardDeck). */
 .carousel {
   --edge: var(--gutter);
   position: relative;
-  display: flex;
-  gap: var(--space-3);
-  margin: 0 calc(var(--edge) * -1);
-  padding: 4px max(14%, calc(50% - 116px)) 12px;
-  overflow: auto hidden;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
+  display: grid;
+  margin: -12px calc(var(--edge) * -1) 0;
+  padding: 24px var(--edge) 14px;
+  overflow: hidden;
+  isolation: isolate;
+  justify-items: center;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .modal .carousel {
@@ -703,14 +711,16 @@
   --edge: var(--space-4);
 }
 
-/* A tab at the edge, in the room before the first card. It goes with the cards when they are swiped. */
+/* A tab at the edge, in the room beside the first card. It fades when another card is in front. */
 .carousel__all {
   position: absolute;
-  top: 8px;
-  bottom: 16px;
+  top: 28px;
+  bottom: 18px;
   left: 0;
   display: grid;
-  width: calc(max((100% - 2 * var(--edge)) * 0.14, 50% - var(--edge) - 116px) - 10px);
+  width: calc(50% - 128px);
+  min-width: 28px;
+  opacity: var(--first, 1);
   max-width: 40px;
   padding: 0;
   border: 0;
@@ -724,13 +734,13 @@
   place-items: center;
 }
 
+.carousel[data-moved] .carousel__all {
+  visibility: hidden;
+}
+
 .carousel__all span {
   transform: rotate(180deg);
   writing-mode: vertical-rl;
-}
-
-.carousel--single {
-  justify-content: center;
 }
 
 .account-choices {
@@ -739,6 +749,7 @@
 }
 
 .account-choice {
+  position: relative;
   display: flex;
   min-height: 56px;
   align-items: center;
@@ -773,27 +784,19 @@
   color: var(--color-brand);
 }
 
-.carousel::-webkit-scrollbar {
-  display: none;
-}
-
 .carousel .bank-card {
-  width: 232px;
-  max-width: 100%;
-  flex: none;
-  opacity: 0.55;
-  scroll-snap-align: center;
-  transform: scale(0.92);
-  transition: transform 300ms var(--spring), opacity 220ms ease-out;
+  width: min(232px, 72%);
+  grid-area: 1 / 1;
+  will-change: transform;
 }
 
 .carousel .bank-card--note {
   align-self: center;
 }
 
-.carousel .bank-card.is-selected {
-  opacity: 1;
-  transform: none;
+/* What a card at the back says steps aside. The card itself stays solid. */
+.carousel .bank-card > * {
+  opacity: var(--near, 1);
 }
 
 .carousel .bank-card--none {
@@ -1420,7 +1423,7 @@ html[data-color-scheme='light'] .card.card--bill {
 }
 
 .tx-form .carousel {
-  padding-top: 2px;
+  padding-top: 16px;
   padding-bottom: 12px;
 }
 
@@ -2301,8 +2304,3 @@ html[data-color-scheme='light'] .card--pad .budget-bar:not(.budget-bar--over) {
   font-size: var(--text-body);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .carousel .bank-card {
-    transition: none;
-  }
-}

@@ -51,6 +51,8 @@ function arrive(key: string, node: HTMLElement): void {
   // Home, away and quickly Home again: the page meets its own cards. That is no morph, and marking it as
   // one would switch off the cards' entrance.
   if (from.page === pageOf(node)) return;
+  // The phone's own swipe back has already shown the way.
+  if (node.closest('.page-transition[data-still]')) return;
   if (performance.now() - from.at > MATCH_WINDOW_MS || prefersReducedMotion() || typeof node.animate !== 'function') return;
   // Measure where the card will rest, without the page's own entrance offset.
   const page = node.closest<HTMLElement>('.page-transition');

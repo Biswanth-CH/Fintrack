@@ -6,6 +6,7 @@ import { SettingsLink } from '../components/SettingsRow';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { changesText } from '../components/StatusBanners';
 import { InstallRow } from '../components/InstallRow';
+import { UpdateRow } from '../components/UpdateRow';
 import { CustomCards } from '../components/finance/CustomCards';
 import { RearrangeButton } from '../components/finance/PageHeader';
 import { AccountRow } from '../components/finance/AccountRow';
@@ -271,6 +272,7 @@ export function ProfilePage({ navigate }: PageProps) {
                 <SettingsLink icon={Bell} label="Notifications" value={mutedCount === 0 ? 'On' : mutedCount === NOTIFICATION_TOPICS.length ? 'Off' : 'Some'} onOpen={() => navigate({ name: 'notification-settings' })} testId="open-notification-settings" />
                 <SettingsLink icon={RefreshCw} label="Sync" value={sync.failed.length > 0 ? 'Failed' : sync.pending > 0 ? `${sync.pending} waiting` : 'Up to date'} onOpen={() => navigate({ name: 'sync' })} testId="open-sync" />
                 <InstallRow />
+                <UpdateRow />
               </SettingsSection>
             ),
           },

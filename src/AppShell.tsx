@@ -202,7 +202,7 @@ const pageKey = (route: Route): string => (route.name === 'analytics' ? '#/analy
  */
 export function AppShell() {
   const { user, connected } = useAuth();
-  const { route, navigate, goBack, activeTab } = useHashRoute(user?.id ?? null);
+  const { route, arrival, navigate, goBack, activeTab } = useHashRoute(user?.id ?? null);
   useFinanceSession(user?.id ?? null, user?.email ?? '', connected);
   useGoogleReturn(user);
   const profile = useFinance((s) => s.profile);
@@ -287,7 +287,7 @@ export function AppShell() {
               onOpenProfile={() => navigate({ name: 'profile' })}
             />
           )}
-          <PageLayer key={shownKey} page={shownKey} under={false} still={false} direction={direction}>
+          <PageLayer key={shownKey} page={shownKey} under={false} still={arrival === 'restore'} direction={direction}>
             <ErrorBoundary resetKey={shownKey}>
               <Suspense fallback={<SkeletonScreen variant="list" label="Loading…" />}>
                 {lockedTab ? <TabLock tab={lockedTab} title={TITLES[lockedTab]} /> : <PageFor route={route} pageProps={{ navigate, goBack }} />}

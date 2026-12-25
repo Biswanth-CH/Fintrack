@@ -568,11 +568,11 @@
 }
 
 /* Touched: the same rounded row in the theme's colour. It comes quickly and leaves softly. */
-:is(.chart__table, .custom-table table) tbody .is-openable:is(:active, :has(:focus-visible)) {
+:is(.chart__table, .custom-table table) tbody .is-openable:is([data-touched], :has(:focus-visible)) {
   --row: rgba(var(--color-brand-rgb), 0.24);
 }
 
-:is(.chart__table, .custom-table table) tbody .is-openable:active > * {
+:is(.chart__table, .custom-table table) tbody .is-openable[data-touched] > * {
   transition-duration: 90ms;
 }
 

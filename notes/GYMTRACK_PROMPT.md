@@ -1,36 +1,301 @@
-# GymTrack: interface, function and speed round
+# GymTrack: touch fixes, Videos and a theme for every card
 
-You are working in the GymTrack folder: React 18, Vite 6, TypeScript, Supabase, a PWA on GitHub Pages built into `docs/`. The same round was just finished in its sister app FinTrack. Bring over what fits, on **every** screen. Everything you need is in this prompt, so leave the FinTrack folder alone apart from reading this file.
+You are working in the GymTrack folder: React 18, Vite 6, TypeScript, Supabase, a PWA on GitHub Pages built into `docs/`. Its sister app FinTrack just had two days of interface work. Bring that here, and add the Videos feature. Everything you need is in this prompt, so leave the FinTrack folder alone apart from reading this file.
 
-This prompt replaces the earlier ones and is safe to run again, also when an older version was already run in full or in part.
+**Part A** is new. **Part B** is the earlier round. This prompt replaces the older ones and is safe to run whatever was already done.
 
 ## Before you change anything
 
-1. Read `PROJECT_CONTEXT.md` and the current code. File names below come from a copy of 20 December 2026, so your code may be newer. Look things up by what they do when a name doesn't match.
-2. **Compare first.** Go through every point below and make a list with one of four marks: already there and works (leave it alone), there but broken or half done (fix it), missing (add it), doesn't apply (say why). Open the app and look, don't judge from the code alone. Never build a second version of something that exists. Then do the work without asking me about each point.
+1. Read `PROJECT_CONTEXT.md` and the current code. File names below come from a copy of 23 December 2026, so your code may be newer. Look things up by what they do when a name doesn't match.
+2. **Compare first.** Mark every point: already there and works (leave it alone), there but half done (fix it), missing (add it), doesn't apply (say why). Open the app and look, don't judge from the code alone. Never build a second version of something that exists. Then do the work without asking me about each point.
 3. Make a backup copy of `src` outside the project.
-4. Measure the built app first: Chrome, 390 px wide, processor 4x slower, 1.6 Mbps with 300 ms delay, median of 5. Note the time to the sign-in form, to the first profile screen on a new phone and on a return visit, KB until then, and each tab switch. Measure the same way at the end.
-5. Use a local stand-in or test data. Never test against the live Supabase project.
+4. Use a local stand-in or test data. Never test against the live Supabase project.
 
 ## Rules
 
-- Keep every existing feature, theme, custom background, the Telugu phrases, and the confetti and rose petals for attendance.
+- Keep every existing feature, theme, custom background, the Telugu phrases, and the confetti and rose petals.
 - Do not open, change or reveal `.env.local`. No secrets, email address or phone number in code, notes or the built site.
 - Do not deploy, commit or push. No GitHub Actions workflow. I build with `npm run build:pages` and push myself.
 - Database changes only as a new file in `supabase/migrations`, additive and safe to run twice. I run it by hand. Never edit old migrations, weaken row-level security, or delete data.
-- A PIN-locked profile must never show anything before its lock is known. No speed change may weaken that.
+- A PIN-locked profile must never show anything before its lock is known.
 - Text people see: short and plain. No semicolons, no long dashes, no unnecessary explanations. Screen reader labels may be fuller.
-- Everything must fit at 320, 360, 375, 390, 412 and 430 px wide, in light and dark. Between those widths too, because that is where things wrap. Respect reduced motion everywhere.
-- Say only what you really tested. If something doesn't work, say so.
+- Everything fits from 320 to 430 px wide, in light and dark, and with a custom background. Respect reduced motion everywhere.
+- **Keep testing short.** Test only what you changed, on one phone size (390 px) in dark, with a quick look at 320 px and at light. Plus the type check, the existing tests and the build. Say in one line what you did not test.
 
-## 1. Track: tooltip and graphs
+# Part A: new
+
+## A1. Touch and motion fixes
+
+**Rows that stay lit.** GymTrack has 27 `:hover` rules in `index.css` and `liquid-glass.css`. On a phone a hover stays after a swipe or a resting finger, so a row looks chosen when it isn't. The app is only used on phones, so:
+
+- Remove every `:hover` rule: cards, rows, buttons, menus, filter options, back button, all of them. If one hides something useful, such as a different colour for danger, move that to the normal state.
+- Rows of lists and tables light up only while they are really pressed: a rounded area (12 px) in the theme colour at 24%, in within 90 ms and out in 280 ms. It goes away as soon as the finger moves 8 px, the list scrolls or the touch is cancelled. Use snippet K1. Rows that light up don't also shrink.
+
+**Swipe back on iPhone.** This is already fixed here (`PageLayer`, `still`, `arrival`). Leave it as it is, and check it still works after the changes below.
+
+**Skipped update.** "Later", or a tap beside the pop-up, hides "Update available" until the next start. Keep a second value `updateWaiting` in `lib/pwa.ts` that stays true until the update is applied. `dismissUpdate` doesn't touch it. While it is true, Profile shows a row "App update" with "Update" at the right, in the card "This device". It uses `applyUpdate`, says "Updating…", and says "Still saving. Try again." when a save is running. The row is gone when there is no update.
+
+**Swipe actions** (`ui/SwipeRow.tsx`), wherever rows can be swiped:
+
+- Icons only, 18 px, with the name for screen readers. A word below the icon only where the icon isn't clear by itself.
+- Softer colours that are the same in every theme: edit `#4a74ad`, neutral `#5a6577`, delete `#b5505a`, done `#3f7d5d`, white icons.
+- The buttons fill the full height of the row, without their own boxes. Only the outer right corners are round, like the card. Pulled too far, there is never a gap or a square edge between the row and the buttons.
+- Calmer movement: it settles in about 480 ms, `cubic-bezier(0.22, 1, 0.36, 1)`. Under the finger it follows directly.
+- Lines between rows fade out at both ends: `linear-gradient(90deg, transparent, <border> 30% 70%, transparent)`.
+
+## A2. Calm surfaces, everywhere
+
+- **One colour, not two.** The page is nearly black (or a very light grey) with one soft glow of the theme colour from the top right corner. Cards are a plain surface with only a touch of the theme colour. Page and cards must differ clearly, and the screen must never look like one block of colour. Custom backgrounds stay as they are.
+- **Softer card borders.** At most 9% white in dark and 9% dark blue in light, brighter only along the top edge. A card that is drawn as a thing (A3) has no border.
+- **Spacing first.** 16 px inside cards, 12 px between cards, 4-point steps. A card may be taller if that keeps it calm. Labels and values of two cards side by side sit at the same height. Measure that.
+- **Charts and tables** look like tinted glass: bars and pie slices see-through with a slightly brighter edge at 15%, thin quiet lines. Table rows take turns between two faint shades, with round ends and no lines. The pressed row uses the same light as in A1.
+- **Hide what isn't needed at first.** Options of a chart sit behind one filter button at the top right of its card. A longer explanation sits behind a small info button beside the label, with room at both ends of its text, and closes by itself after 2 seconds or when you tap elsewhere.
+- **Forms:** a small `*` in the label's own colour for required fields, "optional" in small grey text for the others. An error is plain red text right below its field, without a coloured box.
+- **Dropdowns in settings rows** are plain text with a small arrow, not a pill.
+- **Profile picture:** a tap opens it large, with Update and Remove.
+- **Bottom bar:** the pill behind the chosen tab covers its icon and its whole label, also for long names.
+
+## A3. A theme for every card and its page
+
+In FinTrack the balance card is a wallet, budgets are a clipboard with red pins, savings are a piggy bank, recurring payments are a wall calendar and a transaction is a paper bill. Do the same here with things from a gym.
+
+How to draw them, so they look real and not fake:
+
+- Only light and shadow make it a thing: one light edge on top, one soft shadow below, one or two small details. No photos, no loud textures, nothing that looks like clip art. When in doubt, less.
+- Draw with CSS and small inline SVG in one element behind the content: `<span class="card-art" aria-hidden="true">`, `position: absolute; inset: 0; z-index: -1; pointer-events: none`, with `isolation: isolate` on the card. See snippet K3.
+- Colours come from the theme colour, mixed into the surface. Metal is grey in every theme. Text stays easy to read, at least 4.5 to 1.
+- The same card looks the same when it is empty. An empty card only shows a short line of text, no extra icon.
+- **The page a card opens keeps its theme**, with the same drawing at the top, but calmer.
+- With a custom background or photo on a card, the picture wins and the drawing is left out.
+- No blur in long lists, no endless animation.
+
+| Card or page | Theme |
+|---|---|
+| **Attendance** (Track) | A gym attendance sheet: a wall planner held by two metal rings, the days as punched or stamped boxes. Done is a green stamp, missed a red one, as today. |
+| **This week, weekly report** | A trainer's clipboard: metal clip at the top, a paper sheet, the line graph drawn on it, two sheets showing below. |
+| **Consistency** (score, streak, best) | A weight plate seen from the front: the ring is the plate, the percentage in its hub. The filled part of the ring is the progress. The streak has a small flame. |
+| **Weight data, weight chart** | A bathroom scale: a flat body with round corners, a small round dial window at the top with tick marks and a needle, the latest weight as the number in the window. The needle turns to the new weight after saving, once, in 300 ms. The history page has the same window at the top. |
+| **Profiles** | Membership cards: photo at the left, the name in capitals, a small punched hole for the strap, a fine stripe in the profile's own theme colour. |
+| **Plan and its days** | A training notebook: a spiral or a stitched spine at the left edge, the day as a tab at the side. A rest day is a page with a small moon. |
+| **Leaderboard** | A podium: three steps for the first three with gold, silver and bronze medals, the others as rows of a scoreboard below. Colours of the medals stay the same in every theme. |
+| **Exercises, exercise details** | A barbell or a cable stack at the edge of the card. Machines get the weight stack with its pin, alternatives get a dumbbell. |
+| **Sets and reps** | The pin of a weight stack: each finished set is a plate pushed in. |
+| **Personal record** | A medal on a short ribbon. |
+| **Rest timer, stopwatch** | A stopwatch: round face, crown at the top, tick marks, one hand. |
+| **Warm-up button and list** | Warm: a soft glow from orange to red rising from the lower edge, a small flame. |
+| **Cool-down button and list** | Cool: a soft blue wash with a few fine frost lines in one corner, a snowflake. |
+| **Security** | A padlock plate. |
+| **Feedback** | An envelope with a stamp. |
+| **Videos** | A film strip: a row of small holes along the top and bottom edge of the card. |
+
+**Muscle groups.** Each one has its own look, in Plan, in Exercises and on the pages below it (regions, variations). It has two parts: the muscle itself, taken from the drawings that already exist in `MuscleAnatomyDiagram`, large and faint at the right side of the card, and one quiet motif:
+
+| Group | Motif |
+|---|---|
+| Chest | A bench seen from the side with a barbell above it, broad shield-like curve |
+| Shoulders | Two round caps, like pads on a jersey |
+| Back | A wide V shape from the pull-up bar down |
+| Biceps | A curved arm line with a dumbbell |
+| Triceps | A horseshoe curve with a rope handle |
+| Forearms | A closed grip around a bar |
+| Legs | A squat rack with the bar on it |
+| Core | A two by three grid of soft blocks |
+
+Use the groups that `muscleGroups.ts` really has. A target region uses the look of its group, with only its own part of the muscle bright. The colour stays the theme colour, so the page stays calm. The shape makes the difference.
+
+## A4. Videos
+
+Today videos exist only per variation (`ExerciseFormVideosPage`, table `exercise_form_videos`), and everyone sees them. Extend that. Don't build a second system.
+
+**Where a video can belong**
+
+1. A whole muscle group, for example overall Chest.
+2. A target region, for example Upper Chest.
+3. A variation, as today.
+
+Adding stays what it is: paste a YouTube or Instagram link with a name. No files are uploaded.
+
+**Who can do what**
+
+- Everyone signed in sees all videos, in every profile and account.
+- Each account can hide a video for itself and bring it back. Others still see it. Hiding for one profile, which exists already, stays. A video is shown when it is hidden in neither.
+- Only the account that added a video can edit or delete it. The rules in the database already make sure of that for all three kinds. Deleting asks first and says it is removed for everyone.
+
+**New tab "Videos"** in the bar of the shared section, right after Leaderboard: Profiles, Leaderboard, Videos, Exercises, Timer. Route `#/videos`, `#/videos/<muscle>` and `#/videos/<muscle>/<region>`, added in `types/gym.ts`, `useHashRoute.ts`, `navTabs.ts`, `routeParent.ts`, `routeMotion.ts`, `routeTables.ts` and `HubScreens.tsx`. Five tabs must fit at 320 px.
+
+- At the top the title and "Add video".
+- Below it one section for each muscle group that **has at least one visible video**, in the usual order. Inside it: Overall, then the regions, then the variations, each only if it has a video. If only Upper Chest variations have videos, only Chest, Upper Chest and those variations are shown.
+- No videos at all: "No videos yet" and the button.
+- A small "Hidden" button at the top right, shown only if something is hidden, opens the list to bring them back.
+- "Add video" opens steps that grow out of the button: muscle group, then "Overall" or a target region, then "Overall" or a variation, then link and name. The path chosen so far stays visible and can be tapped to go back. Opened from a muscle group, region or variation, the known steps are skipped.
+
+**The carousel.** Each group of videos is one row that slides sideways and stops at a card: `scroll-snap-type: x mandatory`, the next card showing 24 px at the edge, `data-no-press` where needed so nothing else reacts to the swipe. Small dots below when there is more than one.
+
+- A card: preview picture 16 to 9, name on at most two lines, a small YouTube or Instagram icon, and a menu with Open, Copy link, Hide, and for your own Edit and Delete.
+- YouTube previews: `https://i.ytimg.com/vi/<id>/hqdefault.jpg`, `loading="lazy"`, with a drawn placeholder when it fails. Instagram offers no free preview picture, so draw one with its icon and the look of the muscle group. Take the id only with the existing `parseVideoUrl` and `videoPreviewFor`.
+- The player loads only after a tap, one at a time, in the same protected `iframe` as today (`sandbox`, no autoplay). Sliding on stops it and removes it. This keeps the page fast.
+- If the site sets a content security policy, allow `i.ytimg.com` for pictures and nothing more.
+
+**In Plan and in Exercises** the same carousel and the same "Add video" button:
+
+- On the muscle group page (`MuscleGroupPage`): videos of the whole group.
+- On the region page (`MuscleRegionPage`): videos of that region.
+- On the variation: as now, with the carousel instead of the long list.
+- A section "Videos" with the count, below the regions or variations. Without videos only the button "Add video", no large empty box. "See all" opens that place in the Videos tab.
+
+All of them use one component, for example `VideoSection({ place })`, and one hook. A place is `{ kind: 'muscle' | 'region' | 'exercise', id }`.
+
+**Database.** Add the SQL of snippet K2 as `supabase/migrations/<date>_videos_for_groups_and_regions.sql`. It was tested on a local Postgres, twice in a row, together with the existing rules. Then:
+
+- Extend `FormVideoRow`, `columnsOf`, `tables.ts`, `cloudStore`, `routeTables` and realtime with `region_id`, `muscle_id` and the table `account_hidden_form_videos`. `exercise_id` can now be empty.
+- An app that is published before I run the SQL must keep working: variations as today, and for groups and regions "This needs the latest database update." Ask for the new columns only when they exist, and don't show an error on start.
+- An id that isn't in `muscleGroups.ts` or in the exercise library any more: leave the video out, don't crash.
+- Load the videos when the Videos tab or one of these pages opens, not at the start of the app.
+
+**Check:** add one of each kind, the same link twice in one place (refused with a clear message), hide and bring back, a second account that sees the video but has no Edit or Delete, and a delete that disappears everywhere.
+
+## A5. Snippets
+
+**K1. The pressed row.** Call it once at the start, next to the press feedback. Add these rows to the elements that press feedback leaves alone.
+
+```ts
+const ROWS = '.rank-row, .settings-row, .overview-link, .library-row button, .swipe-row__content, .select-menu__option, .filter-option';
+const WAIT_MS = 80, SLIP_PX = 8, LIT_MS = 160;
+
+export function startRowLight(): void {
+  let row: HTMLElement | null = null;
+  let timer = 0;
+  let from = { x: 0, y: 0 };
+  const options = { capture: true, passive: true };
+  const light = (node: HTMLElement) => node.setAttribute('data-touched', '');
+  const drop = () => {
+    window.clearTimeout(timer);
+    row?.removeAttribute('data-touched');
+    row = null;
+  };
+  document.addEventListener('pointerdown', (event) => {
+    drop();
+    const node = event.button === 0 && event.isPrimary && event.target instanceof Element ? event.target.closest<HTMLElement>(ROWS) : null;
+    if (!node || node.matches(':disabled')) return;
+    row = node;
+    from = { x: event.clientX, y: event.clientY };
+    timer = window.setTimeout(() => light(node), event.pointerType === 'touch' ? WAIT_MS : 0);
+  }, options);
+  document.addEventListener('pointermove', (event) => {
+    if (row && Math.hypot(event.clientX - from.x, event.clientY - from.y) > SLIP_PX) drop();
+  }, options);
+  document.addEventListener('pointerup', () => {
+    const node = row;
+    drop();
+    if (!node) return;
+    light(node); // a quick tap still shows which row it was
+    window.setTimeout(() => node !== row && node.removeAttribute('data-touched'), LIT_MS);
+  }, options);
+  document.addEventListener('pointercancel', drop, options);
+  document.addEventListener('scroll', drop, options);
+}
+```
+
+```css
+/* Give every element of ROWS the class row-light. Pull the light out by 8 px (inset: 3px -8px) where a row has no padding of its own. */
+.row-light { position: relative; isolation: isolate; }
+.row-light::before { position: absolute; z-index: -1; inset: 3px 0; border-radius: 12px; background: rgba(var(--color-brand-rgb), 0.24); content: ''; opacity: 0; pointer-events: none; transition: opacity 280ms ease-out; }
+.row-light[data-touched]::before { opacity: 1; transition-duration: 90ms; }
+```
+
+**K2. Videos: SQL**
+
+```sql
+-- GymTrack: videos for a whole muscle group or a target region, and hiding a video for the account.
+-- Additive and safe to run twice. Nothing is deleted. Run it in the SQL Editor before publishing.
+
+alter table public.exercise_form_videos add column if not exists muscle_id text;
+alter table public.exercise_form_videos add column if not exists region_id text;
+alter table public.exercise_form_videos alter column exercise_id drop not null;
+
+-- A video belongs to exactly one place.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'exercise_form_videos_one_place' and conrelid = 'public.exercise_form_videos'::regclass) then
+    alter table public.exercise_form_videos add constraint exercise_form_videos_one_place
+      check (num_nonnulls(exercise_id, region_id, muscle_id) = 1);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'exercise_form_videos_place_length' and conrelid = 'public.exercise_form_videos'::regclass) then
+    alter table public.exercise_form_videos add constraint exercise_form_videos_place_length
+      check (char_length(coalesce(region_id, muscle_id, 'x')) between 1 and 100);
+  end if;
+end $$;
+
+-- The same link once per place, as for the variations.
+create unique index if not exists exercise_form_videos_region_url_key on public.exercise_form_videos (region_id, video_url) where region_id is not null;
+create unique index if not exists exercise_form_videos_muscle_url_key on public.exercise_form_videos (muscle_id, video_url) where muscle_id is not null;
+
+-- Who may do what stays as it is (row-level security): every signed-in account reads and adds,
+-- only the account that added a video edits or deletes it.
+
+-- Hidden for the whole account. Hiding for one profile (profile_hidden_form_videos) stays as it is.
+create table if not exists public.account_hidden_form_videos (
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  video_id   uuid not null references public.exercise_form_videos (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, video_id)
+);
+create index if not exists account_hidden_form_videos_video_idx on public.account_hidden_form_videos (video_id);
+revoke all on public.account_hidden_form_videos from anon, authenticated;
+grant select, insert, delete on public.account_hidden_form_videos to authenticated;
+alter table public.account_hidden_form_videos enable row level security;
+drop policy if exists account_hidden_form_videos_select_own on public.account_hidden_form_videos;
+drop policy if exists account_hidden_form_videos_insert_own on public.account_hidden_form_videos;
+drop policy if exists account_hidden_form_videos_delete_own on public.account_hidden_form_videos;
+create policy account_hidden_form_videos_select_own on public.account_hidden_form_videos for select to authenticated using (user_id = (select auth.uid()));
+create policy account_hidden_form_videos_insert_own on public.account_hidden_form_videos for insert to authenticated with check (user_id = (select auth.uid()));
+create policy account_hidden_form_videos_delete_own on public.account_hidden_form_videos for delete to authenticated using (user_id = (select auth.uid()));
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') and not exists (
+    select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'account_hidden_form_videos'
+  ) then
+    alter publication supabase_realtime add table public.account_hidden_form_videos;
+  end if;
+end $$;
+```
+
+**K3. Drawing a card as a thing.** The clipboard of FinTrack, as an example of how little is needed. `--tone` is the theme colour as r, g, b.
+
+```css
+.card--clipboard { --paper: color-mix(in srgb, rgb(var(--tone)) 30%, #1b1f25); --lit: rgba(255, 255, 255, 0.1); position: relative; isolation: isolate; padding: 40px 12px 28px; border-color: transparent; background: none; box-shadow: none; }
+[data-theme-light] .card--clipboard { --paper: color-mix(in srgb, rgb(var(--tone)) 17%, #ffffff); --lit: rgba(255, 255, 255, 0.7); }
+.card-art { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.card-art__sheet { position: absolute; inset: 10px 0 14px; border-radius: 10px; background: linear-gradient(165deg, var(--lit), transparent 42%, rgba(0, 0, 0, 0.06)), var(--paper); box-shadow: inset 0 1px 0 var(--lit), 0 2px 3px rgba(0, 0, 0, 0.26), 0 4px 8px rgba(0, 0, 0, 0.12); }
+.card-art__sheet--under { inset: 24px 6px 8px; background: color-mix(in srgb, #000 16%, var(--paper)); }
+.card-art__clip { position: absolute; top: 8px; left: 50%; width: 84px; height: 15px; border-radius: 5px 5px 7px 7px; background: linear-gradient(180deg, #aab2bc, #8d96a1 38%, #6b747f 88%, #8d96a1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 2px rgba(0, 0, 0, 0.28), 0 5px 8px rgba(0, 0, 0, 0.2); transform: translateX(-50%); }
+/* Two metal rings, for the attendance planner. */
+.card-art__rings { position: absolute; top: 1px; right: 30px; left: 30px; height: 14px; background: linear-gradient(90deg, #7e8792, #eef1f4 45%, #8d96a1) 0 0 / 6px 100% no-repeat, linear-gradient(90deg, #7e8792, #eef1f4 45%, #8d96a1) 100% 0 / 6px 100% no-repeat; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+/* The glow of the page. */
+.page-glow { background: radial-gradient(130% 75% at 100% 0%, rgba(var(--tone), 0.12), rgba(var(--tone), 0.055) 40%, rgba(var(--tone), 0)), var(--color-bg); }
+```
+
+Put the under sheet first in the markup, then the sheet, then the clip. Use the app's own names for the theme variables and for its light theme.
+
+## Order and checks for part A
+
+Work in this order: comparison list, A1, A4 with its SQL, A2, A3 card by card, then what is missing from part B. After A3, look at every themed card next to its page, filled and empty, and take away one detail wherever it looks busy.
+
+Finish with a short report: done, already there, not done with the reason, what you did not test, and my steps: run the new SQL file, `npm run build:pages`, commit, push.
+
+# Part B: the earlier round
+
+Most of this is probably done. Go through it with the same four marks and only do what is missing or broken. Where part A says something different, part A wins.
+
+## B1. Track: tooltip and graphs
 
 **Attendance tooltip (bug).** In `ConsistencyTrackerPage.tsx` the title "Attendance", the Week, Month, Year switch and the info button (`AttendanceColourInfo.tsx`) are three separate items in `.heatmap-card__header`, which may wrap. From about 330 to 370 px wide, so on many phones, the button falls onto the next line on the left. Its panel is tied to the button's right edge, so it then opens off the screen.
 
 - Put the title and the info button together in one `div.heatmap-card__heading`, title first, the switch after it. They never separate. When it gets narrow, only the switch moves to the next line.
 - Tie the panel to the header of the card, not to the button (snippet G). It then always fits.
 - Keep closing with the X, Escape and a tap outside.
-- Then check **every** screen for the same kind of problem: anything that opens, and any row with a title plus buttons. Look for wrapped buttons, cut text and sideways scrolling, at all the widths above, with long names. Fix what you find.
+- Then check **every** screen for the same kind of problem: anything that opens, and any row with a title plus buttons. Look for wrapped buttons, cut text and sideways scrolling, with long names. Fix what you find.
 
 **"This week" and "This month"** (`ProgressSummary.tsx`): the bars become one line with a smooth curve (snippet H). Keep the numbers, the Week and Month switch, the texts, the screen reader labels and the test id. The line draws itself from left to right in 300 ms. The scale starts at 0.
 
@@ -40,7 +305,7 @@ The weight chart also gets this: the finger can slide over it to pick a day. The
 
 Charts that compare things side by side, such as muscle groups, stay bars, with one colour for all bars. Only the slices of a pie get a colour each.
 
-## 2. Profile
+## B2. Profile
 
 Profile (`ProfileOverviewPage.tsx`) becomes one card per subject, each with a short title, in this order. Keep every function that is there today.
 
@@ -79,7 +344,7 @@ New pages for Security and Feedback need a place in `types/gym.ts`, `useHashRout
   5. Send a test.
 - Email only. No phone notification.
 
-## 3. Speed
+## B3. Speed
 
 Do:
 - Self-host Inter as one variable `woff2` (Latin, plus Latin Extended if used) with `font-display: swap`, and remove the Google Fonts links. Keep the Telugu text readable with a system font.
@@ -97,7 +362,7 @@ Do:
 
 Does not apply, just list it with the reason: Redis, connection pool and load balancing (Supabase), background queue and OpenTelemetry (no server of our own), server rendering (private app on static hosting), AI streaming (no AI), Brotli and CDN (GitHub Pages decides). Real-user monitoring needs an outside account, so leave it to me.
 
-## 4. Bottom bar
+## B4. Bottom bar
 
 - Fixed at the bottom at all times, 64 px high, icons 24 px, a soft fade behind it (16 px above the bar) so content doesn't show through.
 - As low as possible, so the screen is used for content: `--nav-gap: clamp(4px, env(safe-area-inset-bottom), 8px)` below the bar. Don't add the whole safe area under it. The iPhone home indicator lies on the bar's own lower edge, and the icons and labels move up by `min(4px, env(safe-area-inset-bottom))` to stay clear of it.
@@ -108,14 +373,14 @@ Does not apply, just list it with the reason: Redis, connection pool and load ba
 - The most solid way to keep it fixed on phones: the document doesn't scroll, an inner element does. These places read `window.scrollY` or react to window scrolling, so they must move with it: PullToRefresh, useHashRoute, ProfileDashboard, BottomNav, useLiquidInteractions. If that is too risky, keep window scrolling and say so.
 - Going back returns to the same scroll position.
 
-## 5. Staying signed in, updates, offline
+## B5. Staying signed in, updates, offline
 
 - People stay signed in until they sign out. Only a clear refusal from the sign-in server (400, 401 or 403 with an error code in a JSON answer) may end a session. A 429, a server error, a Wi-Fi login page or a timeout counts as "no connection". Wrap `fetch` for `grant_type=refresh_token` and throw `new TypeError('Failed to fetch')` in those cases.
 - `signOut()` in `authService.ts` ends every device today. Use `scope: 'local'`.
 - New version: show a small pop-up "Update available" with Later and Update when the app is opened, and check every 15 minutes. Never reload during a workout entry or a save.
 - Offline: a slim notice fixed at the very top. GymTrack does not store changes offline, so it must not promise that they sync. Use "You're offline. Changes can't be saved right now." and "Back online." for a few seconds after. Full offline saving is a bigger project. Leave it out and tell me what it would take.
 
-## 6. Hints and forms
+## B6. Hints and forms
 
 - Swipe rows (`WorkoutSplitSelector.tsx`) get a small hint naming the item: "Swipe left on the split for more actions". No icon, shown only where a swipe exists and there are rows.
 - Save button (snippet C): it shrinks to a circle with a spinner while saving, then draws a check once it is **really** saved. Spinner at least 480 ms, check 560 ms. On failure it becomes the button again. Block double taps. The attendance buttons do the same, and then play their existing confetti or petals.
@@ -124,7 +389,7 @@ Does not apply, just list it with the reason: Redis, connection pool and load ba
 - Empty places: instead of plain text, a tinted icon, a few words, and a button where one helps ("No splits yet", Add). One shared component: a one-line version for cards, a centred one for sections.
 - The three system dropdowns (two in `ProfileModal.tsx`, one in `ExerciseFormVideosPage.tsx`) become the app's own menu, growing out of its button, with a check at the chosen item. Arrow keys, Enter and Escape work.
 
-## 7. One look on every screen
+## B7. One look on every screen
 
 GymTrack keeps its own themes, colours and font. This is about how things are drawn and lined up.
 
@@ -139,7 +404,7 @@ GymTrack keeps its own themes, colours and font. This is about how things are dr
 - **Pages:** Back always in the same place, the same title size, the same movement forward and back.
 - Go through all screens: Auth, Profiles, Leaderboard, shared Exercises and Timer, Plan, Day, Split editor, Today, Track, Weight history, Monthly statistics, Exercises, Muscle groups and regions, Exercise details, Form videos, Profile, Edit profile, Security, Feedback, the PIN screen, and every dialog.
 
-## 8. Five design rules, everywhere
+## B8. Five design rules, everywhere
 
 1. **Concentric border radius.** When you nest rounded corners, don't reuse the same radius. Outer radius minus the padding: 24 minus 16 gives 8. Pills and circles stay round.
 2. **4-point spacing.** Every gap, padding and size is a multiple of 4. 13 becomes 12, 18 becomes 16. When in doubt the smaller one, so screens stay compact.
@@ -149,7 +414,7 @@ GymTrack keeps its own themes, colours and font. This is about how things are dr
 
 Put the values in variables in one place first (4, 8, 12, 16, 20, 24, radii as `calc(outer - padding)`), then replace the loose numbers in `index.css` and `liquid-glass.css`. Compare screenshots before and after in light, dark and with a custom background.
 
-## 9. Five animation rules, everywhere
+## B9. Five animation rules, everywhere
 
 1. **Never linear.** Ease out, a fast start and a soft stop. `cubic-bezier(0.25, 0.9, 0.3, 1)`.
 2. **Don't drop everything at once.** Stagger lists 30 ms apart, at most 6 steps.
@@ -159,7 +424,7 @@ Put the values in variables in one place first (4, 8, 12, 16, 20, 24, radii as `
 
 Exceptions: an evenly turning spinner, skeletons, confetti and petals, the shake while rearranging, and anything dragged, which follows the finger. With reduced motion, only fades.
 
-## Snippets
+## Snippets for part B
 
 Adapt names and paths.
 
@@ -513,10 +778,6 @@ For a dialog, in a `useLayoutEffect` when it opens: read `lastTap()`, set `trans
 .switch-toggle:checked::before { translate: 20px 0; }
 ```
 
-## Order and checks
+## Checks for part B
 
-Work in this order and test after each part: the comparison list, Track, Profile with Security and Feedback, bottom bar, sign-in and updates, hints and forms, one look, design rules, animation rules, speed.
-
-Check in a browser at 320, 360, 375, 390, 412 and 430 px, light and dark: the Attendance tooltip open and closed, "This week" with zeros, one value and big jumps, the weight chart, every Profile row, sign in, sign out on one device only, a PIN profile and a locked tab that show nothing before the PIN, an attendance day, sets, weight, a split, every form with an error, no connection and back, the update pop-up, feedback, reduced motion. Run the type check, the tests and the normal build.
-
-Finish with a short report: fixed, added, already there, not applicable with the reason, the times before and after, and the steps only I can do.
+Test only what you changed here, as described in the rules. Always include, if you touched them: a PIN profile and a locked tab show nothing before the PIN, and signing out ends only this device. Run the type check, the tests and the normal build.

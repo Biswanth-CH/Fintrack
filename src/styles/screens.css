@@ -666,11 +666,6 @@ html[data-color-scheme='light'] .ring--near .ring__fill {
   border-radius: 10px;
 }
 
-.swipe-row--card .goal-card:hover,
-.swipe-row--card .card-tile:hover {
-  transform: none;
-}
-
 .swipe-row--card .goal-card,
 .swipe-row--card .card-tile {
   border: 1px solid var(--card-edge);
@@ -843,7 +838,7 @@ html[data-motion='off'] .switch.is-pressed::before {
 }
 
 .suggest__item.is-active,
-.suggest__item:hover {
+.suggest__item[data-touched] {
   background: rgba(var(--color-brand-rgb), 0.12);
 }
 

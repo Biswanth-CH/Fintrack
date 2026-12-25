@@ -70,12 +70,6 @@
   color: #fff;
 }
 
-.button--income:hover:not(:disabled),
-.button--expense:hover:not(:disabled),
-.button--transfer:hover:not(:disabled) {
-  background-color: var(--fill);
-}
-
 .button--income,
 .segmented--kinds .segmented__pill--income { --fill: #0b7d55; }
 .button--expense,
@@ -168,13 +162,34 @@
 button.tx-row,
 button.account-row,
 button.choice-row {
+  position: relative;
   cursor: pointer;
 }
 
-button.tx-row:hover,
-button.account-row:hover,
-button.choice-row:hover {
-  background: linear-gradient(90deg, transparent, var(--color-surface-raised), transparent);
+/* Touched: the same rounded glow as a row of a table (press.ts sets it, never a passing finger). */
+:is(.tx-row, .account-row, .choice-row, .account-choice)::before {
+  position: absolute;
+  z-index: -1;
+  border-radius: 12px;
+  background: rgba(var(--color-brand-rgb), 0.24);
+  content: '';
+  inset: 3px -8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 280ms var(--ease);
+}
+
+.swipe-row :is(.tx-row, .account-row)::before {
+  inset-inline: 8px;
+}
+
+:is(.tx-row, .account-row, .choice-row, .account-choice)[data-touched]::before {
+  opacity: 1;
+  transition-duration: 90ms;
+}
+
+button:is(.tx-row, .account-row, .choice-row, .account-choice) {
+  isolation: isolate;
 }
 
 /* Just the icon, in its own tint or the accent. The tint is lifted or deepened until it reads on a card. */
@@ -1161,12 +1176,6 @@ html[data-motion='off'] .bell--ringing .bell__swing {
     border-color 160ms var(--ease);
 }
 
-.goal-card:hover,
-.card-tile:hover {
-  border-color: var(--color-border-strong);
-  transform: translateY(-1px);
-}
-
 .goal-card__top,
 .card-tile__top {
   display: flex;
@@ -1531,10 +1540,6 @@ html[data-motion='off'] .bell--ringing .bell__swing {
 
 .accent-swatch svg {
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
-}
-
-.accent-swatch:hover {
-  transform: scale(1.06);
 }
 
 .accent-swatch.is-active {

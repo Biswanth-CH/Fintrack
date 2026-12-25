@@ -233,10 +233,6 @@ code {
   color: var(--color-brand-ink);
 }
 
-.button--primary:hover:not(:disabled) {
-  background-color: var(--color-brand-hover);
-}
-
 .button--ghost {
   border-color: var(--color-border);
   background: var(--color-surface-raised);
@@ -291,10 +287,6 @@ code {
   background: transparent;
   color: var(--color-text);
   transition: background-color var(--duration) var(--ease);
-}
-
-.icon-button:hover {
-  background: var(--color-surface-raised);
 }
 
 .link-button {
@@ -553,6 +545,11 @@ code {
 .settings-row__label {
   flex: 1;
   font-weight: 550;
+}
+
+.settings-row__action {
+  color: var(--color-brand);
+  font-weight: 650;
 }
 
 .settings-row__value {

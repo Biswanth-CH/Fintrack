@@ -17,6 +17,9 @@ function readChain(state: unknown): string[] | null {
 
 const entry = (chain: string[]): HistoryState => ({ fintrack: 1, chain });
 
+/** How a page was reached: by a tap in the app, or by the phone's own Back, which has already shown the move. */
+export type Arrival = 'nav' | 'restore';
+
 /** Tab lit for a deep-linked stacked page (accounts live under Profile, transaction pages under Transactions). */
 function initialTab(route: Route): NavTabId {
   if (route.name === 'accounts' || route.name === 'account' || route.name === 'account-new') return 'profile';
@@ -31,15 +34,17 @@ function initialTab(route: Route): NavTabId {
  * so the phone's Back button always goes "up" and never through stale tab hops.
  */
 export function useHashRoute(userId: string | null) {
-  const [route, setRoute] = useState<Route>(() => openingRoute(userId));
+  const [{ route, arrival }, setPage] = useState<{ route: Route; arrival: Arrival }>(() => ({ route: openingRoute(userId), arrival: 'nav' }));
   const chainRef = useRef<string[]>(['#/']);
   /** Where an in-progress "step back, then push" navigation must end up. */
   const pendingTarget = useRef<string[] | null>(null);
+  /** The app's own Back button is on its way through history (not the phone's swipe). */
+  const ownBack = useRef(false);
   const lastTab = useRef<NavTabId>(initialTab(route));
 
-  const show = useCallback((next: Route) => {
+  const show = useCallback((next: Route, how: Arrival = 'nav') => {
     if (isTabRoot(next)) lastTab.current = activeNavTab(next);
-    setRoute(next);
+    setPage({ route: next, arrival: how });
   }, []);
 
   useEffect(() => {
@@ -73,6 +78,8 @@ export function useHashRoute(userId: string | null) {
       }
       const target = pendingTarget.current;
       pendingTarget.current = null;
+      const own = ownBack.current;
+      ownBack.current = false;
       if (target) {
         const landed = chain;
         const isPrefix = landed.length <= target.length && landed.every((hash, index) => target[index] === hash);
@@ -92,7 +99,7 @@ export function useHashRoute(userId: string | null) {
         return;
       }
       chainRef.current = chain;
-      show(current);
+      show(current, own ? 'nav' : 'restore');
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -130,8 +137,10 @@ export function useHashRoute(userId: string | null) {
   );
 
   const goBack = useCallback(() => {
-    if (chainRef.current.length > 1) window.history.back();
+    if (chainRef.current.length <= 1) return;
+    ownBack.current = true;
+    window.history.back();
   }, []);
 
-  return { route, navigate, goBack, activeTab: activeNavTab(route, lastTab.current) };
+  return { route, arrival, navigate, goBack, activeTab: activeNavTab(route, lastTab.current) };
 }

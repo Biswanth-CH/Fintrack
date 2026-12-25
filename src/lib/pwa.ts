@@ -20,6 +20,8 @@ interface BeforeInstallPromptEvent extends Event {
 export interface PwaState {
   /** A new version is installed and waiting for the user to switch. */
   updateAvailable: boolean;
+  /** The same, also after "Later": Profile keeps offering it. */
+  updateWaiting: boolean;
   /** Waiting for in-flight saves before switching. */
   updating: boolean;
   /** The browser offered installation (Chrome / Edge / Android). */
@@ -28,7 +30,7 @@ export interface PwaState {
   installed: boolean;
 }
 
-let state: PwaState = { updateAvailable: false, updating: false, canInstall: false, installed: isStandalone() };
+let state: PwaState = { updateAvailable: false, updateWaiting: false, updating: false, canInstall: false, installed: isStandalone() };
 const listeners = new Set<() => void>();
 let registration: ServiceWorkerRegistration | null = null;
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
@@ -61,13 +63,13 @@ export function isIosSafari(): boolean {
 }
 
 function watchForWaitingWorker(reg: ServiceWorkerRegistration): void {
-  if (reg.waiting && navigator.serviceWorker.controller) setState({ updateAvailable: true });
+  if (reg.waiting && navigator.serviceWorker.controller) setState({ updateAvailable: true, updateWaiting: true });
   reg.addEventListener('updatefound', () => {
     const worker = reg.installing;
     if (!worker) return;
     worker.addEventListener('statechange', () => {
       // "installed" with an existing controller = an update (not the first install).
-      if (worker.state === 'installed' && navigator.serviceWorker.controller) setState({ updateAvailable: true });
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) setState({ updateAvailable: true, updateWaiting: true });
     });
   });
 }
@@ -96,7 +98,7 @@ export function registerServiceWorker(): void {
       // The very first install changes nothing; an update made in another tab does.
       if (controlled) {
         switched = true;
-        setState({ updateAvailable: true });
+        setState({ updateAvailable: true, updateWaiting: true });
       }
       controlled = true;
     });
