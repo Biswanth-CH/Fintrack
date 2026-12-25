@@ -44,43 +44,61 @@ export function BankCardFace({ account, look, label, value, picked = false }: { 
   const isCash = account.kind === 'cash';
   const typed = look.bank.trim();
   const bank = isCash || typed.toLowerCase() === account.name.trim().toLowerCase() ? '' : typed;
-  const check = (
+  const check = picked && (
     <span className="bank-card__mark bank-card__mark--picked">
-      <Check size={15} aria-hidden="true" />
+      <Check size={14} aria-hidden="true" />
     </span>
   );
+  const name = <span className={`bank-card__name${account.name.length > LONG_NAME ? ' bank-card__name--long' : ''}`}>{account.name}</span>;
+  const figure = (
+    <span className="bank-card__figure">
+      <span className="bank-card__label">{label}</span>
+      {/* A long amount is written smaller instead of breaking (controls.css). */}
+      <span className="bank-card__value" style={typeof value === 'string' ? { ['--chars' as string]: value.length } : undefined}>
+        {value}
+      </span>
+    </span>
+  );
+  if (isCash) {
+    return (
+      <>
+        <NotePrint symbol={currencySymbol(account.currency)} />
+        <span className="bank-card__row">
+          {name}
+          {check}
+        </span>
+        {figure}
+      </>
+    );
+  }
+  // Two columns from top to bottom: what it is on the left, the bank, the digits and the check on the right.
   return (
     <>
-      {isCash && <NotePrint symbol={currencySymbol(account.currency)} />}
-      {(account.kind === 'bank' || account.kind === 'credit_card') && <CardChip />}
-      <span className="bank-card__row">
-        <span className={`bank-card__name${account.name.length > LONG_NAME ? ' bank-card__name--long' : ''}`}>{account.name}</span>
+      <span className="bank-card__row bank-card__row--top">
+        {account.kind === 'bank' || account.kind === 'credit_card' ? <CardChip /> : <span />}
         <span className="bank-card__corner">
           {bank && <span className="bank-card__bank">{bank}</span>}
-          {picked ? (
-            check
-          ) : isCash ? null : (
-            <span className="bank-card__mark">
-              <AccountIcon kind={account.kind} size={20} />
-            </span>
-          )}
+          <AccountIcon kind={account.kind} size={18} />
         </span>
       </span>
-      {!isCash && (look.last4 || look.owner) && (
-        <span className="bank-card__details">
-          {look.last4 && (
-            <span className="bank-card__number">
-              <span aria-hidden="true">•••• </span>
-              <span className="visually-hidden">ending </span>
-              {look.last4}
-            </span>
-          )}
-          {look.owner && <span className="bank-card__owner">{look.owner}</span>}
-        </span>
-      )}
-      <span className="bank-card__figure">
-        <span className="bank-card__label">{label}</span>
-        <span className="bank-card__value">{value}</span>
+      <span className="bank-card__who">
+        {name}
+        {(look.last4 || look.owner) && (
+          <span className="bank-card__details">
+            {look.owner && <span className="bank-card__owner">{look.owner}</span>}
+            {look.last4 && (
+              <span className="bank-card__number">
+                <span aria-hidden="true">•• </span>
+                <span className="visually-hidden">ending </span>
+                {look.last4}
+              </span>
+            )}
+          </span>
+        )}
+      </span>
+      <span className="bank-card__row bank-card__row--foot">
+        {figure}
+        {check}
       </span>
     </>
   );

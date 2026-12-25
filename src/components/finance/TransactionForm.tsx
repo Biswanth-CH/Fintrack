@@ -32,6 +32,7 @@ import { showToast } from '../../store/toastStore';
 import { useClearOnChange } from '../../hooks/useClearOnChange';
 import { Req } from '../ui/Req';
 import { Segmented } from '../motion/PillBar';
+import { SlideSwap } from '../motion/SlideSwap';
 import { SaveButton, type SaveState } from '../motion/SaveButton';
 import { DateField } from '../ui/DateField';
 import { AccountCarousel } from './AccountPicker';
@@ -335,7 +336,7 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
       )}
 
       {mode !== 'transfer' && (
-        <div className="field" key={paymentMethod ?? 'none'}>
+        <div className="field">
           <div className="arrange-label">
             <span className="field__label" id={id('account-label')}>
               {paymentMethod === 'credit_card' ? 'Credit card' : 'Account'}<Req />
@@ -343,18 +344,21 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
             {/* A new transaction moves to the new first card, an old one keeps the account it has. */}
             <ArrangeAccounts accounts={accountOptions} title={paymentMethod === 'credit_card' ? 'Credit cards' : paymentMethod === 'cash' ? 'Cash' : 'Accounts'} onFirst={(first) => !item && chooseAccount(first)} />
           </div>
-          {accountOptions.length === 0 ? (
-            <EmptyNote
-              row
-              testId="no-account"
-              icon={paymentMethod === 'credit_card' ? CreditCard : WalletCards}
-              text={paymentMethod === 'credit_card' ? 'No credit cards yet' : 'No account for this yet'}
-              // What is typed so far is kept as a draft, but only for a new transaction.
-              action={!item && <EmptyAction label="Add" name={paymentMethod === 'credit_card' ? 'Add a credit card' : 'Add an account'} onPress={() => (window.location.hash = paymentMethod === 'credit_card' ? '#/cards/new' : '#/accounts/new')} />}
-            />
-          ) : (
-            <AccountCarousel accounts={accountOptions} selectedId={accountId} onSelect={chooseAccount} labelledBy={id('account-label')} />
-          )}
+          <SlideSwap index={PAYMENT_METHODS.findIndex((each) => each.value === paymentMethod)}>
+            {accountOptions.length === 0 ? (
+              <EmptyNote
+                key={paymentMethod}
+                row
+                testId="no-account"
+                icon={paymentMethod === 'credit_card' ? CreditCard : WalletCards}
+                text={paymentMethod === 'credit_card' ? 'No credit cards yet' : 'No account for this yet'}
+                // What is typed so far is kept as a draft, but only for a new transaction.
+                action={!item && <EmptyAction label="Add" name={paymentMethod === 'credit_card' ? 'Add a credit card' : 'Add an account'} onPress={() => (window.location.hash = paymentMethod === 'credit_card' ? '#/cards/new' : '#/accounts/new')} />}
+              />
+            ) : (
+              <AccountCarousel key={paymentMethod} accounts={accountOptions} selectedId={accountId} onSelect={chooseAccount} labelledBy={id('account-label')} />
+            )}
+          </SlideSwap>
           {errors.accountId && <span className="field__error">{errors.accountId}</span>}
           {cardWarning && (
             <span className="field__hint field__hint--warning" role="status" data-testid="card-limit-warning">

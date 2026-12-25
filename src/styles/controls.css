@@ -377,18 +377,11 @@
   pointer-events: none;
 }
 
-.bank-card > .card-chip {
-  position: absolute;
-  right: 0;
-  bottom: 12px;
-  width: 56px;
+.bank-card .card-chip {
+  width: 52px;
   height: 24px;
+  flex: none;
   opacity: 0.92;
-}
-
-/* Small cards: above the balance, so a long one never runs under it. */
-.carousel .bank-card > .card-chip {
-  bottom: 36px;
 }
 
 /* Pressed into the plastic. */
@@ -404,14 +397,23 @@
   gap: var(--space-3);
 }
 
-/* Number and owner share a line while they fit, and take one each when they don't. */
-.bank-card__details {
+.bank-card__row--foot {
+  align-items: flex-end;
+}
+
+.bank-card__who {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The holder on the left, the digits under the bank. A long name wraps beside them. */
+.bank-card__details {
+  display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0 var(--space-3);
+  gap: var(--space-2);
 }
 
 .bank-card__name {
@@ -428,8 +430,8 @@
 
 .bank-card__mark {
   display: inline-grid;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   flex: none;
   place-items: center;
 }
@@ -441,11 +443,12 @@
 }
 
 .bank-card__number {
-  position: relative;
-  font-size: var(--text-body);
+  flex: none;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .bank-card__number:empty {
@@ -456,18 +459,26 @@
   position: relative;
   display: flex;
   min-width: 0;
+  flex: 1;
   flex-direction: column;
+  container-type: inline-size;
 }
 
-.bank-card__label,
-.bank-card__owner {
-  font-size: var(--text-small);
+.bank-card__label {
+  font-size: var(--text-tiny);
   font-weight: 550;
+  opacity: 0.85;
 }
 
+/* In capitals, as on a real card. */
 .bank-card__owner {
   min-width: 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
   overflow-wrap: anywhere;
+  text-transform: uppercase;
 }
 
 .bank-card__value {
@@ -479,24 +490,28 @@
   overflow-wrap: anywhere;
 }
 
+.bank-card__value[style] {
+  font-size: min(var(--value-size, var(--text-amount)), calc(100cqi / (var(--chars) * 0.6)));
+  white-space: nowrap;
+}
+
 /* Top right: the bank's name as plain text, then the icon. */
 .bank-card__corner {
   display: flex;
-  max-width: 52%;
-  flex: none;
+  min-width: 0;
   align-items: center;
-  align-self: flex-start;
-  gap: var(--space-2);
+  justify-content: flex-end;
+  gap: 6px;
 }
 
-.bank-card__corner:empty {
-  display: none;
+.bank-card__corner svg {
+  flex: none;
 }
 
 .bank-card__bank {
   min-width: 0;
-  font-size: var(--text-small);
-  font-weight: 600;
+  font-size: var(--text-tiny);
+  font-weight: 650;
   line-height: 1.2;
   overflow-wrap: anywhere;
   text-align: right;
@@ -611,6 +626,7 @@
 }
 
 .bank-card--note:not(.bank-card--large) .bank-card__value {
+  --value-size: var(--text-body);
   font-size: var(--text-body);
   white-space: nowrap;
 }
@@ -639,7 +655,17 @@
 }
 
 .bank-card--large .bank-card__value {
+  --value-size: var(--text-large);
   font-size: var(--text-large);
+}
+
+.bank-card--large .bank-card__owner {
+  font-size: var(--text-tiny);
+}
+
+.bank-card--large .bank-card__bank,
+.bank-card--large .bank-card__label {
+  font-size: var(--text-small);
 }
 
 /* The same card, thumbnail size, for a list. */
@@ -685,6 +711,16 @@
   font-weight: 800;
   line-height: 1;
   place-items: center;
+}
+
+/* One of several choices, sliding to the next (SlideSwap.tsx). A carousel in it reaches out to the edges of its card. */
+.slide-swap {
+  position: relative;
+}
+
+/* Cut off at the edge of the card it is on, not above or below, where shadows are. */
+.slide-swap[data-sliding] {
+  clip-path: inset(-40px calc(var(--space-4) * -1));
 }
 
 /* ---------- Card carousel ---------- */
@@ -825,14 +861,29 @@
 }
 
 .carousel .bank-card {
-  width: min(232px, max(172px, 63%));
-  padding-inline: 12px;
+  width: min(244px, max(180px, 65%));
+  padding-inline: 14px;
   grid-area: 1 / 1;
   will-change: transform;
 }
 
 .carousel .bank-card--note {
   align-self: center;
+  padding-right: 26%;
+  padding-left: 16px;
+}
+
+/* The amount stays left of the security strip. */
+.carousel .bank-card--note .bank-card__figure {
+  max-width: 70%;
+}
+
+/* A very long holder is cut here. The account's own page shows all of it. */
+.carousel .bank-card__owner {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* What a card at the back says steps aside. The card itself stays solid. */
@@ -873,6 +924,12 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 350px) {
+  .carousel .bank-card > .bank-card__side {
+    font-size: 0.62rem;
+  }
 }
 
 .carousel .bank-card--none {
@@ -1501,12 +1558,6 @@ html[data-color-scheme='light'] .card.card--bill {
 .tx-form .carousel {
   padding-top: 16px;
   padding-bottom: 12px;
-}
-
-.tx-form .bank-card:not(.bank-card--note) {
-  min-height: 104px;
-  gap: 4px;
-  padding: 10px 14px;
 }
 
 /* Category, its subcategory and the day in one line, each under its name. */
