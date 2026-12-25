@@ -75,6 +75,8 @@ export interface UiPreferences extends Record<CardScreen, CardLayout> {
   cheeredMonth: string | null;
   /** Colour, owner name and last digits on each account's card, by account id. */
   accountStyles: Record<string, AccountStyle>;
+  /** The order of the account cards in the pickers. The first one of a payment method is chosen at the start. */
+  accountOrder: string[];
   budgetGroups: BudgetGroup[];
   savedReports: SavedReport[];
   /** Topics switched off, so a kind added later starts switched on. */
@@ -111,6 +113,7 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   subcategoriesOn: true,
   cheeredMonth: null,
   accountStyles: {},
+  accountOrder: [],
   budgetGroups: [],
   savedReports: [],
   mutedTopics: [],
@@ -240,6 +243,7 @@ export function normalizeUiPreferences(value: unknown): UiPreferences {
     subcategoriesOn: source.subcategoriesOn !== false,
     cheeredMonth: typeof source.cheeredMonth === 'string' && /^\d{4}-\d{2}$/.test(source.cheeredMonth) ? source.cheeredMonth : null,
     accountStyles: accountStyles(source.accountStyles),
+    accountOrder: ids(source.accountOrder),
     budgetGroups: normalizeBudgetGroups(source.budgetGroups),
     savedReports: normalizeSavedReports(source.savedReports),
     mutedTopics: NOTIFICATION_TOPICS.filter((topic) => ids(source.mutedTopics).includes(topic)),

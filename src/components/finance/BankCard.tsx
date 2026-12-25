@@ -86,6 +86,16 @@ export function BankCardFace({ account, look, label, value, picked = false }: { 
   );
 }
 
+/** What a card shows while it waits at the side of the stack: whose it is and its last digits. */
+export function BankCardSide({ name, last4 }: { name: string; last4?: string }) {
+  return (
+    <span className="bank-card__side" aria-hidden="true">
+      <span className="bank-card__side-name">{name}</span>
+      {last4 && <span>{last4}</span>}
+    </span>
+  );
+}
+
 /** An account as the card (or note) it is, in the colour, bank, name and last digits its owner gave it. */
 export function BankCard({ account, look: draft, label, value, large = false }: { account: CardIdentity; look?: AccountStyle; label: string; value: ReactNode; large?: boolean }) {
   const saved = useAccountStyle(account.id);

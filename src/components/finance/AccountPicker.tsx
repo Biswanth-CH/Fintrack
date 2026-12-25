@@ -7,7 +7,7 @@ import { useCards } from '../../hooks/useCards';
 import { useUiPreferences } from '../../store/uiPreferencesStore';
 import { useBalanceText } from '../../hooks/useBalanceText';
 import { Modal } from '../Modal';
-import { BankCardFace, MiniCard, accountColor, cardClass, cardVars } from './BankCard';
+import { BankCardFace, BankCardSide, MiniCard, accountColor, cardClass, cardVars } from './BankCard';
 
 interface AccountCarouselProps {
   accounts: readonly AccountWithBalance[];
@@ -61,6 +61,7 @@ export function AccountCarousel({ accounts, selectedId, onSelect, labelledBy, no
               </span>
             )}
           </span>
+          <BankCardSide name={noneLabel} />
         </button>
       )}
       {accounts.map((account) => {
@@ -80,6 +81,7 @@ export function AccountCarousel({ accounts, selectedId, onSelect, labelledBy, no
             data-testid="account-option"
           >
             <BankCardFace account={account} look={look} picked={selected} label={isCard ? 'Available credit' : 'Balance'} value={valueOf(account)} />
+            <BankCardSide name={account.name} last4={account.kind === 'cash' ? '' : look.last4} />
           </button>
         );
       })}

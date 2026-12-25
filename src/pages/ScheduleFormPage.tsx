@@ -17,6 +17,7 @@ import { useGoals } from '../hooks/useGoals';
 import { newId } from '../lib/ids';
 import { errorMessage } from '../services/cloud/cloudErrors';
 import { saveSchedule, useFinance } from '../store/financeStore';
+import { useUiPreferences } from '../store/uiPreferencesStore';
 import { showToast } from '../store/toastStore';
 import type { AccountKind, Frequency, PaymentMethod, RecurringSchedule } from '../types/finance';
 import { formatMoney, parseAmount, toDecimalString } from '../utils/money';
@@ -48,7 +49,8 @@ function ScheduleForm({ kind, existing, navigate, goBack }: Pick<PageProps, 'nav
   const accounts = useFinance((s) => s.accounts);
   const categories = useFinance((s) => s.categories);
   const goals = useGoals();
-  const eligible = inPaymentOrder(accounts.filter((a) => (a.archivedAt === null || a.id === existing?.accountId) && (kind === 'expense' || a.kind !== 'credit_card')));
+  const cardOrder = useUiPreferences((p) => p.accountOrder);
+  const eligible = inPaymentOrder(accounts.filter((a) => (a.archivedAt === null || a.id === existing?.accountId) && (kind === 'expense' || a.kind !== 'credit_card')), cardOrder);
   const kindCategories = categories.filter((c) => c.kind === kind && (c.archivedAt === null || c.id === existing?.categoryId));
   const [name, setName] = useState(existing?.name ?? '');
   const [accountId, setAccountId] = useState(existing?.accountId ?? eligible.find((a) => a.kind === 'bank')?.id ?? eligible[0]?.id ?? '');

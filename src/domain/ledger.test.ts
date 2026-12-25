@@ -57,6 +57,13 @@ describe('payment methods choose eligible accounts', () => {
     expect(defaultAccountFor('upi', accounts, 'wallet')?.id).toBe('wallet');
     expect(defaultAccountFor('upi', accounts, 'cash')?.id).toBe('bank');
   });
+  it('follows the order someone gave their cards, and starts with its first one', () => {
+    const order = ['wallet', 'gone', 'bank'];
+    expect(eligibleAccounts('upi', accounts, order).map((a) => a.id)).toEqual(['wallet', 'bank', 'usd']);
+    expect(defaultAccountFor('upi', accounts, null, order)?.id).toBe('wallet');
+    expect(defaultAccountFor('cash', [...accounts, { ...cash, id: 'cash2', isDefaultCash: false }], null, ['cash2'])?.id).toBe('cash2');
+    expect(inPaymentOrder([cash, bank, wallet], ['cash', 'wallet', 'bank']).map((a) => a.id)).toEqual(['wallet', 'bank', 'cash']);
+  });
   it('Bank offers bank accounts only', () => {
     expect(eligibleAccounts('bank', accounts).map((a) => a.id)).toEqual(['bank', 'usd']);
   });

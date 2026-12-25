@@ -35,6 +35,7 @@ import { Segmented } from '../motion/PillBar';
 import { SaveButton, type SaveState } from '../motion/SaveButton';
 import { DateField } from '../ui/DateField';
 import { AccountCarousel } from './AccountPicker';
+import { ArrangeAccounts } from './ArrangeAccounts';
 import { CategoryField } from './CategoryField';
 import { SubcategoryField } from './SubcategoryField';
 import { DescriptionInput } from './DescriptionInput';
@@ -111,7 +112,8 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
   const occurredOn = pickedOn ?? todayKey();
   const [firstMethod] = useState(() => defaultPaymentMethod(mode === 'income' ? 'income' : 'expense', accounts));
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(item ? paymentChoice(item.paymentMethod) : (draft?.paymentMethod ?? firstMethod));
-  const [accountId, setAccountId] = useState<string | null>(item?.primary?.accountId ?? draft?.accountId ?? defaultAccountFor(firstMethod, accounts, null)?.id ?? null);
+  const cardOrder = useUiPreferences((p) => p.accountOrder);
+  const [accountId, setAccountId] = useState<string | null>(item?.primary?.accountId ?? draft?.accountId ?? defaultAccountFor(firstMethod, accounts, null, cardOrder)?.id ?? null);
   const [toAccountId, setToAccountId] = useState<string | null>(item?.counter?.accountId ?? null);
   const [categoryId, setCategoryId] = useState<string | null>(item?.categoryId ?? draft?.categoryId ?? null);
   const [subcategoryId, setSubcategoryId] = useState<string | null>(item?.subcategoryId ?? draft?.subcategoryId ?? null);
@@ -140,8 +142,8 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
   const fieldId = useId();
 
   const activeAccounts = accounts.filter((a) => a.archivedAt === null || a.id === accountId || a.id === toAccountId);
-  const transferAccounts = inPaymentOrder(activeAccounts.filter((a) => a.kind !== 'credit_card'));
-  const accountOptions = mode === 'transfer' ? transferAccounts : paymentMethod ? eligibleAccounts(paymentMethod, activeAccounts) : activeAccounts.filter((a) => a.kind !== 'credit_card');
+  const transferAccounts = inPaymentOrder(activeAccounts.filter((a) => a.kind !== 'credit_card'), cardOrder);
+  const accountOptions = mode === 'transfer' ? transferAccounts : paymentMethod ? eligibleAccounts(paymentMethod, activeAccounts, cardOrder) : activeAccounts.filter((a) => a.kind !== 'credit_card');
   const account = accounts.find((a) => a.id === accountId);
   const toAccount = accounts.find((a) => a.id === toAccountId);
   const crossCurrency = mode === 'transfer' && account && toAccount && account.currency !== toAccount.currency;
@@ -160,7 +162,7 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
 
   const choosePayment = (method: PaymentMethod) => {
     setPaymentMethod(method);
-    setAccountId(defaultAccountFor(method, accounts, accountId)?.id ?? null);
+    setAccountId(defaultAccountFor(method, accounts, accountId, cardOrder)?.id ?? null);
     setErrors((e) => ({ ...e, paymentMethod: undefined, accountId: undefined }));
   };
 
@@ -187,7 +189,7 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
     } else if (next === 'income' && (!paymentMethod || paymentMethod === 'credit_card')) {
       choosePayment(defaultPaymentMethod('income', accounts));
     } else if (paymentMethod) {
-      setAccountId(defaultAccountFor(paymentMethod, accounts, accountId)?.id ?? null);
+      setAccountId(defaultAccountFor(paymentMethod, accounts, accountId, cardOrder)?.id ?? null);
     }
   };
 
@@ -334,9 +336,13 @@ export function TransactionForm({ item, onSaved, onCancel, onEditCategories }: {
 
       {mode !== 'transfer' && (
         <div className="field" key={paymentMethod ?? 'none'}>
-          <span className="field__label" id={id('account-label')}>
-            {paymentMethod === 'credit_card' ? 'Credit card' : 'Account'}<Req />
-          </span>
+          <div className="arrange-label">
+            <span className="field__label" id={id('account-label')}>
+              {paymentMethod === 'credit_card' ? 'Credit card' : 'Account'}<Req />
+            </span>
+            {/* A new transaction moves to the new first card, an old one keeps the account it has. */}
+            <ArrangeAccounts accounts={accountOptions} title={paymentMethod === 'credit_card' ? 'Credit cards' : paymentMethod === 'cash' ? 'Cash' : 'Accounts'} onFirst={(first) => !item && chooseAccount(first)} />
+          </div>
           {accountOptions.length === 0 ? (
             <EmptyNote
               row

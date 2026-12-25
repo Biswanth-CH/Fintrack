@@ -6,7 +6,7 @@ import { newId } from '../../lib/ids';
 import { errorMessage } from '../../services/cloud/cloudErrors';
 import { saveGoal, useFinance } from '../../store/financeStore';
 import { showToast } from '../../store/toastStore';
-import { updateUiPreferences } from '../../store/uiPreferencesStore';
+import { updateUiPreferences, useUiPreferences } from '../../store/uiPreferencesStore';
 import { parseAmount, toDecimalString } from '../../utils/money';
 import { Modal } from '../Modal';
 import { DateField } from '../ui/DateField';
@@ -27,6 +27,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
   const [target, setTarget] = useState('');
   const [dueOn, setDueOn] = useState('');
   const [starting, setStarting] = useState('');
+  const cardOrder = useUiPreferences((p) => p.accountOrder);
   const [accountId, setAccountId] = useState('');
   /** What was chosen for the account picked now. A newly picked one is followed unless switched off. */
   const [wanted, setWanted] = useState(true);
@@ -149,7 +150,7 @@ export function GoalModal({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
             Account
           </span>
           <AccountCarousel
-            accounts={inPaymentOrder(accounts.filter((a) => (a.archivedAt === null || a.id === goal?.accountId) && a.kind !== 'credit_card'))}
+            accounts={inPaymentOrder(accounts.filter((a) => (a.archivedAt === null || a.id === goal?.accountId) && a.kind !== 'credit_card'), cardOrder)}
             selectedId={accountId || null}
             onSelect={(next) => {
               setAccountId(next);

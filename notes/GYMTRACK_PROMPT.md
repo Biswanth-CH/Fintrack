@@ -129,7 +129,7 @@ Adding stays what it is: paste a YouTube or Instagram link with a name. No files
 - A small "Hidden" button at the top right, shown only if something is hidden, opens the list to bring them back.
 - "Add video" opens steps that grow out of the button: muscle group, then "Overall" or a target region, then "Overall" or a variation, then link and name. The path chosen so far stays visible and can be tapped to go back. Opened from a muscle group, region or variation, the known steps are skipped.
 
-**The carousel.** Each group of videos is one row that slides sideways and stops at a card: `scroll-snap-type: x mandatory`, the next card showing 24 px at the edge, `data-no-press` where needed so nothing else reacts to the swipe. Small dots below when there is more than one.
+**The carousel.** Each group of videos is one row that slides sideways and stops at a card: `scroll-snap-type: x mandatory`, `scroll-snap-stop: always` on the cards, so one swipe moves exactly one card, however hard it is, the next card showing 24 px at the edge, `data-no-press` where needed so nothing else reacts to the swipe. Small dots below when there is more than one.
 
 - A card: preview picture 16 to 9, name on at most two lines, a small YouTube or Instagram icon, and a menu with Open, Copy link, Hide, and for your own Edit and Delete.
 - YouTube previews: `https://i.ytimg.com/vi/<id>/hqdefault.jpg`, `loading="lazy"`, with a drawn placeholder when it fails. Instagram offers no free preview picture, so draw one with its icon and the look of the muscle group. Take the id only with the existing `parseVideoUrl` and `videoPreviewFor`.

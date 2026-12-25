@@ -711,6 +711,42 @@
   --edge: var(--space-4);
 }
 
+/* Beside a picker's label. Small to look at, a full size to tap. */
+.arrange-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.arrange-button {
+  position: relative;
+  display: grid;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-brand);
+  place-items: center;
+}
+
+.arrange-button::after {
+  position: absolute;
+  inset: -12px -10px;
+  content: '';
+}
+
+.sortable__content:has(> .arrange-row) {
+  border-radius: 0;
+}
+
+.arrange-row {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 /* A tab at the edge, in the room beside the first card. It fades when another card is in front. */
 .carousel__all {
   position: absolute;
@@ -718,7 +754,7 @@
   bottom: 18px;
   left: 0;
   display: grid;
-  width: calc(50% - 128px);
+  width: calc(var(--room, 52px) - 12px);
   min-width: 28px;
   opacity: var(--first, 1);
   max-width: 40px;
@@ -785,7 +821,8 @@
 }
 
 .carousel .bank-card {
-  width: min(232px, 72%);
+  width: min(232px, max(172px, 63%));
+  padding-inline: 12px;
   grid-area: 1 / 1;
   will-change: transform;
 }
@@ -797,6 +834,41 @@
 /* What a card at the back says steps aside. The card itself stays solid. */
 .carousel .bank-card > * {
   opacity: var(--near, 1);
+}
+
+/* Beside the front card: its name and last digits, in the part that shows. */
+.carousel .bank-card > .bank-card__side {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  bottom: 12px;
+  display: flex;
+  width: var(--side, 0);
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 4px 0 7px;
+  font-size: var(--text-tiny);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  opacity: var(--beside, 0);
+  pointer-events: none;
+}
+
+.carousel .bank-card[data-before] > .bank-card__side {
+  right: auto;
+  left: 0;
+  padding: 0 4px 0 7px;
+}
+
+.bank-card__side-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow-wrap: anywhere;
 }
 
 .carousel .bank-card--none {

@@ -62,7 +62,8 @@ export function SortableCards({ cards, onReorder }: SortableCardsProps) {
 
   useEffect(() => () => window.cancelAnimationFrame(frame.current), []);
 
-  const scroller = () => document.getElementById(SCROLLER_ID);
+  // In a sheet the sheet scrolls, else the page.
+  const scroller = () => nodes.current.values().next().value?.closest<HTMLElement>('.modal') ?? document.getElementById(SCROLLER_ID);
 
   const paint = () => {
     frame.current = 0;

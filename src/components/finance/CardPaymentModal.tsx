@@ -5,6 +5,7 @@ import type { CardView } from '../../hooks/useCards';
 import { newId } from '../../lib/ids';
 import { errorMessage } from '../../services/cloud/cloudErrors';
 import { payCard, useFinance } from '../../store/financeStore';
+import { useUiPreferences } from '../../store/uiPreferencesStore';
 import { showToast } from '../../store/toastStore';
 import type { TransactionListItem } from '../../types/finance';
 import { addMinor, formatMoney, parseAmount, toDecimalString } from '../../utils/money';
@@ -24,7 +25,8 @@ import { useClearOnChange } from '../../hooks/useClearOnChange';
  */
 export function CardPaymentModal({ isOpen, card, previous = null, onClose }: { isOpen: boolean; card: CardView; previous?: TransactionListItem | null; onClose: () => void }) {
   const accounts = useFinance((s) => s.accounts);
-  const sources = inPaymentOrder(accounts.filter((a) => a.kind !== 'credit_card' && (a.archivedAt === null || a.id === previous?.primary?.accountId)));
+  const cardOrder = useUiPreferences((p) => p.accountOrder);
+  const sources = inPaymentOrder(accounts.filter((a) => a.kind !== 'credit_card' && (a.archivedAt === null || a.id === previous?.primary?.accountId)), cardOrder);
   const c = card.account.currency;
   // When editing, this payment's own amount is owed again for the check.
   const owed = previous?.counter ? addMinor(card.summary.outstandingMinor, previous.counter.amountMinor) : card.summary.outstandingMinor;

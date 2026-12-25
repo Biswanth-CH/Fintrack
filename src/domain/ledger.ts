@@ -62,9 +62,22 @@ export function isPaymentMethodAvailable(method: PaymentMethod, kind: CategoryKi
 
 const KIND_ORDER: readonly AccountKind[] = ['bank', 'wallet', 'credit_card', 'cash'];
 
-/** Accounts in the order of the payment methods: banks first, cash last. Otherwise as they were. */
-export function inPaymentOrder<T extends Account>(accounts: readonly T[]): T[] {
-  return [...accounts].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+/** Accounts chosen from the same picker: banks with wallets, cards, cash. */
+const PICKER: Record<AccountKind, number> = { bank: 0, wallet: 0, credit_card: 1, cash: 2 };
+
+/** The order someone gave their cards. Ones they never placed come after those, as they were. */
+function byPlace(order: readonly string[]): (a: Account, b: Account) => number {
+  const place = (account: Account) => {
+    const at = order.indexOf(account.id);
+    return at < 0 ? order.length : at;
+  };
+  return (a, b) => PICKER[a.kind] - PICKER[b.kind] || place(a) - place(b);
+}
+
+/** Accounts in the order of the payment methods: banks first, cash last. Within one, `order` counts. */
+export function inPaymentOrder<T extends Account>(accounts: readonly T[], order: readonly string[] = []): T[] {
+  const placed = byPlace(order);
+  return [...accounts].sort((a, b) => placed(a, b) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
 }
 
 /** What a new transaction starts with: the first method the person has an account for. */
@@ -72,22 +85,22 @@ export function defaultPaymentMethod(kind: CategoryKind, accounts: readonly Acco
   return PAYMENT_METHODS.find(({ value }) => isPaymentMethodAvailable(value, kind) && eligibleAccounts(value, accounts).length > 0)?.value ?? 'cash';
 }
 
-/** Active accounts that can be used with `method`: banks before wallets, default Cash first. */
-export function eligibleAccounts<T extends Account>(method: PaymentMethod, accounts: readonly T[]): T[] {
+/** Active accounts that can be used with `method`, in the person's own `order`. Else banks before wallets, default Cash first. */
+export function eligibleAccounts<T extends Account>(method: PaymentMethod, accounts: readonly T[], order: readonly string[] = []): T[] {
+  const placed = byPlace(order);
   const kinds = accountKindsFor(method);
   return accounts
     .filter((account) => account.archivedAt === null && kinds.includes(account.kind))
-    .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || Number(b.isDefaultCash) - Number(a.isDefaultCash) || a.name.localeCompare(b.name));
+    .sort((a, b) => placed(a, b) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || Number(b.isDefaultCash) - Number(a.isDefaultCash) || a.name.localeCompare(b.name));
 }
 
 /**
- * The account to preselect after choosing a payment method: Cash picks the default Cash account
- * automatically; other methods keep the current choice if it is still eligible, else take the first
- * one, which is the card the carousel shows in the middle.
+ * The account to preselect after choosing a payment method: Cash takes the first Cash account,
+ * other methods keep the current choice if it is still eligible, else take the first one too.
  */
-export function defaultAccountFor<T extends Account>(method: PaymentMethod, accounts: readonly T[], currentId: string | null): T | null {
-  const eligible = eligibleAccounts(method, accounts);
-  if (method === 'cash') return eligible.find((account) => account.isDefaultCash) ?? eligible[0] ?? null;
+export function defaultAccountFor<T extends Account>(method: PaymentMethod, accounts: readonly T[], currentId: string | null, order: readonly string[] = []): T | null {
+  const eligible = eligibleAccounts(method, accounts, order);
+  if (method === 'cash') return eligible[0] ?? null;
   return eligible.find((account) => account.id === currentId) ?? eligible[0] ?? null;
 }
 
