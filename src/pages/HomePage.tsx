@@ -362,8 +362,8 @@ function HomeContent({ navigate }: PageProps) {
   const cards: CustomCard[] = [
     { id: 'balance', title: 'Total balance', content: <BalanceCard onOpen={open({ name: 'accounts' })} onAdd={open({ name: 'account-new' })} /> },
     { id: 'month', title: 'Income and spending', content: <MonthSummary onOpen={(view) => navigate({ name: 'analytics', view })} onAdd={addAs} /> },
-    { id: 'budget', title: 'Budgets', content: <BudgetSummary onOpen={open({ name: 'budgets' })} onCategories={open({ name: 'categories' })} /> },
     { id: 'cards', title: 'Credit cards', content: <CardsSummary onOpen={open({ name: 'cards' })} onAdd={open({ name: 'card-new' })} /> },
+    { id: 'budget', title: 'Budgets', content: <BudgetSummary onOpen={open({ name: 'budgets' })} onCategories={open({ name: 'categories' })} /> },
     { id: 'goals', title: 'Savings goals', half: true, content: <GoalsSummary onOpen={open({ name: 'goals' })} /> },
     { id: 'recurring', title: 'Recurring', half: true, content: <RecurringSummary onOpen={open({ name: 'recurring' })} onAdd={open({ name: 'schedule-new', kind: 'expense' })} /> },
   ];
