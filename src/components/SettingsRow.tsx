@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, type LucideIcon } from 'lucide-react';
 import { Switch } from './ui/Switch';
 
 /** A settings line that opens something. */
@@ -13,6 +13,22 @@ export function SettingsLink({ icon: Icon, label, value, onOpen, testId }: { ico
       {value !== undefined && <span className="settings-row__value">{value}</span>}
       <ChevronRight size={18} aria-hidden="true" className="settings-row__chevron" />
     </button>
+  );
+}
+
+/** A settings line that leads to a website. It opens outside the app, so an installed one stays where it is. */
+export function SettingsWebLink({ icon: Icon, label, href, testId }: { icon: LucideIcon; label: string; href: string; testId?: string }) {
+  return (
+    <a className="settings-row" href={href} target="_blank" rel="noopener noreferrer" data-testid={testId}>
+      <span className="tx-row__icon">
+        <Icon size={20} aria-hidden="true" />
+      </span>
+      <span className="settings-row__label">
+        {label}
+        <span className="visually-hidden"> (opens a website)</span>
+      </span>
+      <ArrowUpRight size={18} aria-hidden="true" className="settings-row__chevron" />
+    </a>
   );
 }
 

@@ -711,8 +711,12 @@
   --edge: var(--space-4);
 }
 
-/* Beside a picker's label. Small to look at, a full size to tap. */
+/* Beside a picker's label. Small to look at, a full size to tap. The stack of cards below reaches up over
+   this line, so without its own layer it would take most of the taps. */
 .arrange-label {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
   display: flex;
   align-items: center;
   gap: 4px;

@@ -1,8 +1,8 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppWindow, Bell, Camera, Landmark, KeyRound, LockKeyhole, LogOut, Monitor, Moon, Palette, Pencil, Plus, RefreshCw, Sun, Tags, Trash2, Star } from 'lucide-react';
+import { AppWindow, Bell, BriefcaseBusiness, Camera, Github, Landmark, KeyRound, LockKeyhole, LogOut, Monitor, Moon, Palette, Pencil, Plus, RefreshCw, Sun, Tags, Trash2, Star } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { LoginSwitcher } from '../components/LoginSwitcher';
-import { SettingsLink } from '../components/SettingsRow';
+import { SettingsLink, SettingsWebLink } from '../components/SettingsRow';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { changesText } from '../components/StatusBanners';
 import { InstallRow } from '../components/InstallRow';
@@ -49,6 +49,10 @@ const OPEN_LABEL: Record<OpenScreen, string> = {
   recurring: 'Recurring',
 };
 const OPEN_OPTIONS = OPEN_SCREENS.map((value) => ({ value, label: OPEN_LABEL[value] }));
+
+/** Who made the app. */
+const GITHUB_URL = 'https://github.com/Biswanth-CH/';
+const PORTFOLIO_URL = 'https://biswanth-ch.github.io/Portfolio/';
 
 const THEME_ICON: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
@@ -351,13 +355,28 @@ export function ProfilePage({ navigate }: PageProps) {
               </SettingsSection>
             ),
           },
+          {
+            id: 'about',
+            title: 'About',
+            content: (
+              <SettingsSection title="About">
+                <p className="about-by">
+                  App built by <strong>Biswanth CH</strong>
+                </p>
+                <SettingsWebLink icon={Github} label="GitHub" href={GITHUB_URL} testId="about-github" />
+                <SettingsWebLink icon={BriefcaseBusiness} label="Portfolio" href={PORTFOLIO_URL} testId="about-portfolio" />
+              </SettingsSection>
+            ),
+          },
         ]}
       />
 
       <section className="card settings-list" aria-label="Logins">
         <LoginSwitcher />
         <button type="button" className="settings-row settings-row--danger" onClick={() => setLogoutOpen(true)} data-testid="sign-out">
-          <LogOut size={18} aria-hidden="true" />
+          <span className="tx-row__icon">
+            <LogOut size={20} aria-hidden="true" />
+          </span>
           <span className="settings-row__label">Log out</span>
         </button>
       </section>
