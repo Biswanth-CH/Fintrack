@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Scale } from 'lucide-react';
+import { ArrowLeftRight, Check, Scale } from 'lucide-react';
 import { todayKey } from '../../domain/ledger';
 import { useSubcategoryName } from '../../hooks/useSubcategories';
 import type { TransactionListItem } from '../../types/finance';
@@ -32,12 +32,18 @@ export function rowSubtitle(item: TransactionListItem, subcategory: string | nul
 }
 
 /** Title with its category and account on the left, the amount with its date on the right. */
-export function TransactionRow({ item, onOpen, showDate = true }: { item: TransactionListItem; onOpen?: () => void; showDate?: boolean }) {
+export function TransactionRow({ item, onOpen, showDate = true, selected }: { item: TransactionListItem; onOpen?: () => void; showDate?: boolean; /** Set while several are being picked: a box to tick in front. */ selected?: boolean }) {
   const amount = rowAmount(item);
   const subcategory = useSubcategoryName(item.subcategoryId);
   const isMove = item.kind === 'transfer' || item.kind === 'card_payment';
+  const picking = selected !== undefined;
   const content = (
     <>
+      {picking && (
+        <span className="menu__box" aria-hidden="true">
+          <Check size={14} strokeWidth={3} />
+        </span>
+      )}
       {isMove || item.kind === 'adjustment' || item.kind === 'opening_balance' ? (
         <span className="tx-row__icon">{isMove ? <ArrowLeftRight size={20} aria-hidden="true" /> : <Scale size={20} aria-hidden="true" />}</span>
       ) : (
@@ -54,7 +60,7 @@ export function TransactionRow({ item, onOpen, showDate = true }: { item: Transa
     </>
   );
   return onOpen ? (
-    <button type="button" className="tx-row" onClick={onOpen} data-testid="transaction-row">
+    <button type="button" className="tx-row" onClick={onOpen} {...(picking ? { role: 'checkbox', 'aria-checked': selected } : {})} data-testid="transaction-row">
       {content}
     </button>
   ) : (

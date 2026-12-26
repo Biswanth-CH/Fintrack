@@ -45,6 +45,9 @@ const NotificationSettingsPage = lazyPage(() => import('./pages/NotificationSett
 const SecurityPage = lazyPage(() => import('./pages/SecurityPage').then((m) => m.SecurityPage));
 const LoginPage = lazyPage(() => import('./pages/LoginPage').then((m) => m.LoginPage));
 const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage').then((m) => m.FeedbackPage));
+const TransactionSettingsPage = lazyPage(() => import('./pages/TransactionSettingsPage').then((m) => m.TransactionSettingsPage));
+const ResetPage = lazyPage(() => import('./pages/ResetPage').then((m) => m.ResetPage));
+const DeleteAccountPage = lazyPage(() => import('./pages/DeleteAccountPage').then((m) => m.DeleteAccountPage));
 const SyncPage = lazyPage(() => import('./pages/SyncPage').then((m) => m.SyncPage));
 const ThemePage = lazyPage(() => import('./pages/ThemePage').then((m) => m.ThemePage));
 const AccountsPage = lazyPage(() => import('./pages/AccountsPage').then((m) => m.AccountsPage));
@@ -63,7 +66,7 @@ const ScheduleFormPage = lazyPage(() => import('./pages/ScheduleFormPage').then(
 
 /** Fetches the lazy screens once the app is idle, then the Analytics figures, so opening one never waits. */
 function preloadScreens(fresh: boolean): void {
-  void Promise.allSettled([AnalyticsPage, AccountsPage, AccountDetailPage, CardsPage, CardDetailPage, BudgetsPage, CategoriesPage, GoalsPage, GoalDetailPage, RecurringPage, ScheduleDetailPage, NotificationsPage, NotificationSettingsPage, SecurityPage, LoginPage, FeedbackPage, SyncPage, ThemePage].map((page) => page.preload())).then(() => (fresh ? warmAnalytics() : undefined));
+  void Promise.allSettled([AnalyticsPage, AccountsPage, AccountDetailPage, CardsPage, CardDetailPage, BudgetsPage, CategoriesPage, GoalsPage, GoalDetailPage, RecurringPage, ScheduleDetailPage, NotificationsPage, NotificationSettingsPage, SecurityPage, LoginPage, FeedbackPage, SyncPage, ThemePage, TransactionSettingsPage, ResetPage, DeleteAccountPage].map((page) => page.preload())).then(() => (fresh ? warmAnalytics() : undefined));
 }
 
 /** The code of the screen the app opens on is fetched at once, not when that screen is drawn. */
@@ -83,6 +86,9 @@ const TITLES: Record<Route['name'], string> = {
   security: 'Security',
   login: 'Account',
   feedback: 'Feedback',
+  'transaction-settings': 'Transactions',
+  reset: 'Reset',
+  'delete-account': 'Delete account',
   accounts: 'Accounts',
   'account-new': 'Add account',
   account: 'Account',
@@ -127,6 +133,12 @@ function PageFor({ route, pageProps }: { route: Route; pageProps: PageProps }) {
       return <LoginPage {...pageProps} />;
     case 'feedback':
       return <FeedbackPage {...pageProps} />;
+    case 'transaction-settings':
+      return <TransactionSettingsPage {...pageProps} />;
+    case 'reset':
+      return <ResetPage {...pageProps} />;
+    case 'delete-account':
+      return <DeleteAccountPage {...pageProps} />;
     case 'accounts':
       return <AccountsPage {...pageProps} />;
     case 'account-new':

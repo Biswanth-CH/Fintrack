@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TransactionListItem } from '../types/finance';
 import { matchesFilters, mergePending, queryLocal } from './localQuery';
-import { DEFAULT_FILTERS, PAGE_SIZE } from './transactionQuery';
+import { DEFAULT_FILTERS, hiddenRecords, PAGE_SIZE } from './transactionQuery';
 
 function row(id: string, patch: Partial<TransactionListItem> = {}): TransactionListItem {
   return {
@@ -34,6 +34,14 @@ describe('offline history (Phase 8)', () => {
     expect(matchesFilters(transfer, { ...DEFAULT_FILTERS, type: 'transfer' })).toBe(true);
     expect(matchesFilters(lunch, { ...DEFAULT_FILTERS, from: '2026-12-11' })).toBe(false);
     expect(matchesFilters(lunch, { ...DEFAULT_FILTERS, categoryId: 'food' })).toBe(true);
+  });
+
+  it('leaves adjustments and opening balances out, or shows only them', () => {
+    const adjustment = row('1', { kind: 'adjustment', categoryId: null });
+    const opening = row('2', { kind: 'opening_balance', categoryId: null });
+    const shown = (hideAdjustments: boolean, hideOpeningBalances: boolean) => [adjustment, opening, row('3')].filter((each) => matchesFilters(each, { ...DEFAULT_FILTERS, ...hiddenRecords({ hideAdjustments, hideOpeningBalances }) })).map((each) => each.id);
+    expect([shown(false, false), shown(true, false), shown(false, true), shown(true, true)]).toEqual([['1', '2', '3'], ['2', '3'], ['1', '3'], ['3']]);
+    expect([adjustment, opening, row('3')].map((each) => matchesFilters(each, { ...DEFAULT_FILTERS, only: 'opening_balance' }))).toEqual([false, true, false]);
   });
 
   it('filters by subcategory within its category, and finds one by name', () => {

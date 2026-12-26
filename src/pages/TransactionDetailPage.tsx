@@ -7,6 +7,8 @@ import { useCards } from '../hooks/useCards';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
 import { Select } from '../components/ui/Select';
+import { isBalanceRecord } from '../domain/transactionQuery';
+import { deletedMessage, deletionEffect, nameOf } from '../components/finance/DeleteTransactionsDialog';
 import { Facts } from '../components/finance/Facts';
 import { formatTimestamp } from '../components/finance/format';
 import { PageHeader } from '../components/finance/PageHeader';
@@ -82,7 +84,7 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
     setDeleting(true);
     try {
       await deleteTransaction(item, newId());
-      showToast('Transaction deleted');
+      showToast(deletedMessage(item));
       goBack();
     } catch (cause) {
       showToast(errorMessage(cause), 'error');
@@ -110,7 +112,14 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
           </button>
         </div>
       ) : (
-        <p className="card__text">{item.kind === 'opening_balance' || item.kind === 'adjustment' ? 'To correct this, adjust the balance in the account.' : ''}</p>
+        <p className="card__text">{isBalanceRecord(item) ? 'To correct this, adjust the balance in the account.' : ''}</p>
+      )}
+      {isBalanceRecord(item) && (
+        <div className="bill-footer bill-footer--still">
+          <button type="button" className="button button--danger" onClick={() => setConfirmOpen(true)} disabled={deleting} data-testid="tx-delete">
+            <Trash2 size={18} aria-hidden="true" /> {deleting ? 'Deleting…' : 'Delete'}
+          </button>
+        </div>
       )}
       </section>
       {goalChoices.length > 0 && (
@@ -130,8 +139,8 @@ export function TransactionDetailPage({ id, navigate, goBack }: PageProps & { id
       <ContributionModal isOpen={goalOpen} goal={chosenGoal} transaction={item} onClose={() => setGoalOpen(false)} />
       <ConfirmDialog
         isOpen={confirmOpen}
-        title="Delete this transaction?"
-        description="Balances and totals will change."
+        title={`Delete this ${nameOf([item])}?`}
+        description={deletionEffect([item])}
         confirmLabel="Delete"
         destructive
         onCancel={() => setConfirmOpen(false)}

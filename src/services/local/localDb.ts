@@ -148,7 +148,7 @@ export async function cachedTransaction(userId: string, id: string): Promise<Tra
   return memoryTx.get(txKey(userId, id))?.item ?? null;
 }
 
-/** Removes one person's offline copy (snapshot, cached history and queries) from this device. */
+/** Removes one person's offline copy (snapshot, cached history and queries) from this device. Changes still waiting to sync stay. */
 export async function forgetUserData(userId: string): Promise<void> {
   for (const key of [...memoryKv.keys()]) if (key === `snapshot:${userId}` || key.startsWith(`query:${userId}:`)) memoryKv.delete(key);
   for (const [key, row] of [...memoryTx.entries()]) if (row.userId === userId) memoryTx.delete(key);

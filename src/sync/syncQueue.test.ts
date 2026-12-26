@@ -53,6 +53,7 @@ describe('sync queue: operation shape', () => {
     expect(first.rebase).toBe(false);
     expect(op(2, 'tx-a', [first]).rebase).toBe(true);
     expect(op(3, 'tx-b', [first]).rebase).toBe(false);
+    expect(op(4, 'tx-b tx-a', [first]).rebase).toBe(true);
   });
 
   it('survives a reload: the queue is plain JSON', () => {

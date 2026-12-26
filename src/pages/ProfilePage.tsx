@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppWindow, Bell, BriefcaseBusiness, Camera, Github, Landmark, KeyRound, LockKeyhole, LogOut, Monitor, Moon, Palette, Pencil, Plus, RefreshCw, Sun, Tags, Trash2, Star } from 'lucide-react';
+import { AppWindow, Bell, BriefcaseBusiness, Camera, Github, Landmark, KeyRound, LockKeyhole, LogOut, Monitor, Moon, Palette, Pencil, Plus, ReceiptText, RefreshCw, RotateCcw, Sun, Tags, Trash2, Star, UserX } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { LoginSwitcher } from '../components/LoginSwitcher';
 import { SettingsLink, SettingsWebLink } from '../components/SettingsRow';
@@ -347,6 +347,16 @@ export function ProfilePage({ navigate }: PageProps) {
             ),
           },
           {
+            id: 'data',
+            title: 'Your data',
+            content: (
+              <SettingsSection title="Your data">
+                <SettingsLink icon={ReceiptText} label="Transactions" onOpen={() => navigate({ name: 'transaction-settings' })} testId="open-transaction-settings" />
+                <SettingsLink icon={RotateCcw} label="Reset" onOpen={() => navigate({ name: 'reset' })} testId="open-reset" />
+              </SettingsSection>
+            ),
+          },
+          {
             id: 'feedback',
             title: 'Feedback',
             content: (
@@ -378,6 +388,12 @@ export function ProfilePage({ navigate }: PageProps) {
             <LogOut size={20} aria-hidden="true" />
           </span>
           <span className="settings-row__label">Log out</span>
+        </button>
+        <button type="button" className="settings-row settings-row--danger" onClick={() => navigate({ name: 'delete-account' })} data-testid="open-delete-account">
+          <span className="tx-row__icon">
+            <UserX size={20} aria-hidden="true" />
+          </span>
+          <span className="settings-row__label">Delete account</span>
         </button>
       </section>
 

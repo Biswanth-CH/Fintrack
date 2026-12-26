@@ -42,6 +42,8 @@ interface AuthContextValue {
   setNotice: (notice: AuthNotice | null) => void;
   /** Logout: signs out of Supabase (Phase 8 also stops sync and clears this user's local cache). */
   signOut: () => Promise<void>;
+  /** After the account was deleted: leaves, whatever the server says about a session that is gone. */
+  accountDeleted: () => Promise<void>;
   /** After the new password is saved: the app opens, signed in. */
   completePasswordRecovery: () => void;
   /** Leave the Reset Password screen without changing the password. */
@@ -191,6 +193,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => endSession(null), [endSession]);
 
+  const accountDeleted = useCallback(async () => {
+    await endSession({ tone: 'success', message: 'Your account is deleted.' }).catch(() => undefined);
+    try {
+      window.localStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Nothing was stored.
+    }
+  }, [endSession]);
+
   // The link proved who it is. Supabase has signed out their other devices.
   const completePasswordRecovery = useCallback(() => {
     setRecoveryPending(false);
@@ -217,8 +228,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const effectiveStatus: AuthStatus = verifyingRecoveryLink && status !== 'recovery' ? 'loading' : status;
 
   const value = useMemo(
-    () => ({ status: effectiveStatus, user, connected, notice, setNotice, signOut, completePasswordRecovery, cancelPasswordRecovery }),
-    [effectiveStatus, user, connected, notice, signOut, completePasswordRecovery, cancelPasswordRecovery],
+    () => ({ status: effectiveStatus, user, connected, notice, setNotice, signOut, accountDeleted, completePasswordRecovery, cancelPasswordRecovery }),
+    [effectiveStatus, user, connected, notice, signOut, accountDeleted, completePasswordRecovery, cancelPasswordRecovery],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -44,8 +44,9 @@ In the SQL Editor, run each file in `supabase/migrations/` in file-name order. A
 | `20261223130000_phase15_delete_any_category.sql` | the categories everyone starts with can be deleted too |
 | `20261224100000_phase16_subcategories_and_search.sql` | subcategories, turning a category into a subcategory and back, the custom report in Reports |
 | `20261224160000_phase17_report_descriptions_and_totals.sql` | descriptions in the custom report and in opened charts, what a report adds up to. Replaces three read-only functions, no data is touched |
+| `20261226100000_phase18_resets_account_deletion_bulk_delete.sql` | Profile, Reset and Delete account, deleting several transactions at once, taking balance adjustments and opening balances off the lists. No saved data changes when it runs |
 
-Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs`, `supabase/tests/phase8to9.check.mjs`, `supabase/tests/phase16.check.mjs`, `supabase/tests/phase10.check.mjs`, `supabase/tests/phase11.check.mjs`, `supabase/tests/phase12.check.mjs`, `supabase/tests/phase13.check.mjs`, `supabase/tests/phase14.check.mjs` and `supabase/tests/phase15.check.mjs` (headers explain how; they use PGlite, never a live database).
+Before applying to a real project you can re-run the offline checks: `supabase/tests/phase0_rls.check.mjs`, `supabase/tests/phase1to3.check.mjs`, `supabase/tests/phase4to7.check.mjs`, `supabase/tests/phase8to9.check.mjs`, `supabase/tests/phase16.check.mjs`, `supabase/tests/phase10.check.mjs`, `supabase/tests/phase11.check.mjs`, `supabase/tests/phase12.check.mjs`, `supabase/tests/phase13.check.mjs`, `supabase/tests/phase14.check.mjs`, `supabase/tests/phase15.check.mjs` and `supabase/tests/phase18.check.mjs` (headers explain how; they use PGlite, never a live database).
 
 Check: sign up in the app, then Table Editor → `profiles` shows your row with your full name, `INR`, `system`.
 

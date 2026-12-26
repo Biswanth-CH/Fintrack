@@ -83,6 +83,10 @@ export interface UiPreferences extends Record<CardScreen, CardLayout> {
   mutedTopics: NotificationTopic[];
   /** Shows dots instead of what accounts, cards and goals hold. */
   hideBalances: boolean;
+  /** Leaves balance adjustments out of the lists of transactions. They still count. */
+  hideAdjustments: boolean;
+  /** The same for the opening balances of accounts. */
+  hideOpeningBalances: boolean;
   /** Goals whose progress is the balance of the account they are linked to (domain/plans.ts, followGoals). */
   followingGoalIds: string[];
   /** Those of them whose reaching the target was celebrated, until they fall below it again. */
@@ -118,6 +122,8 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   savedReports: [],
   mutedTopics: [],
   hideBalances: false,
+  hideAdjustments: false,
+  hideOpeningBalances: false,
   followingGoalIds: [],
   cheeredGoalIds: [],
   homeBudgetRows: 3,
@@ -248,6 +254,8 @@ export function normalizeUiPreferences(value: unknown): UiPreferences {
     savedReports: normalizeSavedReports(source.savedReports),
     mutedTopics: NOTIFICATION_TOPICS.filter((topic) => ids(source.mutedTopics).includes(topic)),
     hideBalances: source.hideBalances === true,
+    hideAdjustments: source.hideAdjustments === true,
+    hideOpeningBalances: source.hideOpeningBalances === true,
     followingGoalIds: ids(source.followingGoalIds),
     cheeredGoalIds: ids(source.cheeredGoalIds),
     homeBudgetRows: budgetRows(source.homeBudgetRows),

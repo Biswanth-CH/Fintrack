@@ -4,6 +4,10 @@ import type { DateKey, TransactionKind } from '../types/finance';
 export type TypeFilter = 'all' | 'income' | 'expense' | 'transfer';
 export type SortOrder = 'newest' | 'oldest' | 'amount_desc' | 'amount_asc';
 
+/** They say what a balance is, not what moved it: deleting one only takes it off the lists. */
+export type BalanceRecordKind = 'adjustment' | 'opening_balance';
+export const isBalanceRecord = (item: { kind: TransactionKind }): boolean => item.kind === 'adjustment' || item.kind === 'opening_balance';
+
 export interface TransactionFilters {
   search: string;
   type: TypeFilter;
@@ -13,6 +17,10 @@ export interface TransactionFilters {
   from: DateKey | null;
   to: DateKey | null;
   sort: SortOrder;
+  /** Records of a balance left out of the list. */
+  without?: readonly BalanceRecordKind[];
+  /** Nothing but these. */
+  only?: BalanceRecordKind;
 }
 
 export const DEFAULT_FILTERS: TransactionFilters = { search: '', type: 'all', categoryId: null, subcategoryId: null, from: null, to: null, sort: 'newest' };
@@ -51,11 +59,19 @@ export function sanitizeSearch(input: string): string {
     .slice(0, 60);
 }
 
+const ALL_KINDS: TransactionKind[] = ['income', 'expense', 'transfer', 'card_payment', 'adjustment', 'opening_balance'];
+
+/** The kinds a person has hidden from the lists. Nothing when none are, so the filters stay as they were. */
+export function hiddenRecords({ hideAdjustments, hideOpeningBalances }: { hideAdjustments: boolean; hideOpeningBalances: boolean }): Pick<TransactionFilters, 'without'> {
+  const without: BalanceRecordKind[] = [...(hideAdjustments ? (['adjustment'] as const) : []), ...(hideOpeningBalances ? (['opening_balance'] as const) : [])];
+  return without.length > 0 ? { without } : {};
+}
+
 /** Pure translation of the filters into the query the service runs (unit-tested). */
 export function planListQuery(filters: TransactionFilters, page: number): ListQueryPlan {
   const search = sanitizeSearch(filters.search);
   const kinds: TransactionKind[] | null =
-    filters.type === 'all' ? null : filters.type === 'transfer' ? ['transfer', 'card_payment'] : [filters.type];
+    filters.only ? [filters.only] : filters.type === 'all' ? (filters.without ? ALL_KINDS.filter((kind) => !filters.without?.some((each) => each === kind)) : null) : filters.type === 'transfer' ? ['transfer', 'card_payment'] : [filters.type];
   let from = filters.from;
   let to = filters.to;
   if (from && to && from > to) [from, to] = [to, from];

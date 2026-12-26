@@ -17,6 +17,9 @@ export class CloudError extends Error {
   }
 }
 
+/** Said when a feature needs a migration that has not been run yet. */
+export const NEEDS_UPDATE = 'This needs the latest database update.';
+
 interface ErrorLike {
   message?: unknown;
   code?: unknown;

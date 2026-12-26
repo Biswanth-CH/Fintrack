@@ -53,6 +53,9 @@ export interface NewOperation<P> {
   payload: P;
 }
 
+/** One change can be about several items: their ids, with a space between them. */
+const shareItem = (a: string, b: string): boolean => a === b || a.split(' ').some((id) => b.split(' ').includes(id));
+
 export function createOperation<P>(input: NewOperation<P>, queue: readonly QueuedOperation[], now: Date = new Date()): QueuedOperation<P> {
   return {
     ...input,
@@ -63,7 +66,7 @@ export function createOperation<P>(input: NewOperation<P>, queue: readonly Queue
     lastError: null,
     failureKind: null,
     nextAttemptAt: 0,
-    rebase: queue.some((op) => op.entityType === input.entityType && op.entityId === input.entityId && op.status === 'pending'),
+    rebase: queue.some((op) => op.entityType === input.entityType && shareItem(op.entityId, input.entityId) && op.status === 'pending'),
   };
 }
 

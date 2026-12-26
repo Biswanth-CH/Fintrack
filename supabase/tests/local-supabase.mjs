@@ -173,6 +173,12 @@ createServer(async (req, res) => {
       const file = files.get(`${sign[1]}/${decodeURIComponent(sign[2])}`);
       return file ? send(200, file.data, file.type) : send(404, { message: 'not found' });
     }
+    const listing = url.pathname.match(/^\/storage\/v1\/object\/list\/([^/]+)$/);
+    if (listing && req.method === 'POST') {
+      const folder = `${listing[1]}/${uid}/`;
+      if (JSON.parse(raw.toString()).prefix.replace(/\/$/, '') !== uid) return send(200, []);
+      return send(200, [...files.keys()].filter((key) => key.startsWith(folder)).map((key) => ({ name: key.slice(folder.length), id: key })));
+    }
     const obj = url.pathname.match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
     if (obj && (req.method === 'POST' || req.method === 'PUT')) {
       const path = decodeURIComponent(obj[2]);

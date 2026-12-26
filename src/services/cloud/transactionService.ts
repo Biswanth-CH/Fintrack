@@ -4,7 +4,7 @@ import { TABLE_PAGE, type SearchFilters, type Sort } from '../../domain/customQu
 import type { ValidEntry, ValidTransfer } from '../../domain/ledger';
 import { getSupabase } from '../../lib/supabaseClient';
 import type { DateKey, PaymentMethod, PeriodTotal, TransactionKind, TransactionListItem } from '../../types/finance';
-import { ensureOk, isMissingRelationError } from './cloudErrors';
+import { CloudError, ensureOk, isMissingRelationError, NEEDS_UPDATE } from './cloudErrors';
 import { asRow, asRows, decimalText, int, minor, minorOrNull, str, strOrNull, type Row } from './rows';
 
 export interface SearchPage {
@@ -91,6 +91,16 @@ export async function saveTransfer(id: string, transfer: ValidTransfer, expected
 /** Soft delete: the record stays for the audit trail but stops affecting balances and reports. */
 export async function deleteTransaction(id: string, expectedVersion: number, operationId: string): Promise<void> {
   ensureOk(await getSupabase().rpc('delete_transaction', { p_id: id, p_expected_version: expectedVersion, p_operation_id: operationId }), 'Could not delete the transaction.');
+}
+
+/**
+ * Several at once, all or none. Adjustments and opening balances only leave the lists: the balance stays. An older
+ * database would take them out of the balance, so there is no falling back to deleting one by one.
+ */
+export async function deleteTransactions(items: readonly { id: string; version: number }[], operationId: string): Promise<void> {
+  const result = await getSupabase().rpc('delete_transactions', { p_items: items.map(({ id, version }) => ({ id, version })), p_operation_id: operationId });
+  if (result.error && isMissingRelationError(result.error)) throw new CloudError(NEEDS_UPDATE, 'validation');
+  ensureOk(result, 'Could not delete the transactions.');
 }
 
 /** One page of history for the given filters, plus whether more pages exist. */

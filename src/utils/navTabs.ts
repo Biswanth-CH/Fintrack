@@ -9,11 +9,13 @@ export function tabRoute(tab: NavTabId): Route {
   return tab === 'analytics' ? { name: 'analytics', view: DEFAULT_ANALYTICS_VIEW } : { name: tab };
 }
 
+const SETTINGS_PAGES: ReadonlySet<Route['name']> = new Set(['sync', 'theme', 'security', 'login', 'feedback', 'notification-settings', 'transaction-settings', 'reset', 'delete-account']);
+
 /** Which tab is lit for a route (stacked pages keep the tab they were opened from). */
 export function activeNavTab(route: Route, previousTab: NavTabId = 'home'): NavTabId {
   if (isTabRoot(route)) return route.name;
   // Settings pages only ever open from Profile, also from a link or after a reload.
-  return route.name === 'sync' || route.name === 'theme' || route.name === 'security' || route.name === 'login' || route.name === 'feedback' || route.name === 'notification-settings' ? 'profile' : previousTab;
+  return SETTINGS_PAGES.has(route.name) ? 'profile' : previousTab;
 }
 
 /** Where a tab lies along the bar, in px. Tabs are as wide as their names need. */

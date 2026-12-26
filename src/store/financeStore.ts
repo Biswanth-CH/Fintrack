@@ -2,20 +2,24 @@ import { useSyncExternalStore } from 'react';
 import { monthRange, todayKey, type AccountWithBalance } from '../domain/ledger';
 import * as accountsApi from '../services/cloud/accountService';
 import * as categoriesApi from '../services/cloud/categoryService';
-import { CloudError, toCloudError } from '../services/cloud/cloudErrors';
+import { CloudError, NEEDS_UPDATE, toCloudError } from '../services/cloud/cloudErrors';
 import { cachedRates, loadRates, type RateSnapshot } from '../services/cloud/exchangeRateService';
 import type { NewFeedback } from '../services/cloud/feedbackService';
 import * as notificationsApi from '../services/cloud/notificationService';
 import * as cardsApi from '../services/cloud/cardService';
 import * as plansApi from '../services/cloud/planService';
+import * as resetApi from '../services/cloud/resetService';
 import * as profileApi from '../services/cloud/profileService';
 import * as schedulesApi from '../services/cloud/scheduleService';
+import { defaultSettings, PART_ENTITIES, preferencesAfterReset, withDependents, type ResetPart } from '../domain/resets';
 import type { Axis, ReportRow } from '../domain/customChart';
 import type { SearchFilters, Sort } from '../domain/customQuery';
 import * as subcategoriesApi from '../services/cloud/subcategoryService';
 import { currentVersion } from '../services/cloud/syncService';
 import * as transactionsApi from '../services/cloud/transactionService';
 import { cachedTransactions, cacheTransactions, forgetTransactions, forgetUserData, kvGet, kvSet } from '../services/local/localDb';
+import { forgetUiPreferences } from '../services/local/uiPreferences';
+import { setHapticsEnabled } from '../utils/haptics';
 import { setAccentColor } from '../services/accent';
 import { themeStore } from '../services/theme';
 import { chosenTheme } from '../utils/theme';
@@ -26,7 +30,8 @@ import { CATCH_UP_MS, changesSettings, Freshness, RATES_FRESH_MS, SETTINGS_FRESH
 import * as sync from './syncEngine';
 import { showToast } from './toastStore';
 import { reuse } from '../utils/reuse';
-import { forgetSavedUiPreferences, getUiPreferences, loadUiPreferences, subscribeUiPreferences, syncUiPreferences } from './uiPreferencesStore';
+import { removePin } from './lockStore';
+import { forgetSavedUiPreferences, getUiPreferences, loadUiPreferences, subscribeUiPreferences, syncUiPreferences, updateUiPreferences } from './uiPreferencesStore';
 
 export type { OpType } from './operations';
 export { OPERATION_LABEL } from './operations';
@@ -384,6 +389,16 @@ async function runOperation(op: QueuedOperation): Promise<RunResult> {
       noteSent(op.opType);
       return { ok: true };
     }
+    if (cloud.kind === 'conflict' && op.rebase && definition.withLatest) {
+      try {
+        await definition.run(await definition.withLatest(op.payload), op.idempotencyKey, null, context);
+        noteSent(op.opType);
+        return { ok: true };
+      } catch (retryError) {
+        const again = toCloudError(retryError);
+        return { ok: false, kind: again.kind, message: again.message };
+      }
+    }
     if (cloud.kind === 'conflict' && op.rebase && definition.versionOf) {
       // The version this edit expected was taken by this device's own earlier queued edit:
       // read the latest version once and send again (the server still checks it).
@@ -426,7 +441,7 @@ function scheduleRefresh(): void {
 sync.configureSync({
   run: runOperation,
   onSynced: (ops) => {
-    const deleted = ops.filter((op) => op.opType === 'transaction.delete').map((op) => op.entityId);
+    const deleted = ops.filter((op) => op.opType === 'transaction.delete' || op.opType === 'transaction.deleteMany').flatMap((op) => op.entityId.split(' '));
     if (state.userId && deleted.length > 0) void forgetTransactions(state.userId, deleted);
     if (ops.some((op) => !awaited.has(op.operationId))) scheduleRefresh();
   },
@@ -455,7 +470,7 @@ function requireUser(): { userId: string; email: string; profile: UserProfile } 
  */
 async function mutate<K extends OpType>(type: K, payload: OpPayload<K>, operationId: string): Promise<'synced' | 'queued' | 'sending'> {
   const { userId } = requireUser();
-  const definition = OPERATIONS[type] as OperationDefinition<OpPayload<K>>;
+  const definition = OPERATIONS[type] as unknown as OperationDefinition<OpPayload<K>>;
   if (!sync.hasOperation(operationId)) {
     // (A repeated tap / retry of the same change is already queued: just wait for it.)
     await sync.enqueue({ operationId, userId, entityType: definition.entityType, entityId: definition.entityId(payload, userId), opType: type, payload });
@@ -576,6 +591,11 @@ export async function deleteTransaction(item: TransactionListItem, operationId: 
   await mutate('transaction.delete', { item }, operationId);
 }
 
+/** All of them or none, also when it is sent later. */
+export async function deleteTransactions(items: readonly TransactionListItem[], operationId: string): Promise<void> {
+  await mutate('transaction.deleteMany', { items: [...items] }, operationId);
+}
+
 /* ---------- Categories ---------- */
 
 export async function createCategory(input: Omit<categoriesApi.NewCategory, 'id'>): Promise<Category> {
@@ -620,7 +640,7 @@ async function fetchReport<T>(read: () => Promise<T | null>): Promise<T> {
   needsConnection('Fetching');
   if (sync.pendingOperations().length > 0) await sync.syncNow();
   const found = await read();
-  if (found === null) throw new CloudError('This needs the latest database update.', 'unknown');
+  if (found === null) throw new CloudError(NEEDS_UPDATE, 'unknown');
   return found;
 }
 export const searchTransactions = (filters: SearchFilters, sort: Sort, offset: number): Promise<transactionsApi.SearchPage> => fetchReport(() => transactionsApi.searchTransactions(filters, sort, offset));
@@ -735,6 +755,68 @@ export async function setScheduleStatus(schedule: RecurringSchedule, status: 'ac
 
 export async function deleteSchedule(id: string, operationId: string): Promise<void> {
   await mutate('schedule.delete', { id }, operationId);
+}
+
+/* ---------- Resets and deleting the account (Phase 18) ---------- */
+
+/** Settings only: card order, hidden cards, theme and the like. Nothing with money in it, and not the PIN. */
+export async function resetSettings(): Promise<void> {
+  requireUser();
+  updateUiPreferences(defaultSettings);
+  setHapticsEnabled(true);
+  themeStore.setPreference(chosenTheme('system', false));
+  setAccentColor(null);
+  await mutate('profile.update', { patch: { themePreference: 'system', accentColor: null } }, crypto.randomUUID());
+}
+
+export async function checkResets(): Promise<boolean> {
+  needsConnection('This');
+  return resetApi.resetsReady();
+}
+
+/**
+ * Clears parts of the data, or all of it. Never queued: the person confirms it now, and it happens now.
+ * What this device still holds of it is forgotten too, then everything is read again.
+ */
+export async function resetData(picked: readonly ResetPart[] | 'everything', keepBalances: boolean): Promise<void> {
+  const { userId, email } = requireUser();
+  needsConnection('Resetting');
+  const parts = picked === 'everything' ? picked : withDependents(picked);
+  await sync.syncNow();
+  if (parts !== 'everything' && sync.pendingOperations().length > 0) throw new CloudError('Some changes are not synced yet. Go online and try again.', 'network');
+  await resetApi.resetData(parts, keepBalances);
+  session += 1; // what is still being read is from before
+  await sync.dropOperations((op) => parts === 'everything' || parts.some((part) => PART_ENTITIES[part].includes(op.entityType)));
+  updateUiPreferences(() => preferencesAfterReset(parts));
+  await forgetUserData(userId);
+  lastSeen.clear();
+  if (parts === 'everything') await resetSettings().catch(() => undefined);
+  const revision = state.revision + 1;
+  await startFinance(userId, email);
+  set({ revision });
+}
+
+/**
+ * Deletes the person's data and login on the server, then every trace of them on this device. Other logins
+ * saved here are left alone. Signing out is up to the caller.
+ */
+export async function deleteUserAccount(confirmation: string): Promise<void> {
+  const { userId } = requireUser();
+  needsConnection('Deleting your account');
+  if (!(await resetApi.resetsReady())) throw new CloudError(NEEDS_UPDATE, 'validation');
+  try {
+    if (state.profile?.avatarPath) await clearAvatar();
+    await resetApi.deletePictures(userId);
+    await resetApi.deleteMyAccount(confirmation);
+  } catch (error) {
+    void refreshFinance({ force: true });
+    throw error;
+  }
+  stopFinance();
+  await sync.deleteQueue(userId);
+  await forgetUserData(userId);
+  forgetUiPreferences(userId);
+  removePin();
 }
 
 // Keep the type imports used by consumers of FinanceState stable.

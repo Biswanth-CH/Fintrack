@@ -1,3 +1,4 @@
+import { isBalanceRecord } from '../domain/transactionQuery';
 import { entryEffect, monthRange, todayKey, type AccountWithBalance, type ValidEntry, type ValidTransfer } from '../domain/ledger';
 import * as accountsApi from '../services/cloud/accountService';
 import * as cardsApi from '../services/cloud/cardService';
@@ -8,7 +9,7 @@ import * as plansApi from '../services/cloud/planService';
 import * as profileApi from '../services/cloud/profileService';
 import * as schedulesApi from '../services/cloud/scheduleService';
 import * as subcategoriesApi from '../services/cloud/subcategoryService';
-import type { VersionedTable } from '../services/cloud/syncService';
+import { currentVersions, type VersionedTable } from '../services/cloud/syncService';
 import * as transactionsApi from '../services/cloud/transactionService';
 import type { AppNotification, Category, CategoryBudget, CreditCardDetails, PeriodTotal, RecurringSchedule, SavingsGoal, Subcategory, SummaryRow, TransactionListItem, UserProfile } from '../types/finance';
 import type { MinorUnits } from '../types/money';
@@ -62,6 +63,8 @@ export interface OperationDefinition<P> {
   ledger: boolean;
   /** Where to re-read the latest version when this device's own earlier queued edit made it stale. */
   versionOf?: (payload: P) => { table: VersionedTable; column: 'id' | 'category_id'; value: string };
+  /** The same for a change to several rows: its payload with their latest versions. */
+  withLatest?(payload: P): Promise<P>;
   /** Creates a row with a client id: "already exists" on a retry means it already worked. */
   createsById?: boolean;
   /** No "saved on this device" toast (background housekeeping such as marking read). */
@@ -155,6 +158,13 @@ function hideRow(view: View, id: string): Partial<View> {
     pendingRows: view.pendingRows.filter((r) => r.id !== id),
     pendingDeletedIds: [...view.pendingDeletedIds.filter((x) => x !== id), id],
   };
+}
+
+/** Deleting one row. A balance adjustment or opening balance only leaves the lists: the balance stays as it is. */
+function withoutRow(view: View, item: TransactionListItem): Partial<View> {
+  if (isBalanceRecord(item)) return hideRow(view, item.id);
+  const before = currentRow(view, item);
+  return { accounts: withBalanceChanges(view.accounts, reversal(before)), ...uncount(view, before), ...hideRow(view, item.id) };
 }
 
 /** The row being edited as this device currently shows it (an earlier offline edit wins). */
@@ -377,12 +387,24 @@ export const OPERATIONS = {
     entityType: 'transaction',
     entityId: (p) => p.item.id,
     ledger: true,
-    apply: (view, { item }) => {
-      const before = currentRow(view, item);
-      return { accounts: withBalanceChanges(view.accounts, reversal(before)), ...uncount(view, before), ...hideRow(view, item.id) };
+    apply: (view, { item }) => withoutRow(view, item),
+    run: ({ item }, op, version) => {
+      const expected = version ?? item.version;
+      return isBalanceRecord(item) ? transactionsApi.deleteTransactions([{ id: item.id, version: expected }], op) : transactionsApi.deleteTransaction(item.id, expected, op);
     },
-    run: ({ item }, op, version) => transactionsApi.deleteTransaction(item.id, version ?? item.version, op),
     versionOf: (p) => TX_VERSION(p.item.id),
+  }),
+
+  'transaction.deleteMany': define<{ items: TransactionListItem[] }>({
+    entityType: 'transaction',
+    entityId: (p) => p.items.map((item) => item.id).join(' '),
+    ledger: true,
+    apply: (view, { items }) => items.reduce((current, item) => ({ ...current, ...withoutRow(current, item) }), view),
+    run: ({ items }, op) => transactionsApi.deleteTransactions(items, op),
+    withLatest: async ({ items }) => {
+      const versions = await currentVersions(items.map((item) => item.id));
+      return { items: items.map((item) => ({ ...item, version: versions.get(item.id) ?? item.version })) };
+    },
   }),
 
   'category.create': define<{ input: categoriesApi.NewCategory }>({
@@ -692,6 +714,7 @@ export const OPERATION_LABEL: Record<OpType, string> = {
   'transaction.saveEntry': 'Income / expense',
   'transaction.saveTransfer': 'Transfer',
   'transaction.delete': 'Deleted transaction',
+  'transaction.deleteMany': 'Deleted transactions',
   'category.create': 'New category',
   'category.update': 'Edited category',
   'category.archive': 'Deleted category',

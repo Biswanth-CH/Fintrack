@@ -18,6 +18,9 @@ export function routeDepth(route: Route): number {
     case 'security':
     case 'login':
     case 'feedback':
+    case 'transaction-settings':
+    case 'reset':
+    case 'delete-account':
     case 'accounts':
     case 'transaction':
     case 'budgets':

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { kvGet, kvSet } from '../services/local/localDb';
+import { kvDelete, kvGet, kvSet } from '../services/local/localDb';
 import { createOperation, drainQueue, retryOperation, wakeQueue, type NewOperation, type QueuedOperation, type RunResult } from '../sync/syncQueue';
 
 /**
@@ -109,6 +109,16 @@ export async function enqueue<P>(input: NewOperation<P>): Promise<QueuedOperatio
 /** Removes an operation for good (Discard, or a change the person saw refused right away). */
 export async function removeOperation(operationId: string): Promise<void> {
   await save(queue.filter((op) => op.operationId !== operationId));
+}
+
+/** Drops waiting and failed changes for good, so nothing that was cleared comes back. */
+export async function dropOperations(which: (op: QueuedOperation) => boolean): Promise<void> {
+  await save(queue.filter((op) => !which(op)));
+}
+
+/** The whole queue of someone whose account is gone. */
+export async function deleteQueue(id: string): Promise<void> {
+  await kvDelete(queueKey(id));
 }
 
 export function hasOperation(operationId: string): boolean {

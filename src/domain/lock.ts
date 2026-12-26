@@ -21,6 +21,7 @@ export function lockTabOf(route: Route): LockTab | null {
     case 'transactions':
     case 'transaction':
     case 'transaction-edit':
+    case 'transaction-settings':
       return 'transactions';
     case 'profile':
     case 'sync':
@@ -28,6 +29,8 @@ export function lockTabOf(route: Route): LockTab | null {
     case 'security':
     case 'login':
     case 'feedback':
+    case 'reset':
+    case 'delete-account':
     case 'notification-settings':
     case 'categories':
     case 'accounts':

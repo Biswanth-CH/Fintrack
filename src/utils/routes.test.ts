@@ -85,6 +85,15 @@ describe('history chains (Back always goes up)', () => {
 });
 
 describe('Phase 1–3 pages', () => {
+  it('the data pages open from Profile', () => {
+    for (const hash of ['#/profile/transactions', '#/profile/reset', '#/profile/delete-account']) {
+      const route = parseHash(hash);
+      expect(routeToHash(route)).toBe(hash);
+      expect(initialChain(route)).toEqual(['#/', '#/profile', hash]);
+      expect(activeNavTab(route)).toBe('profile');
+    }
+  });
+
   it('round-trips stacked routes', () => {
     const id = '0b8f2f52-1d1c-4c8b-9a51-2f1f5a0d9e11';
     for (const hash of ['#/accounts', '#/accounts/new', `#/accounts/${id}`, `#/transactions/${id}`, `#/transactions/${id}/edit`]) {

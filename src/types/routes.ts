@@ -18,6 +18,9 @@ export type StackedRoute =
   | { name: 'security' }
   | { name: 'login' }
   | { name: 'feedback' }
+  | { name: 'transaction-settings' }
+  | { name: 'reset' }
+  | { name: 'delete-account' }
   | { name: 'accounts' }
   | { name: 'account-new' }
   | { name: 'account'; id: string }

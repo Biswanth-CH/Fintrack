@@ -16,3 +16,13 @@ export async function currentVersion(table: VersionedTable, column: 'id' | 'cate
   const row = rows[0];
   return row ? int(row, 'version') : null;
 }
+
+/** The same for several transactions. The ones that are gone are left out. */
+export async function currentVersions(ids: readonly string[]): Promise<Map<string, number>> {
+  const found = new Map<string, number>();
+  for (let start = 0; start < ids.length; start += 100) {
+    const rows = asRows(ensureOk(await getSupabase().from('transactions').select('id,version').in('id', ids.slice(start, start + 100)), 'Could not check the latest version.'));
+    for (const row of rows) found.set(String(row.id), int(row, 'version'));
+  }
+  return found;
+}

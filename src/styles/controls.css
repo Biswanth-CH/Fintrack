@@ -226,14 +226,32 @@
   transition: opacity 200ms var(--ease-move), transform 200ms var(--ease-move);
 }
 
-.menu__option[aria-selected='true'] .menu__box {
+:is(.menu__option[aria-selected='true'], [role='checkbox'][aria-checked='true']) > .menu__box {
   border-color: var(--color-brand);
   background: var(--color-brand);
 }
 
-.menu__option[aria-selected='true'] .menu__box > svg {
+:is(.menu__option[aria-selected='true'], [role='checkbox'][aria-checked='true']) > .menu__box > svg {
   opacity: 1;
   transform: none;
+}
+
+/* The types with the select button at the end of their first line. */
+.bill-pick {
+  flex-wrap: wrap;
+}
+
+.bill-pick > .chips {
+  display: contents;
+}
+
+.bill-pick > .icon-button {
+  order: 1;
+  margin-left: auto;
+}
+
+.bill-pick .chip:nth-child(n + 4) {
+  order: 2;
 }
 
 .menu__label {
@@ -1636,6 +1654,11 @@ html[data-color-scheme='light'] .card.card--bill {
 .bill-footer > .button {
   min-width: 0;
   flex: 1 1 0;
+  white-space: nowrap;
+}
+
+.bill-footer > .icon-button + .button {
+  padding-inline: var(--space-2);
 }
 
 .bill-footer > .button:last-child {

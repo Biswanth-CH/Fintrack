@@ -1196,6 +1196,11 @@ html[data-motion='off'] .switch.is-pressed::before {
     flex-basis: calc(100% - 60px);
   }
 
+  /* With a box to tick in front. */
+  .tx-row:has(> .menu__box) > .tx-row__text {
+    flex-basis: calc(100% - 96px);
+  }
+
   .tx-row > .tx-row__amount {
     width: 100%;
     margin-top: calc(var(--space-2) * -1);
