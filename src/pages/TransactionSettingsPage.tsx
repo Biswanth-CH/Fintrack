@@ -7,7 +7,7 @@ import { SelectButton, SelectionBar, TransactionList, useSelection } from '../co
 import { SettingsSwitch } from '../components/SettingsRow';
 import { SkeletonRows } from '../components/ui/Skeleton';
 import { SkeletonHandoff } from '../components/ui/SkeletonHandoff';
-import { DEFAULT_FILTERS, hiddenRecords, type BalanceRecordKind, type TransactionFilters, type TypeFilter } from '../domain/transactionQuery';
+import { DEFAULT_FILTERS, hiddenRecords, SORT_LABELS, type BalanceRecordKind, type TransactionFilters, type TypeFilter } from '../domain/transactionQuery';
 import { useTransactionPages } from '../hooks/useTransactionPages';
 import { updateUiPreferences, useUiPreferences } from '../store/uiPreferencesStore';
 import type { PageProps } from './pageProps';
@@ -43,15 +43,16 @@ export function TransactionSettingsPage({ navigate, goBack }: PageProps) {
       </section>
       <section className="card card--bill bill-page" aria-label="Transactions">
         <CardArt kind="bill" />
-        <div className="search-row bill-pick">
-          <div className="chips" role="radiogroup" aria-label="Type">
-            {SHOWS.map(({ value, label }) => (
-              <button key={value} type="button" role="radio" aria-checked={show === value} className={`chip${show === value ? ' is-selected' : ''}`} onClick={() => setShow(value)} data-testid={`show-${value}`}>
-                {label}
-              </button>
-            ))}
-          </div>
+        <div className="search-row">
+          <p className="search-row__title">{selection.on ? `${selection.chosen.length} selected` : SORT_LABELS.newest}</p>
           <SelectButton selection={selection} disabled={shown.length === 0} />
+        </div>
+        <div className="chips" role="radiogroup" aria-label="Type">
+          {SHOWS.map(({ value, label }) => (
+            <button key={value} type="button" role="radio" aria-checked={show === value} className={`chip${show === value ? ' is-selected' : ''}`} onClick={() => setShow(value)} data-testid={`show-${value}`}>
+              {label}
+            </button>
+          ))}
         </div>
         {error && (
           <p className="inline-alert" role="alert">

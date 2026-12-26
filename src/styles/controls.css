@@ -236,22 +236,14 @@
   transform: none;
 }
 
-/* The types with the select button at the end of their first line. */
-.bill-pick {
-  flex-wrap: wrap;
+/* Its icon ends where the amounts below end: 18px in a 40px button. */
+.search-row > .icon-button:last-child {
+  margin-right: -11px;
 }
 
-.bill-pick > .chips {
-  display: contents;
-}
-
-.bill-pick > .icon-button {
-  order: 1;
-  margin-left: auto;
-}
-
-.bill-pick .chip:nth-child(n + 4) {
-  order: 2;
+.search-row > .search-row__title {
+  min-width: 0;
+  flex: 1;
 }
 
 .menu__label {

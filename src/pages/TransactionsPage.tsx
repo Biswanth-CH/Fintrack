@@ -71,7 +71,7 @@ export function TransactionsPage({ navigate }: PageProps) {
       <section className="card card--bill bill-page">
       <CardArt kind="bill" />
       <div className="search-row">
-        <SearchExpand value={searchText} onChange={setSearchText} title={<p className="search-row__title">{filterSummary(filters)}</p>} />
+        <SearchExpand value={searchText} onChange={setSearchText} title={<p className="search-row__title">{selection.on ? `${selection.chosen.length} selected` : filterSummary(filters)}</p>} />
         <button type="button" className={`icon-button${showFilters ? ' is-active' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label="More filters" data-testid="tx-filters">
           <Filter size={18} aria-hidden="true" />
         </button>
